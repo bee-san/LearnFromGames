@@ -150,10 +150,10 @@ class WordAudio(private val context: Context) {
      * error, or null.
      */
     suspend fun install(open: () -> InputStream?, progress: (String) -> Unit): String? = withContext(Dispatchers.IO) {
-        val dir = file.parentFile ?: return@withContext "There is nowhere to keep it."
+        val dir = file.parentFile ?: return@withContext "App storage isn't available."
         val part = File(dir, "android.db.part")
         try {
-            val input = open() ?: return@withContext "The file could not be opened."
+            val input = open() ?: return@withContext "Couldn't open the file."
             input.use { inp ->
                 part.outputStream().use { out ->
                     val buffer = ByteArray(1 shl 20)
@@ -172,18 +172,18 @@ class WordAudio(private val context: Context) {
                 }
             }
             progress("Checking word audio…")
-            val clips = count(part) ?: return@withContext "That is not local-audio-yomichan's android.db: it needs its entries and android tables."
+            val clips = count(part) ?: return@withContext "This doesn't look like a valid android.db from Local Audio Server."
             synchronized(this@WordAudio) {
                 db?.close()
                 db = null
                 cachedKey = null
-                if (!part.renameTo(file)) return@withContext "The file could not be kept."
+                if (!part.renameTo(file)) return@withContext "Couldn't save the audio database."
             }
             _info.value = Info(clips, file.length())
             null
         } catch (e: Exception) {
             Log.w(TAG, "android.db install failed", e)
-            "The copy failed: ${e.message ?: "no space left?"}"
+            "Couldn't copy the audio database. Check that you have enough free space."
         } finally {
             part.delete()
         }

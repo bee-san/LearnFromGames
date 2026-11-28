@@ -97,7 +97,7 @@ import kotlin.math.sin
 // ── Settings › Wheel ─────────────────────────────────────────────────────────
 
 
-private fun tiles(count: Int) = if (count == 1) "1 tile" else "$count tiles"
+private fun slicesCount(count: Int) = if (count == 1) "1 slice" else "$count slices"
 
 /**
  * The wheel's settings: which wheel a game uses and the way to edit, copy
@@ -125,9 +125,11 @@ fun WheelSettingsScreen(
     val game = games.firstOrNull { it.id == chosen }?.takeIf { prefs.wheelPerGame }
     val own = game != null && game.id in sets
     val set = (if (own) sets[chosen] else null) ?: sets[Wheels.SHARED] ?: WheelSet.DEFAULT
-    Group("Wheel") {
-        Card("Wheel for", "Or one per game") {
-            Choice(listOf("all" to "All games", "each" to "Each game its own"), if (prefs.wheelPerGame) "each" else "all") { v ->
+    var confirmingReset by rememberSaveable(chosen, prefs.wheelPerGame) { mutableStateOf(false) }
+    val canReset = if (game != null) own else Wheels.SHARED in sets
+    Group("Layout") {
+        Card("Wheel scope", "Share one wheel, or customise per game") {
+            Choice(listOf("all" to "All games", "each" to "Per game"), if (prefs.wheelPerGame) "each" else "all") { v ->
                 onChange { it.copy(wheelPerGame = v == "each") }
             }
         }
@@ -135,46 +137,56 @@ fun WheelSettingsScreen(
             val ids = listOf(Wheels.SHARED) + games.map { it.id }
             val at = ids.indexOf(game?.id ?: Wheels.SHARED).coerceAtLeast(0)
             Card(
-                "Whose wheel",
+                "Editing wheel",
                 when {
-                    game == null -> "Every game without its own"
-                    own -> "Its own wheel"
-                    else -> "Shared until changed"
+                    game == null -> "Used by games without their own"
+                    own -> "Custom wheel"
+                    else -> "Using shared wheel until edited"
                 },
             ) {
-                LfgButton("◀", { onChoose(ids[Math.floorMod(at - 1, ids.size)]) }, modifier = Modifier.semantics { contentDescription = "The wheel before" })
+                LfgButton("◀", { onChoose(ids[Math.floorMod(at - 1, ids.size)]) }, modifier = Modifier.semantics { contentDescription = "Previous wheel" })
                 Text(
                     game?.title ?: "Shared", color = Lfg.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(min = 96.dp, max = 200.dp),
                 )
-                LfgButton("▶", { onChoose(ids[Math.floorMod(at + 1, ids.size)]) }, modifier = Modifier.semantics { contentDescription = "The next wheel" })
+                LfgButton("▶", { onChoose(ids[Math.floorMod(at + 1, ids.size)]) }, modifier = Modifier.semantics { contentDescription = "Next wheel" })
             }
         }
-        Card("Edit wheel…", tiles(set.top.slices.size) + (set.wheels.size - 1).let { if (it > 0) ", and " + (if (it == 1) "1 wheel" else "$it wheels") + " inside" else "" }, onClick = onEdit)
-        Card("Copy wheel", message ?: "Save to a file, or load one") {
+        Card("Edit wheel…", slicesCount(set.top.slices.size) + (set.wheels.size - 1).let { if (it > 0) ", plus " + (if (it == 1) "1 sub-wheel" else "$it sub-wheels") else "" }, onClick = onEdit)
+        Card("Import and export", message ?: "Save a wheel to a file, or load one") {
             LfgButton("Save as…", onSave)
             LfgButton("Load…", onLoad)
         }
-        Card("Reset wheel", if (game != null) "Back to the shared wheel" else "Back to the start") {
-            LfgButton("Reset", onReset, enabled = if (game != null) own else Wheels.SHARED in sets)
+        if (confirmingReset && canReset) {
+            Card("Reset wheel?", if (game != null) "Replaces ${game.title}'s wheel with the shared wheel" else "Restores the default wheel") {
+                LfgButton("Reset", {
+                    confirmingReset = false
+                    onReset()
+                })
+                LfgButton("Keep", { confirmingReset = false }, primary = true)
+            }
+        } else {
+            Card("Reset wheel", if (game != null) "Back to the shared wheel" else "Restore default wheel") {
+                LfgButton("Reset", { confirmingReset = true }, enabled = canReset)
+            }
         }
     }
 
     Group("Opening") {
-        Card("Lookup shortcut", "Tap: lookup · hold: wheel") { LfgButton(shortcutLabel(prefs), onControls) }
+        Card("Lookup shortcut", "Tap: lookup · Hold: wheel") { LfgButton(shortcutLabel(prefs), onControls) }
         Card("Hold for the wheel", "How long to hold") {
             Stepper("${prefs.wheelHoldMs} ms", prefs.wheelHoldMs, Prefs.WHEEL_HOLD_STEPS) { v -> onChange { it.copy(wheelHoldMs = v) } }
         }
-        Card("Open wheels while held", "Letting go picks inside") {
+        Card("Open sub-wheels while holding", "Release to pick an item inside") {
             OnOff(prefs.wheelOpenHeld) { v -> onChange { it.copy(wheelOpenHeld = v) } }
         }
     }
 
     Group("Pointing") {
-        Card("D-pad", "Point: a slice each way · Step: ◀ ▶ round") {
-            Choice(listOf(Prefs.WHEEL_POINT to "Point", Prefs.WHEEL_STEP to "Step round"), prefs.wheelDpad) { v -> onChange { it.copy(wheelDpad = v) } }
+        Card("D-pad", "Point directly, or step with ◀ ▶") {
+            Choice(listOf(Prefs.WHEEL_POINT to "Point", Prefs.WHEEL_STEP to "Step through"), prefs.wheelDpad) { v -> onChange { it.copy(wheelDpad = v) } }
         }
-        Card("Stick reach", "How far before it points") {
+        Card("Stick reach", "How far to tilt before selecting") {
             Stepper("${prefs.wheelReach}%", prefs.wheelReach, Prefs.WHEEL_REACH_STEPS) { v -> onChange { it.copy(wheelReach = v) } }
         }
         Card("Vibrate on each slice") { OnOff(prefs.wheelTick) { v -> onChange { it.copy(wheelTick = v) } } }
@@ -184,12 +196,12 @@ fun WheelSettingsScreen(
     }
 
     Group("After picking") {
-        Card("Wheel after a pick", "Stay open: Keep or Copy again") {
+        Card("Wheel after a pick", "Stay open to pick another quick action") {
             Choice(listOf("close" to "Close", "stay" to "Stay open"), if (prefs.wheelStay) "stay" else "close") { v -> onChange { it.copy(wheelStay = v == "stay") } }
         }
     }
 
-    Group("Look") {
+    Group("Appearance") {
         Card("Slices") {
             Choice(listOf("names" to "Names and icons", "icons" to "Icons only"), if (prefs.wheelIconsOnly) "icons" else "names") { v ->
                 onChange { it.copy(wheelIconsOnly = v == "icons") }
@@ -296,7 +308,7 @@ private fun WheelPicture(
     val bg = Lfg.Bg
     Canvas(
         modifier.size(side)
-            .semantics { contentDescription = "$name, ${tiles(slices.size)}" }
+            .semantics { contentDescription = "$name, ${slicesCount(slices.size)}" }
             .pointerInput(shape) {
                 detectTapGestures(
                     onTap = { at -> shape.sliceAt(at.x, at.y, size.width.toFloat())?.let { tap(it) } },
@@ -368,7 +380,7 @@ private fun WheelPicture(
                 canvas.nativeCanvas.drawText(TextUtils.ellipsize(name, label, room, TextUtils.TruncateAt.END).toString(), c, c - 2f, label)
                 plain.color = dim.toArgb()
                 plain.textSize = 12f
-                canvas.nativeCanvas.drawText(if (n > 0) tiles(n) else "Drop tiles here", c, c + 18f, plain)
+                canvas.nativeCanvas.drawText(if (n > 0) slicesCount(n) else "Drop slices here", c, c + 18f, plain)
             }
         }
     }
@@ -415,6 +427,7 @@ fun WheelEditScreen(
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var confirmingReset by rememberSaveable { mutableStateOf(false) }
     var drag by remember { mutableStateOf<Dragged?>(null) }
     var origin by remember { mutableStateOf(Offset.Zero) }
     var wheelBounds by remember { mutableStateOf(Rect.Zero) }
@@ -475,7 +488,7 @@ fun WheelEditScreen(
 
     @Composable
     fun Header(narrow: Boolean) {
-        val count = tiles(slices.size) + if (whose.isNotEmpty()) " · $whose" else ""
+        val count = slicesCount(slices.size) + if (whose.isNotEmpty()) " · $whose" else ""
         if (narrow) {
             // One row that scrolls sideways, so the wheel under it keeps the height of a small screen.
             Row(
@@ -483,10 +496,15 @@ fun WheelEditScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 LfgButton("Back", onBack)
-                LfgButton("Add tile", { adding = true; picking = false }, primary = true)
+                LfgButton("Add slice", { adding = true; picking = false; confirmingReset = false }, primary = true)
                 Crumbs()
                 Text(count, color = Lfg.Dim, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp))
-                LfgButton("Reset", { onReset(); go(listOf(WheelSet.TOP)) })
+                if (confirmingReset) {
+                    LfgButton("Reset?", { confirmingReset = false; onReset(); go(listOf(WheelSet.TOP)) }, primary = true)
+                    LfgButton("Keep", { confirmingReset = false })
+                } else {
+                    LfgButton("Reset", { confirmingReset = true })
+                }
             }
             return
         }
@@ -497,7 +515,12 @@ fun WheelEditScreen(
             Text("Edit wheel", color = Lfg.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Crumbs()
             Text(count, color = Lfg.Dim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
-            LfgButton("Reset", { onReset(); go(listOf(WheelSet.TOP)) })
+            if (confirmingReset) {
+                LfgButton("Confirm reset", { confirmingReset = false; onReset(); go(listOf(WheelSet.TOP)) }, primary = true)
+                LfgButton("Keep", { confirmingReset = false })
+            } else {
+                LfgButton("Reset", { confirmingReset = true })
+            }
             LfgButton("Back", onBack)
         }
     }
@@ -506,7 +529,7 @@ fun WheelEditScreen(
     fun Bar(narrow: Boolean = false) {
         if (slice == null || at == null) {
             Text(
-                "Select a slice to move or remove it. Open a wheel slice to edit the wheel inside it.", color = Lfg.Dim, fontSize = 14.sp,
+                "Select a slice to edit, move or remove it. Open a sub-wheel slice to edit what's inside.", color = Lfg.Dim, fontSize = 14.sp,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
             )
             return
@@ -529,12 +552,12 @@ fun WheelEditScreen(
                     else -> Text(slice.action.label, color = Lfg.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
                 if (slice.action == WheelAction.PROMPT) {
-                    BarField(slice.prompt, { typed -> edit { it.copy(prompt = typed.takeCharacters(WheelSet.PROMPT_LENGTH)) } }, Modifier.fillMaxWidth(), hint = "The question to ask of a line")
+                    BarField(slice.prompt, { typed -> edit { it.copy(prompt = typed.takeCharacters(WheelSet.PROMPT_LENGTH)) } }, Modifier.fillMaxWidth(), hint = "Question to ask about a line")
                 } else {
                     Text(
                         when {
-                            slice.action == WheelAction.WHEEL -> "Opens a wheel of " + tiles(set[slice.wheel]?.slices?.size ?: 0)
-                            slice.action == WheelAction.BOX && slice.box > 1 -> "Read box ${slice.box}. In a game without it, nothing happens."
+                            slice.action == WheelAction.WHEEL -> "Opens a sub-wheel with " + slicesCount(set[slice.wheel]?.slices?.size ?: 0)
+                            slice.action == WheelAction.BOX && slice.box > 1 -> "Read Box ${slice.box}. In a game without it, nothing happens."
                             else -> slice.about
                         },
                         color = Lfg.Dim, fontSize = 13.sp, maxLines = if (narrow) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
@@ -547,8 +570,8 @@ fun WheelEditScreen(
         fun Buttons() {
             if (slice.action == WheelAction.WHEEL) LfgButton("Open", { open(at) }, primary = true)
             LfgButton("Change icon…", { picking = true; adding = false })
-            LfgButton("↺", { set.move(here, at, -1).let { (next, to) -> onChange(next); selected = to } }, modifier = Modifier.semantics { contentDescription = "Move back" })
-            LfgButton("↻", { set.move(here, at, 1).let { (next, to) -> onChange(next); selected = to } }, modifier = Modifier.semantics { contentDescription = "Move on" })
+            LfgButton("↺", { set.move(here, at, -1).let { (next, to) -> onChange(next); selected = to } }, modifier = Modifier.semantics { contentDescription = "Move anti-clockwise" })
+            LfgButton("↻", { set.move(here, at, 1).let { (next, to) -> onChange(next); selected = to } }, modifier = Modifier.semantics { contentDescription = "Move clockwise" })
             LfgButton("Remove", { onChange(set.remove(here, at)); selected = null; picking = false })
         }
         if (narrow) {
@@ -576,7 +599,7 @@ fun WheelEditScreen(
         Column(modifier) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Tiles", color = Lfg.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Slices", color = Lfg.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Text(if (draggable) "Hold and drag onto the wheel, or tap to add" else "Tap to add", color = Lfg.Dim, fontSize = 13.sp)
                 }
                 if (!draggable) LfgButton("Done", { adding = false })
@@ -611,7 +634,7 @@ fun WheelEditScreen(
                 BarField(
                     current.glyph,
                     { typed -> WheelIcons.lastGlyph(typed).let { g -> edit { if (g.isEmpty()) it.copy(glyph = "") else it.copy(glyph = g, icon = "") } } },
-                    Modifier.fillMaxWidth(), hint = "あ", size = 20,
+                    Modifier.fillMaxWidth(), hint = "★", size = 20,
                 )
                 for ((heading, icons) in listOf("LFG" to WheelIcons.LFG, "More" to WheelIcons.MORE)) {
                     Text(heading, color = Lfg.Dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))

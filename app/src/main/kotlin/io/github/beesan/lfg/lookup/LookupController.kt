@@ -137,14 +137,15 @@ class LookupController(
     private var resting: Job? = null
 
     /**
-     * A lookup on its way, or the stick resting: the line it was asked of, that line's place among
-     * the lines then, and the character asked for. New text before it lands is followed
-     * ([setLines]); none once it has landed, or was let go.
+     * A lookup on its way, the stick resting, or where lookup was last closed:
+     * the line it was asked of, that line's place among the lines then, and
+     * the character asked for.
      */
-    private class Pending(val line: LookupLine, val index: Int, val at: Int) {
+    internal class Spot(val line: LookupLine, val index: Int, val at: Int) {
         /** Where its line is among [lines]: the same row, its text the same up to and with the character asked for; -1 when it has gone. */
         fun placeIn(lines: List<LookupLine>): Int {
             val text = line.text
+            if (at !in text.indices) return -1
             val upTo = (at + Character.charCount(text.codePointAt(at))).coerceAtMost(text.length)
             // A line with no row (an app's, not kept) is known by its text alone.
             fun same(other: LookupLine) =
@@ -153,9 +154,19 @@ class LookupController(
             if (lines.getOrNull(index)?.let(::same) == true) return index
             return lines.indexOfFirst(::same)
         }
+
+        /** This spot on [lines] when its line is still there and the character can still hold the cursor; null otherwise. */
+        fun resumeIn(lines: List<LookupLine>, japaneseOnly: Boolean): CursorPos? {
+            val place = placeIn(lines)
+            if (place < 0 || !Selectable.at(lines[place].text, at, japaneseOnly)) return null
+            return CursorPos(place, at)
+        }
     }
 
-    private var pending: Pending? = null
+    private var pending: Spot? = null
+
+    /** Where lookup was last closed on the screen's lines, so reopening starts where you left it. */
+    private var remembered: Spot? = null
 
     /**
      * A line read earlier that is being looked into beside the ones on screen
@@ -183,6 +194,7 @@ class LookupController(
             _state.update { it.copy(lines = lines + listOfNotNull(away)) }
             return
         }
+        if (remembered?.placeIn(lines)?.let { it < 0 } == true) remembered = null
         // A lookup still on its way, or the stick resting, follows its own line: it was asked for that word, not the one shown.
         val asked = pending?.takeIf { !landed || resting?.isActive == true }
         val picked = before.selectedLine
@@ -227,7 +239,7 @@ class LookupController(
      * New lines came while [asked] was on its way: it is asked again where its line is now when that
      * line moved or changed, let go when the line has gone, and left alone when it is as it was.
      */
-    private fun follow(asked: Pending, lines: List<LookupLine>) {
+    private fun follow(asked: Spot, lines: List<LookupLine>) {
         val now = asked.placeIn(lines)
         if (now == asked.index && lines[now].text == asked.line.text) return
         val rested = resting?.isActive == true
@@ -287,7 +299,7 @@ class LookupController(
         selecting?.cancel()
         word = null
         landed = false
-        pending = Pending(target, line, at)
+        pending = Spot(target, line, at)
         selecting = scope.launch {
             val entries = decorate(io.github.beesan.lfg.core.Perf.measure("lookup") { lookup(target.text.substring(index), target.gameId) })
             val first = entries.firstOrNull()
@@ -515,6 +527,14 @@ class LookupController(
 
     /** Drops the selection; the lines stay. */
     fun clear() {
+        val before = _state.value
+        val onScreenCount = onScreen(before).size
+        val current = when {
+            (!landed || resting?.isActive == true) && pending != null -> pending?.takeIf { it.index < onScreenCount }
+            before.selected && before.line < onScreenCount -> before.selectedLine?.let { Spot(it, before.line, before.spanStart) }
+            else -> null
+        }
+        if (current != null) remembered = current
         selecting?.cancel()
         resting?.cancel()
         // A lookup let go is never asked again for new text.
@@ -538,28 +558,39 @@ class LookupController(
         selection().japaneseOnly,
     )
 
+    /** Where lookup opens: where it was last closed on these lines, or else the first character of the dialogue. */
+    private fun resumePos(lines: List<LookupLine>, built: TextCursor): CursorPos? {
+        val saved = remembered
+        if (saved != null) {
+            saved.resumeIn(lines, selection().japaneseOnly)?.let { return it }
+            remembered = null
+        }
+        return built.first()
+    }
+
     /**
-     * The shortcut was pressed. The cursor starts on the first character of
-     * the dialogue, with the word there already looked up.
+     * The shortcut was pressed. The cursor starts where it was last closed on
+     * these lines, or on the first character of the dialogue, with the word
+     * there already looked up.
      */
     fun enterControllerMode() {
         _state.update { it.copy(controllerMode = true) }
         val built = cursorOver(_state.value.lines)
         cursor = built
         // A word already chosen by touch stays chosen.
-        if (!_state.value.selected) built.first()?.let { lookUp(it.line, it.index) }
+        if (!_state.value.selected) resumePos(_state.value.lines, built)?.let { lookUp(it.line, it.index) }
     }
 
     /**
      * The pad on one of the app's own pages: a cursor over the lines, as in
      * controller mode, without the game's controller mode. A word already
-     * chosen stays; otherwise the first is looked up.
+     * chosen stays; otherwise where it was last closed, or the first character.
      */
     fun startCursor() {
         if (cursor != null) return
         val built = cursorOver(_state.value.lines)
         cursor = built
-        if (!_state.value.selected) built.first()?.let { lookUp(it.line, it.index) }
+        if (!_state.value.selected) resumePos(_state.value.lines, built)?.let { lookUp(it.line, it.index) }
     }
 
     fun exitControllerMode() {
@@ -578,7 +609,7 @@ class LookupController(
         val cursor = cursor ?: return
         val state = _state.value
         if (!state.selected) {
-            cursor.first()?.let {
+            resumePos(state.lines, cursor)?.let {
                 heard(Heard.STEP)
                 lookUp(it.line, it.index)
             }
@@ -637,7 +668,7 @@ class LookupController(
      * [STICK_REST_MS]. Until then it is a lookup on its way, which new text is followed for.
      */
     private fun rest(line: Int, at: Int) {
-        pending = _state.value.lines.getOrNull(line)?.let { Pending(it, line, at) }
+        pending = _state.value.lines.getOrNull(line)?.let { Spot(it, line, at) }
         resting = scope.launch {
             delay(STICK_REST_MS)
             lookUp(line, at)

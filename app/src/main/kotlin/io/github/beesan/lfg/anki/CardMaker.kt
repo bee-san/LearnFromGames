@@ -55,7 +55,7 @@ class CardMaker(
             db.cards().insert(row)
             onCard()
             return@withContext CardResult.Waiting(
-                if (anki.status() == AnkiStatus.NOT_INSTALLED) "AnkiDroid is not installed." else "AnkiDroid is not connected.",
+                if (anki.status() == AnkiStatus.NOT_INSTALLED) "AnkiDroid isn't installed." else "AnkiDroid isn't connected.",
             )
         }
         var id = 0L
@@ -70,7 +70,7 @@ class CardMaker(
             android.util.Log.w("LfgCards", "making a card failed", e)
             // Shown as failed, so it is added again by hand: left pending, a later flush would send it a second time.
             if (id != 0L) runCatching { db.cards().update(row.copy(id = id, state = Card.STATE_FAILED)) }
-            CardResult.Failed("AnkiDroid did not answer. Open AnkiDroid once, then try again.")
+            CardResult.Failed("AnkiDroid didn't respond. Open AnkiDroid once, then try again.")
         }
     }
 
@@ -129,7 +129,7 @@ class CardMaker(
             pictureHtml = picture?.let { anki.addPicture(it, pictureName) } ?: ""
             // The word said by a person, from the word audio, when the note type has a field for it.
             val soundName = "lfg_word_${card.createdAt}"
-            sound = if (wordAudio != null && !content.kanji && NoteTypes.hasWordAudioField(target.family, target.fields)) {
+            sound = if (wordAudio != null && !content.kanji && NoteTypes.hasWordAudioField(target.family, target.fields, target.mapping)) {
                 wordAudio.export(content.expression, content.reading, mediaDir, soundName)
             } else {
                 null
@@ -140,13 +140,13 @@ class CardMaker(
             made?.delete()
             sound?.delete()
         }
-        val fields = NoteTypes.fill(target.family, target.fields, content, pictureHtml, soundTag, explained(card.lineId))
+        val fields = NoteTypes.fill(target.family, target.fields, content, pictureHtml, soundTag, explained(card.lineId), target.mapping)
         // The game's name as it is now: a card that waited for AnkiDroid may have outlasted a rename.
         val gameName = db.lines().byId(card.lineId)?.gameName ?: content.gameName
         val noteId = anki.addNote(target, fields, setOfNotNull("LFG", NoteTypes.gameTag(gameName), "Kanji".takeIf { content.kanji }))
         if (noteId == null) {
             db.cards().update(card.copy(state = Card.STATE_FAILED))
-            return CardResult.Failed("AnkiDroid refused the card.")
+            return CardResult.Failed("AnkiDroid couldn't add the card. Check your note type in Settings › Anki.")
         }
         val added = card.copy(
             noteId = noteId, state = Card.STATE_ADDED, pictureName = pictureName.takeIf { pictureHtml.isNotEmpty() },
@@ -163,14 +163,14 @@ class CardMaker(
      * the right moment comes after the line. Says what was done, in a few words.
      */
     suspend fun pictureToLast(picture: File?): String = withContext(Dispatchers.IO) {
-        if (picture == null || !picture.isFile) return@withContext "There is no picture of this screen yet."
-        if (anki.status() != AnkiStatus.READY) return@withContext "AnkiDroid is not connected."
-        val card = db.cards().newestAdded() ?: return@withContext "No card has been made yet."
-        val noteId = card.noteId ?: return@withContext "No card has been made yet."
+        if (picture == null || !picture.isFile) return@withContext "There's no screenshot to add yet."
+        if (anki.status() != AnkiStatus.READY) return@withContext "AnkiDroid isn't connected."
+        val card = db.cards().newestAdded() ?: return@withContext "No cards have been made yet."
+        val noteId = card.noteId ?: return@withContext "No cards have been made yet."
         try {
             // The note type the card went to, which a change of profile since may not be the one in use now.
-            val target = sentTo(card) ?: anki.target ?: return@withContext "AnkiDroid is not connected."
-            val index = NoteTypes.pictureField(target.family, target.fields) ?: return@withContext "The note type has no picture field."
+            val target = sentTo(card) ?: anki.target ?: return@withContext "AnkiDroid isn't connected."
+            val index = NoteTypes.pictureField(target.family, target.fields, target.mapping) ?: return@withContext "This note type has no image field."
             val name = "lfg_${card.createdAt}_${System.currentTimeMillis()}"
             val made = forCard(picture, name, prefs().trimBars)
             // Made only to be handed to AnkiDroid: gone afterwards, whether it took it or not.
@@ -179,12 +179,12 @@ class CardMaker(
             } finally {
                 made?.delete()
             }
-            if (html == null || !anki.setField(noteId, index, html)) return@withContext "AnkiDroid refused the picture."
+            if (html == null || !anki.setField(noteId, index, html)) return@withContext "AnkiDroid couldn't update the card's screenshot."
             db.cards().update(card.copy(pictureName = name))
-            "This screen is on the card of " + if (card.term.length > 12) card.term.take(12) + "…" else card.term
+            "Updated screenshot on card for " + (if (card.term.length > 12) card.term.take(12) + "…" else card.term) + "."
         } catch (e: Exception) {
             android.util.Log.w("LfgCards", "picture to the last card failed", e)
-            "AnkiDroid did not answer. Open AnkiDroid once, then try again."
+            "AnkiDroid didn't respond. Open AnkiDroid once, then try again."
         }
     }
 
@@ -194,7 +194,8 @@ class CardMaker(
      */
     private fun resolveTarget(): AnkiTarget {
         val saved = anki.target ?: return anki.chooseTarget()
-        return if (saved.family == Family.OWN || !anki.targetStillValid(saved)) anki.chooseTarget() else saved
+        val autoOwn = saved.family == Family.OWN && !saved.custom
+        return if (autoOwn || !anki.targetStillValid(saved)) anki.chooseTarget() else saved
     }
 
     /** Where [card] was sent, for cards made since that is kept; null for older ones. */
@@ -218,7 +219,7 @@ class CardMaker(
             for (card in cards) {
                 val noteId = card.noteId ?: continue
                 val target = sentTo(card) ?: now
-                val index = NoteTypes.miscField(target.family, target.fields) ?: continue
+                val index = NoteTypes.miscField(target.family, target.fields, target.mapping) ?: continue
                 val game = try {
                     Json.decodeFromString<CardContent>(card.payload).gameName
                 } catch (_: Exception) {

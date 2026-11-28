@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) take(intent)
         setContent {
             val setup by model.setup.collectAsStateWithLifecycle()
+            val ankiOptions by model.ankiOptions.collectAsStateWithLifecycle()
             val dictionary by model.dictionary.collectAsStateWithLifecycle()
             val fetchingDictionary by model.fetchingDictionary.collectAsStateWithLifecycle()
             val reader by model.reader.collectAsStateWithLifecycle()
@@ -213,22 +214,26 @@ class MainActivity : ComponentActivity() {
             val steps = SetupFlow.steps(prefs.usesController, pad != null, downloaded)
             val step = SetupFlow.settle(SetupStep.of(prefs.setupStep), steps)
             fun goTo(next: SetupStep) = model.updatePrefs { it.copy(setupStep = next.name) }
+            var pickingShortcut by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(page) {
+                if (page != Page.CONTROLS && pickingShortcut) pickingShortcut = false
+            }
+            val capturingShortcut = (settingUp && page == Page.HOME && step == SetupStep.BUTTON) || (page == Page.CONTROLS && pickingShortcut)
+            androidx.compose.runtime.DisposableEffect(capturingShortcut) {
+                choosingShortcut = capturingShortcut
+                LfgAccessibilityService.choosingShortcut = capturingShortcut && hasWindowFocus()
+                onDispose {
+                    choosingShortcut = false
+                    LfgAccessibilityService.choosingShortcut = false
+                    model.forgetShortcutPressed()
+                }
+            }
             if (settingUp && page == Page.HOME) {
                 // A controller turned on or paired while set-up asks about one is seen without a press.
                 if (step == SetupStep.CONTROLLER || step == SetupStep.CONNECT) LaunchedEffect(step) {
                     while (true) {
                         model.lookForPad()
                         kotlinx.coroutines.delay(1_000)
-                    }
-                }
-                // "Pick your LFG button": every button pressed is the answer, here and in the service.
-                androidx.compose.runtime.DisposableEffect(step) {
-                    choosingShortcut = step == SetupStep.BUTTON
-                    LfgAccessibilityService.choosingShortcut = choosingShortcut && hasWindowFocus()
-                    onDispose {
-                        choosingShortcut = false
-                        LfgAccessibilityService.choosingShortcut = false
-                        model.forgetShortcutPressed()
                     }
                 }
             }
@@ -253,6 +258,7 @@ class MainActivity : ComponentActivity() {
                     Page.DIARY_WRITE -> writeFrom
                     Page.DIARY_SHARE -> Page.DIARY_ENTRY
                     Page.SOURCES -> Page.DICTIONARIES
+                    Page.ANKI_FIELDS -> Page.ANKI
                     Page.VN_SEARCH -> vnSearchFrom
                     Page.BOX_DRAW -> Page.GAMES
                     Page.GOALS, Page.GAME_STATS -> Page.STATS
@@ -319,7 +325,7 @@ class MainActivity : ComponentActivity() {
                             reading = setup.serviceOn,
                             shortcut = shortcutLabel(prefs),
                             loaded = linesLoaded,
-                            problem = if (notListening) ("Sentence audio is not listening to game sound yet" to "Start")
+                            problem = if (notListening) ("Game audio capture isn't running yet" to "Start")
                                 else updateBanner(update),
                             onProblem = {
                                 if (notListening) microphone.launch(android.Manifest.permission.RECORD_AUDIO) else takeUpdate()
@@ -350,7 +356,7 @@ class MainActivity : ComponentActivity() {
                             shortcut = shortcutLabel(prefs),
                             loaded = linesLoaded,
                             // Sentence audio is on from the start, and Android has to be asked each session before it can listen.
-                            problem = ("Sentence audio is not listening to game sound yet" to "Start").takeIf { prefs.sentenceAudio && !recording },
+                            problem = ("Game audio capture isn't running yet" to "Start").takeIf { prefs.sentenceAudio && !recording },
                             onProblem = { microphone.launch(android.Manifest.permission.RECORD_AUDIO) },
                             onOpenLine = {
                                 model.openLine(it)
@@ -529,7 +535,7 @@ class MainActivity : ComponentActivity() {
                         }
                         page == Page.GAME_STATS -> GameStatsScreen(stats, games.firstOrNull { it.id == statsGame }, statsGame, statsGamePeriod, ::back, onRename = model::updateGame)
                         page == Page.GOALS -> GoalsScreen(prefs, model::updatePrefs, ::back)
-                        page == Page.SETTINGS -> SettingsScreen(onOpen = { page = it }, onBack = ::back)
+                        page == Page.SETTINGS -> SettingsScreen(japanese = prefs.learning.japanese, onOpen = { page = it }, onBack = ::back)
                         // Settings › Tutorial: the practice screen opens, and Settings is what it comes back to.
                         page == Page.PRACTICE -> LaunchedEffect(Unit) {
                             PracticeActivity.start(this@MainActivity)
@@ -580,8 +586,24 @@ class MainActivity : ComponentActivity() {
                         )
                         page == Page.SOURCES -> SourcesScreen(sources, ::back)
                         page == Page.ANKI -> AnkiScreen(
-                            setup, prefs, model::updatePrefs, (application as io.github.beesan.lfg.App).knownWords,
-                            model::connectAnki, { ankiPermission.launch(AnkiBridge.PERMISSION) }, ::back,
+                            setup = setup,
+                            options = ankiOptions,
+                            prefs = prefs,
+                            onChange = model::updatePrefs,
+                            knownWords = (application as io.github.beesan.lfg.App).knownWords,
+                            onLoadOptions = model::loadAnkiOptions,
+                            onChooseModel = model::chooseAnkiModel,
+                            onChooseDeck = model::chooseAnkiDeck,
+                            onEditFields = { page = Page.ANKI_FIELDS },
+                            onFindAgain = model::connectAnki,
+                            onConnect = { ankiPermission.launch(AnkiBridge.PERMISSION) },
+                            onBack = ::back,
+                        )
+                        page == Page.ANKI_FIELDS -> AnkiFieldsScreen(
+                            target = setup.ankiTarget,
+                            onSetField = model::setAnkiField,
+                            onReset = model::resetAnkiMapping,
+                            onBack = ::back,
                         )
                         page == Page.APPEARANCE -> AppearanceScreen(prefs, model::updatePrefs, ::back)
                         page == Page.BACKUP -> BackupScreen(
@@ -598,7 +620,23 @@ class MainActivity : ComponentActivity() {
                             onBack = ::back,
                         )
                         page == Page.TRANSLATION -> TranslationScreen(prefs, model::updateTranslation, keyTest, model::testKey, ::back)
-                        page == Page.CONTROLS -> ControlsScreen(prefs, model::updatePrefs, ::back)
+                        page == Page.CONTROLS -> {
+                            val hasSecondScreen = getSystemService(android.hardware.display.DisplayManager::class.java).displays.any {
+                                it.displayId != android.view.Display.DEFAULT_DISPLAY && it.flags and android.view.Display.FLAG_PRIVATE == 0
+                            }
+                            ControlsScreen(
+                                prefs = prefs,
+                                onChange = model::updatePrefs,
+                                hasSecondScreen = hasSecondScreen,
+                                pickingShortcut = pickingShortcut,
+                                pressedShortcut = shortcutPressed,
+                                onPickingShortcut = { on ->
+                                    if (!on) model.forgetShortcutPressed()
+                                    pickingShortcut = on
+                                },
+                                onBack = ::back,
+                            )
+                        }
                         page == Page.WHEEL -> {
                             // Games a wheel can be given to: the one read last first, then the rest by name.
                             val played = lines.map { it.gameId }.distinct()
@@ -639,7 +677,11 @@ class MainActivity : ComponentActivity() {
                             fresh = model.searchFresh.collectAsStateWithLifecycle().value,
                         )
                         page == Page.RECOGNITION -> RecognitionScreen(
-                            reader, ScreenAi.available(), { model.downloadScreenAi() }, prefs.interfaceApart, model::setInterfaceApart, ::back,
+                            reader, ScreenAi.available(), { model.downloadScreenAi() }, prefs.interfaceApart, model::setInterfaceApart,
+                            japanese = prefs.learning.japanese,
+                            furigana = prefs.furigana,
+                            onFurigana = { on -> model.updatePrefs { it.copy(furigana = on) } },
+                            onBack = ::back,
                         )
                         page == Page.STORAGE -> {
                             val storage by model.storage.collectAsStateWithLifecycle()
@@ -648,6 +690,8 @@ class MainActivity : ComponentActivity() {
                                 storage.usage, prefs.keepScreensDays, storage.message,
                                 onKeepDays = { days -> model.updatePrefs { it.copy(keepScreensDays = days) } },
                                 onCleanUp = model::cleanUpStorage,
+                                wifiOnly = prefs.wifiOnly,
+                                onWifiOnly = model::setWifiOnly,
                                 onBack = ::back,
                             )
                         }
@@ -774,7 +818,10 @@ class MainActivity : ComponentActivity() {
                         page == Page.APPS -> AppsScreen(prefs, model::updatePrefs, onBack = ::back)
                         page == Page.MEDIA -> MediaScreen(
                             prefs, recording, model::updatePrefs,
-                            onStartRecording = { microphone.launch(android.Manifest.permission.RECORD_AUDIO) },
+                            onStartRecording = {
+                                if (prefs.sentenceAudio) microphone.launch(android.Manifest.permission.RECORD_AUDIO)
+                                else recordConsent.launch(SoundCapture.consentIntent(this@MainActivity))
+                            },
                             onBack = ::back,
                         )
                         else -> Unit
@@ -864,7 +911,7 @@ class MainActivity : ComponentActivity() {
             val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
             val send = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             send.clipData = android.content.ClipData.newRawUri("", uri)
-            open(Intent.createChooser(send, "Share the entry"))
+            open(Intent.createChooser(send, "Share note"))
         }
     }
 
@@ -966,11 +1013,11 @@ class MainActivity : ComponentActivity() {
         val send = Intent(Intent.ACTION_SEND).setType("application/zip")
             .putExtra(Intent.EXTRA_EMAIL, arrayOf(DialogueSamples.EMAIL))
             .putExtra(Intent.EXTRA_SUBJECT, "LFG dialogue screenshots")
-            .putExtra(Intent.EXTRA_TEXT, "Screens of game dialogue saved by LFG, with the text it read from each, to train a better reader.")
+            .putExtra(Intent.EXTRA_TEXT, "Screenshots of game dialogue saved by LFG, with the text read from each, to help train a better reader.")
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = android.content.ClipData.newRawUri("", uri)
-        open(Intent.createChooser(send, "Send the dialogue"))
+        open(Intent.createChooser(send, "Send dialogue screenshots"))
     }
 
     private fun open(intent: Intent): Boolean = try {
@@ -992,8 +1039,8 @@ class MainActivity : ComponentActivity() {
             bar.requestAddTileService(tile, profile.shown, icon, mainExecutor) { result ->
                 said(
                     when (result) {
-                        android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "${profile.shown} is in your quick settings."
-                        android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "${profile.shown} is already in your quick settings."
+                        android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "${profile.shown} added to Quick Settings."
+                        android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "${profile.shown} is already in Quick Settings."
                         android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> null
                         else -> ADD_TILE_BY_HAND
                     },
@@ -1004,7 +1051,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         /** Android would not add a profile's tile when asked: where it can be added by hand. */
-        private const val ADD_TILE_BY_HAND = "Android would not add it. Edit your quick settings and drag “LFG profile” in."
+        private const val ADD_TILE_BY_HAND = "Couldn't add the tile automatically. Edit Quick Settings and drag \"LFG profile\" in."
 
         const val ACTION_STATS = "io.github.beesan.lfg.action.STATS"
 

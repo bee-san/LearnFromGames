@@ -102,6 +102,6 @@ class KnownWordsTest {
     fun `Settings search finds known words on the Anki page`() {
         val found = SettingsIndex.search("known words")
         assertTrue(found.any { it.name == "Your known words" && it.page == Page.ANKI })
-        assertTrue(found.any { it.name == "Look in all of Anki" && it.page == Page.ANKI })
+        assertTrue(found.any { it.name == "Check all AnkiDroid decks" && it.page == Page.ANKI })
     }
 }

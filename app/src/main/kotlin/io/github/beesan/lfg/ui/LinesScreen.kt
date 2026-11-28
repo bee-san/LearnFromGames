@@ -148,7 +148,7 @@ fun LinesScreen(
         HorizontalDivider(color = Lfg.Border)
         if (lines.isEmpty()) {
             // Before the store has answered, an empty list says nothing yet.
-            if (loaded) Text("No lines yet. Open a game. Tap a word, or press $shortcut.", color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp))
+            if (loaded) Text("No lines yet. Open a game, then tap a word or press $shortcut.", color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp))
             return
         }
         LazyColumn(state = list) {
@@ -352,7 +352,7 @@ private fun Explanation(state: MainViewModel.ExplainState, onExplain: () -> Unit
     var confirm by remember(talk?.explanation) { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            if (confirm) "Start over? The questions asked go with this explanation." else "Explanation",
+            if (confirm) "Start over? Your follow-up questions will be cleared too." else "Explanation",
             color = if (confirm) Lfg.Accent else Lfg.Dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
         )
         if (confirm) {
@@ -429,7 +429,7 @@ fun NoteItem(note: Note, clock: SimpleDateFormat, modifier: Modifier = Modifier)
                 .padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 10.dp),
         ) {
             Text(
-                if (note.term.isEmpty()) "DIARY ENTRY" else "NOTE  ·  ${note.term}",
+                if (note.term.isEmpty()) "DIARY NOTE" else "NOTE · ${note.term}",
                 color = Lfg.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp,
             )
             Text(note.text, color = Lfg.Text, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp))
@@ -515,7 +515,7 @@ fun LineLookupScreen(
                     onStep = pad?.onStep,
                     onFocused = { pad?.onFocused?.invoke() },
                 )
-                if (!state.selected) Text("Tap a word.", color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.padding(top = 10.dp))
+                if (!state.selected) Text("Tap a word to look it up", color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.padding(top = 10.dp))
                 if (ai) {
                     HorizontalDivider(color = Lfg.Border, modifier = Modifier.padding(top = 18.dp))
                     Text("Translation", color = Lfg.Dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
@@ -526,7 +526,11 @@ fun LineLookupScreen(
                     translation.error?.let { Text(it, color = Lfg.Warn, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp)) }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
                         Text(
-                            if (translateContext == 0) "Without the lines before" else "With the $translateContext lines before",
+                            when (translateContext) {
+                                0 -> "Without earlier lines"
+                                1 -> "With the previous line"
+                                else -> "With the previous $translateContext lines"
+                            },
                             color = Lfg.Dim, fontSize = 13.sp, modifier = Modifier.weight(1f),
                         )
                         LfgButton(if (translation.text == null) "Translate" else "Translate again", onTranslate, enabled = !translation.busy)

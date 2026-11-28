@@ -1076,7 +1076,7 @@ class OverlayHost(
             gravity = Gravity.CENTER
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            contentDescription = "Read this screen with LFG. Hold to read a region."
+            contentDescription = "Read this screen with LFG. Hold to read a box."
             elevation = context.dp(4f).toFloat()
             paint()
         }
@@ -1365,8 +1365,8 @@ class OverlayHost(
                 title = title(),
                 stats = session?.second ?: "No reading yet this session",
                 rows = rows.map { row -> rowUi(row, row.key == lit) },
-                empty = "Waiting for text in the game. Each line it shows is listed here as it is read." +
-                    if (prefs().aiReady) "" else "\n\nAdd an OpenRouter key in Settings › Translation and each line gets Translate and Explain.",
+                empty = "Waiting for text in the game. Each line appears here as it's read." +
+                    if (prefs().aiReady) "" else "\n\nAdd an OpenRouter key in Settings › Translation to translate and explain lines.",
                 sheet = sheet,
                 lookup = state,
                 picking = picking,
@@ -1412,11 +1412,11 @@ class OverlayHost(
             val confirm = talk != null && confirmAgain == line?.id
             val name = tab.label
             val text = when {
-                line == null -> "This text is not kept as a line, so it cannot be asked about."
+                line == null -> "This text wasn't saved to your history, so it can't be asked about."
                 asked?.error != null -> asked.error
                 asked?.busy == true && known == null -> if (translating) "Translating…" else "Explaining…"
                 known != null -> known
-                !ai -> "$name is written by the model in Settings › Translation, with your OpenRouter key. Press LFG to add one."
+                !ai -> "$name uses the model in Settings › Translation, with your OpenRouter key. Tap LFG to add one."
                 else -> ""
             }
             return PanelSheet.Answer(
@@ -1439,9 +1439,9 @@ class OverlayHost(
             val chosen = recapOf?.takeIf { recapGameName == title() }
             val answer = chosen?.let { recaps[it] }
             val text = when {
-                !ai -> "A recap is written by the model in Settings › Translation, with your OpenRouter key. Press LFG to add one."
-                chosen == null -> "Which recap? The scene you are in now, the last session, or the whole story so far. " +
-                    "Each is told from only what you have read, so nothing ahead is spoiled."
+                !ai -> "Recaps use the model in Settings › Translation, with your OpenRouter key. Tap LFG to add one."
+                chosen == null -> "Which recap? The current scene, the last session, or the story so far. " +
+                    "Each uses only what you've read, so nothing ahead is spoiled."
                 answer?.error != null -> answer.error
                 answer?.text != null -> answer.text
                 else -> "Writing…"
@@ -1529,8 +1529,8 @@ class OverlayHost(
             /** Note in the sheet: on the line it is about, or on the game from the recap. */
             override fun noteTab() {
                 val line = sheetLine()
-                if (sheetTab == SheetTab.RECAP || line == null) beginNote(Noting(newestOnScreen(), null), "Diary entry on " + title())
-                else beginNote(Noting(lookupLine(line), null), "Diary entry on this line")
+                if (sheetTab == SheetTab.RECAP || line == null) beginNote(Noting(newestOnScreen(), null), "Diary note for " + title())
+                else beginNote(Noting(lookupLine(line), null), "Diary note for this line")
             }
 
             override fun closeSheet() {
@@ -1573,7 +1573,7 @@ class OverlayHost(
 
             override fun recapButton() = openSheet(if (sheetTab == SheetTab.RECAP) null else SheetTab.RECAP)
 
-            override fun note() = beginNote(Noting(newestOnScreen(), null), "Diary entry on " + title())
+            override fun note() = beginNote(Noting(newestOnScreen(), null), "Diary note for " + title())
 
             override fun openApp() = this@OverlayHost.openApp()
 
@@ -1638,7 +1638,7 @@ class OverlayHost(
     }
 
     private fun startOver(talk: Explainer.Conversation) =
-        "Start over? " + (if (talk.turns.size == 1) "The question asked goes" else "The ${talk.turns.size} questions asked go") + " with this explanation."
+        "Start over? " + (if (talk.turns.size == 1) "Your follow-up question" else "Your ${talk.turns.size} follow-up questions") + " will be cleared too."
 
     /** The conversation about a line changed: wherever it shows is drawn again. */
     private fun talkChanged() {
@@ -1936,7 +1936,7 @@ class OverlayHost(
 
     /** What a switch says in the wheel's middle: whether it is on. */
     private fun wheelNote(slice: WheelSlice): String? = when (slice.action) {
-        WheelAction.OTHER_SCREEN -> if (prefs().secondScreenPanel) "On. Pick to turn off" else "Off. Pick to turn on"
+        WheelAction.OTHER_SCREEN -> if (prefs().secondScreenPanel) "On · pick to turn off" else "Off · pick to turn on"
         else -> tileNote(slice)
     }
 
@@ -1951,19 +1951,19 @@ class OverlayHost(
                 !p.aiReady -> setUp
                 slice.action == WheelAction.PROMPT && slice.prompt.isBlank() -> "Write its question in Settings › Wheel"
                 wheelLine == null -> "Nothing read on this screen yet"
-                wheelLine?.lineId == null -> "This text is not a kept line"
+                wheelLine?.lineId == null -> "This text isn't saved to your history"
                 else -> null
             }
         }
         return when (slice.action) {
             // A Box tile is for a box the game has; only box 1 is drawn from here when it is not there yet.
-            WheelAction.BOX -> "This game has no box ${slice.box}".takeIf { slice.box > maxOf(gameBoxes().size, 1) }
+            WheelAction.BOX -> "This game has no Box ${slice.box}".takeIf { slice.box > maxOf(gameBoxes().size, 1) }
             WheelAction.BACK -> null
             WheelAction.RECENT -> "Nothing read in this game yet".takeIf { recentLines().isEmpty() }
             WheelAction.TRANSLATE, WheelAction.EXPLAIN -> when {
                 !p.aiReady -> setUp
                 wheelLine == null -> "Nothing read on this screen yet"
-                wheelLine?.lineId == null -> "This text is not a kept line"
+                wheelLine?.lineId == null -> "This text isn't saved to your history"
                 else -> null
             }
             WheelAction.RECAP, WheelAction.NEXT -> when {
@@ -2033,12 +2033,12 @@ class OverlayHost(
             WheelAction.KEEP -> {
                 render()
                 onSaveNote(line?.takeIf { it.lineId != null }, null, "", true)
-                notice(gameDisplay, "Kept in today’s diary")
+                notice(gameDisplay, "Saved to today's diary")
             }
             WheelAction.NOTE -> {
                 val kept = line?.takeIf { it.lineId != null }
                 // A line not kept is still the game's: the note is on that game as it is now.
-                beginNote(Noting(kept, null, line?.gameId), if (kept != null) "Diary entry on this line" else "Diary entry on " + (line?.gameName?.ifBlank { null } ?: "this game"))
+                beginNote(Noting(kept, null, line?.gameId), if (kept != null) "Diary note for this line" else "Diary note for " + (line?.gameName?.ifBlank { null } ?: "this game"))
             }
             WheelAction.TRANSLATE, WheelAction.EXPLAIN, WheelAction.RECAP, WheelAction.NEXT, WheelAction.ASK, WheelAction.LINES -> openCard(slice.action)
             WheelAction.RECENT -> {
@@ -2050,7 +2050,7 @@ class OverlayHost(
                 if (state.controllerMode) controller.exitControllerMode()
                 hidden = true
                 render()
-                notice(gameDisplay, "LFG is hidden until the shortcut is pressed")
+                notice(gameDisplay, "LFG hidden — press the shortcut to bring it back")
             }
             else -> if (slice.action.asksOfLine) {
                 cardSlice = slice
@@ -2290,7 +2290,7 @@ class OverlayHost(
                 val doing = if (translate) "translated" else "explained"
                 val (text, color) = when {
                     line == null -> "Nothing has been read on this screen yet." to Ink.DIM
-                    id == null -> "This text is not kept as one of the game's lines, so it cannot be $doing." to Ink.DIM
+                    id == null -> "This text wasn't saved to your history, so it can't be $doing." to Ink.DIM
                     !p.aiReady -> "${what.label} uses the model in Settings › Translation, with your OpenRouter key." to Ink.DIM
                     answer?.error != null -> answer.error to Ink.ACCENT
                     answer?.busy == true && !translate -> "Explaining…" to Ink.DIM
@@ -2325,14 +2325,14 @@ class OverlayHost(
                     },
                     line = line?.text,
                     question = typing,
-                    questionHint = "Ask about this line",
+                    questionHint = "Ask about this line…",
                     body = text,
                     bodyColor = color,
                     turns = turns,
                     asks = asks,
                     prompt = when {
                         startingOver -> startOver(talk!!)
-                        said?.full == true -> "That is ${Explainer.MAX_QUESTIONS} questions on this line. Again starts over."
+                        said?.full == true -> "You've reached the ${Explainer.MAX_QUESTIONS}-question limit for this line. Use \"Again\" to start over."
                         else -> null
                     },
                     pills = when {
@@ -2353,11 +2353,11 @@ class OverlayHost(
                     },
                     hints = keys(
                         when {
-                            !usable -> "$close Close"
-                            translate -> "$confirm ${other.label}    $close Close    ▲ ▼ Scroll"
-                            startingOver -> "$confirm Start over    $close Keep"
-                            asks.isNotEmpty() -> "$confirm Ask    X Type your own    ▲ ▼ Choose    Stick Scroll    Y Translate    $close Close"
-                            else -> "$confirm ${other.label}    $close Close    ▲ ▼ Scroll"
+                            !usable -> "$close: Close"
+                            translate -> "$confirm: ${other.label}    $close: Close    ▲ ▼: Scroll"
+                            startingOver -> "$confirm: Start over    $close: Keep"
+                            asks.isNotEmpty() -> "$confirm: Ask    X: Type your own    ▲ ▼: Choose    Stick: Scroll    Y: Translate    $close: Close"
+                            else -> "$confirm: ${other.label}    $close: Close    ▲ ▼: Scroll"
                         },
                     ),
                     key = "$what:$id",
@@ -2370,10 +2370,10 @@ class OverlayHost(
                 val chosen = recapOf.takeIf { mine }
                 val answer = chosen?.let { recaps[it] }
                 val (text, color) = when {
-                    !p.aiReady -> "A recap is written by the model in Settings › Translation, with your OpenRouter key." to Ink.DIM
+                    !p.aiReady -> "Recaps use the model in Settings › Translation, with your OpenRouter key." to Ink.DIM
                     game == null -> "Nothing has been read in this game yet." to Ink.DIM
-                    chosen == null -> "Which recap? The scene you are in now, the last session, or the whole story so far. " +
-                        "Each is told from only what you have read, so nothing ahead is spoiled." to Ink.DIM
+                    chosen == null -> "Which recap? The current scene, the last session, or the story so far. " +
+                        "Each uses only what you've read, so nothing ahead is spoiled." to Ink.DIM
                     answer?.error != null -> answer.error to Ink.ACCENT
                     answer?.text != null -> answer.text to Ink.TEXT
                     else -> "Writing…" to Ink.DIM
@@ -2391,14 +2391,14 @@ class OverlayHost(
                     },
                     body = text,
                     bodyColor = color,
-                    hints = keys(if (p.aiReady && game != null) "◀ ▶ Choose    $confirm Tell    $close Close    ▲ ▼ Scroll" else "$close Close"),
+                    hints = keys(if (p.aiReady && game != null) "◀ ▶: Choose    $confirm: Generate    $close: Close    ▲ ▼: Scroll" else "$close: Close"),
                 )
             }
             WheelAction.NEXT -> {
                 val game = gameLineNow()
                 val answer = recaps[RecapOf.NEXT]?.takeIf { game != null && recapGame == game.gameId }
                 val (text, color) = when {
-                    !p.aiReady -> "This is written by the model in Settings › Translation, with your OpenRouter key." to Ink.DIM
+                    !p.aiReady -> "This uses the model in Settings › Translation, with your OpenRouter key." to Ink.DIM
                     game == null -> "Nothing has been read in this game yet." to Ink.DIM
                     answer?.busy == true || nextWaiting != null -> "Thinking…" to Ink.DIM
                     answer?.error != null -> answer.error to Ink.ACCENT
@@ -2407,11 +2407,11 @@ class OverlayHost(
                 }
                 val usable = p.aiReady && game != null
                 CardContent(
-                    title = what.label,
+                    title = "What am I meant to do?",
                     body = text,
                     bodyColor = color,
                     pills = if (usable) listOf(CardPill("Again", enabled = answer?.busy != true) { askRecapOf(game, RecapOf.NEXT) }) else emptyList(),
-                    hints = keys(if (usable) "$confirm Again    $close Close    ▲ ▼ Scroll" else "$close Close"),
+                    hints = keys(if (usable) "$confirm: Again    $close: Close    ▲ ▼: Scroll" else "$close: Close"),
                 )
             }
             WheelAction.ASK -> {
@@ -2422,7 +2422,7 @@ class OverlayHost(
                     answer?.busy == true -> "Asking…" to Ink.DIM
                     answer?.error != null -> answer.error to Ink.ACCENT
                     answer?.text != null -> answer.text to Ink.TEXT
-                    else -> "Answered from walkthroughs and wikis on the web, without spoiling anything past the lines you have read." to Ink.DIM
+                    else -> "Answered from walkthroughs and wikis on the web, without spoiling anything past what you've read." to Ink.DIM
                 }
                 CardContent(title = "Ask about this game", question = p.aiReady && p.ask, body = text, bodyColor = color)
             }
@@ -2437,23 +2437,23 @@ class OverlayHost(
                     body = if (lines.isEmpty()) "Nothing has been read in this game yet." else null,
                     bodyColor = Ink.DIM,
                     pills = listOf(CardPill("Open LFG") { putAwayWheel(); openApp() }),
-                    hints = keys("$confirm Open LFG    $close Close    ▲ ▼ Scroll"),
+                    hints = keys("$confirm: Open LFG    $close: Close    ▲ ▼: Scroll"),
                 )
             }
             WheelAction.RECENT -> {
                 val lines = recentLines()
                 recentCursor = recentCursor.coerceIn(0, (lines.size - 1).coerceAtLeast(0))
                 CardContent(
-                    title = "Recent lines",
+                    title = "Pick a line",
                     asks = lines.mapIndexed { i, recent ->
                         CardChoice(recent.lineText.replace('\n', ' '), chosen = false, marked = pad && i == recentCursor, enabled = true) { useRecent(recent) }
                     }.also {
                         cardAsks = it
                         cardCanType = false
                     },
-                    body = if (lines.isEmpty()) "Nothing has been read in this game yet." else "The wheel opens again on the line you choose.",
+                    body = if (lines.isEmpty()) "Nothing has been read in this game yet." else "The wheel reopens on the line you choose.",
                     bodyColor = Ink.DIM,
-                    hints = keys("$confirm Choose    $close Close    ▲ ▼ Line"),
+                    hints = keys("$confirm: Choose    $close: Close    ▲ ▼: Line"),
                 )
             }
             else -> {
@@ -2461,7 +2461,7 @@ class OverlayHost(
                 val answer = if (slice != null && id != null) lineAnswers[id to lineKey(slice)] else null
                 val (text, color) = when {
                     line == null -> "Nothing has been read on this screen yet." to Ink.DIM
-                    id == null -> "This text is not kept as one of the game's lines." to Ink.DIM
+                    id == null -> "This text wasn't saved to your history." to Ink.DIM
                     !p.aiReady -> "${what.label} uses the model in Settings › Translation, with your OpenRouter key." to Ink.DIM
                     answer?.error != null -> answer.error to Ink.ACCENT
                     answer?.busy == true -> "Asking…" to Ink.DIM
@@ -2475,7 +2475,7 @@ class OverlayHost(
                     body = text,
                     bodyColor = color,
                     pills = if (usable) listOf(CardPill(if (answer?.busy == true) "Asking…" else "Again", enabled = answer?.busy != true) { askLine(slice!!, again = true); render() }) else emptyList(),
-                    hints = keys(if (usable) "$confirm Again    $close Close    ▲ ▼ Scroll" else "$close Close"),
+                    hints = keys(if (usable) "$confirm: Again    $close: Close    ▲ ▼: Scroll" else "$close: Close"),
                     key = "$what:$id:${slice?.prompt}",
                 )
             }

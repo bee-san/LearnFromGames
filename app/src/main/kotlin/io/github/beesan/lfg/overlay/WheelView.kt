@@ -386,16 +386,15 @@ internal class WheelView(
         val textWidth = (radius * 1.55f).toInt().coerceAtLeast(1)
         title.color = if (chosen == null) Ink.DIM else Ink.TEXT
         about.color = Ink.DIM
-        val heading = chosen?.label ?: heading.ifBlank { "Point" }
+        val heading = chosen?.label ?: heading.ifBlank { "Wheel" }
         val name = StaticLayout.Builder.obtain(heading, 0, heading.length, title, textWidth)
             .setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(1).setEllipsize(TextUtils.TruncateAt.END).build()
         val line = when {
             why != null -> why
             undrawn -> "Not drawn yet"
             chosen != null -> note(chosen) ?: chosen.about
-            actions.isEmpty() -> "No tiles yet. Add some in Settings › Wheel."
-            this.heading.isNotBlank() -> "Point with a stick"
-            else -> "with a stick"
+            actions.isEmpty() -> "No slices yet — add some in Settings › Wheel"
+            else -> "Point or tap"
         }
         val more = StaticLayout.Builder.obtain(line, 0, line.length, about, textWidth)
             .setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3).setEllipsize(TextUtils.TruncateAt.END).build()

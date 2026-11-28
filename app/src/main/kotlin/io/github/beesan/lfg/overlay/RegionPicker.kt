@@ -156,21 +156,21 @@ internal class RegionPicker(
     private fun what(): String = when {
         once -> "Read once"
         game == null -> "Read"
-        game.slot == 1 -> "Dialogue box of ${game.title}"
-        else -> "Box ${game.slot} of ${game.title}"
+        game.slot == 1 -> "${game.title} — Dialogue box"
+        else -> "${game.title} — Box ${game.slot}"
     }
 
     private fun hintNow(): String {
         val size = drawing.box?.let { "${it.width} × ${it.height}" }.orEmpty()
         return when (drawing.stage) {
             BoxDrawing.Stage.AIMING ->
-                if (pad) "${what()}: move to a corner and press $confirmName, or tap it. $backName leaves." else "${what()}: tap a corner, or drag across"
+                if (pad) "${what()}: move to a corner and press $confirmName, or tap it. $backName cancels." else "${what()}: tap a corner, or drag across."
             BoxDrawing.Stage.STRETCHING ->
-                if (pad) "$size · The opposite corner: move and press $confirmName, or tap it. $backName takes the corner back." else "$size · Tap the opposite corner"
+                if (pad) "$size · Opposite corner: move and press $confirmName, or tap it. $backName undoes corner." else "$size · Tap the opposite corner."
             BoxDrawing.Stage.DONE -> when {
-                game != null && game.slot == 1 && !drawing.changed -> "${game.title} is read only in this box." + if (pad) " $backName moves its corner." else " Draw a new one to change it."
-                game != null && !drawing.changed -> what() + (if (game.always) ": always read." else ": read when picked.") + if (pad) " $backName moves its corner." else " Draw a new one to change it."
-                pad -> "$size · $confirmName chooses. $backName moves the corner."
+                game != null && game.slot == 1 && !drawing.changed -> "Reading only inside this box for ${game.title}." + if (pad) " $backName adjusts it." else " Draw a new one to change it."
+                game != null && !drawing.changed -> what() + (if (game.always) ": always read." else ": read when picked.") + if (pad) " $backName adjusts it." else " Draw a new one to change it."
+                pad -> "$size · $confirmName confirms. $backName adjusts corner."
                 else -> size
             }
         }

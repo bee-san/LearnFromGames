@@ -85,7 +85,7 @@ fun ProfilesScreen(
         Group("Profiles") { profiles.forEach { profile ->
             val named = profile.name.isNotBlank()
             when (profile.id) {
-                renaming -> Card("Name", "Empty: ${profile.language.title}") {
+                renaming -> Card("Name", "Leave blank to use ${profile.language.title}") {
                     NameField(typed, { typed = ProfileRules.fitted(it) }, profile.language.title) {
                         onRename(profile.id, typed)
                         renaming = null
@@ -94,6 +94,7 @@ fun ProfilesScreen(
                         onRename(profile.id, typed)
                         renaming = null
                     }, primary = true)
+                    LfgButton("Cancel", { renaming = null })
                 }
                 removing -> Card("Delete ${profile.shown}?", "Lines, cards and dictionaries stay") {
                     LfgButton("Delete", {
@@ -110,7 +111,7 @@ fun ProfilesScreen(
                         renaming = profile.id
                     })
                     if (several) {
-                        LfgButton("Quick tile", { onTile(profile) })
+                        LfgButton("Quick Settings tile", { onTile(profile) })
                         LfgButton("Delete", {
                             renaming = null
                             removing = profile.id
@@ -119,7 +120,7 @@ fun ProfilesScreen(
                 }
             }
         } }
-        Hint("Each has its own language and settings · keys and backups are shared")
+        Hint("Each profile has its own language and settings. API keys and backups are shared.")
         if (message != null) Hint(message)
         if (profiles.size < ProfileRules.MAX) LfgButton("New profile", { adding = true }, primary = true)
         // A language new to the device: its dictionary comes as soon as the profile is made.
@@ -127,7 +128,7 @@ fun ProfilesScreen(
             is DictState.Downloading -> Text("Downloading the dictionary… ${if (state.total > 0) state.bytes * 100 / state.total else 0}%", color = Lfg.Dim, fontSize = 14.sp)
             is DictState.Installing -> Text("Setting up the dictionary…", color = Lfg.Dim, fontSize = 14.sp)
             is DictState.Failed -> Text(state.reason, color = Lfg.Dim, fontSize = 14.sp)
-            DictState.Missing -> Text("The dictionary downloads when there is internet.", color = Lfg.Dim, fontSize = 14.sp)
+            DictState.Missing -> Text("The dictionary will download when you're online.", color = Lfg.Dim, fontSize = 14.sp)
             is DictState.Ready -> {}
         }
     }
@@ -146,9 +147,9 @@ fun GameProfileRow(game: Game, profiles: List<Profile>, linked: String?, onPick:
     HorizontalDivider(color = Lfg.Border)
     Column {
         Text("Profile", color = Lfg.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Text(if (current == null) "Left as it is" else "Changes to it when played", color = Lfg.Dim, fontSize = 13.sp)
+        Text(if (current == null) "Keep active profile" else "Switches automatically when played", color = Lfg.Dim, fontSize = 13.sp)
     }
-    Choice(listOf("" to "Any") + profiles.map { it.id to it.shown }, current?.id.orEmpty()) { onPick(it.ifEmpty { null }) }
+    Choice(listOf("" to "Don't switch") + profiles.map { it.id to it.shown }, current?.id.orEmpty()) { onPick(it.ifEmpty { null }) }
 }
 
 /** The one-line field a profile is named in. */

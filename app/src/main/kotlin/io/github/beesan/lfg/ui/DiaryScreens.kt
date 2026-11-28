@@ -87,11 +87,12 @@ private val OnPicture = Color.White
 private val OnPictureDim = Color.White.copy(alpha = 0.88f)
 private val PictureShadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1f), 8f)
 
-private fun month(month: YearMonth) = "${month.month.getDisplayName(DateStyle.FULL, Locale.ENGLISH)} ${month.year}"
-private fun weekday(day: LocalDate) = day.dayOfWeek.getDisplayName(DateStyle.FULL, Locale.ENGLISH)
-private fun short(day: LocalDate) = "${day.dayOfMonth} ${day.month.getDisplayName(DateStyle.SHORT, Locale.ENGLISH)}"
+private fun month(month: YearMonth) = "${month.month.getDisplayName(DateStyle.FULL, Locale.getDefault())} ${month.year}"
+private fun shortMonth(month: YearMonth) = month.month.getDisplayName(DateStyle.SHORT, Locale.getDefault())
+private fun weekday(day: LocalDate) = day.dayOfWeek.getDisplayName(DateStyle.FULL, Locale.getDefault())
+private fun short(day: LocalDate) = "${day.dayOfMonth} ${day.month.getDisplayName(DateStyle.SHORT, Locale.getDefault())}"
 private fun days(n: Int) = if (n == 1) "1 day" else "$n days"
-private fun entries(n: Int) = if (n == 1) "1 entry" else "$n entries"
+private fun entries(n: Int) = if (n == 1) "1 note" else "$n notes"
 
 /** L1 and R1 for a page that steps: the day or the month before, and after. */
 private fun Modifier.shoulders(onStep: (Int) -> Unit) = onKeyEvent { event ->
@@ -121,7 +122,7 @@ fun DiaryShelfScreen(state: DiaryModel.State, onBook: (String) -> Unit, onCalend
         HorizontalDivider(color = Lfg.Border)
         if (books.isEmpty()) {
             Text(
-                if (state.loaded) "Nothing here yet. Each day you play a game gets a page, with a picture of it." else "Opening the diary…",
+                if (state.loaded) "Nothing here yet. Each day you play gets a page with a screenshot from your session." else "Opening the diary…",
                 color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp),
             )
             return
@@ -140,7 +141,7 @@ fun DiaryShelfScreen(state: DiaryModel.State, onBook: (String) -> Unit, onCalend
                 Text(book.title, color = Lfg.Text, fontSize = 20.sp, fontFamily = Paper, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val written = book.pages.sumOf { it.entries.size }
                 Text(
-                    listOfNotNull(days(book.pages.size), entries(written).takeIf { written > 0 }, "last played ${io.github.beesan.lfg.core.WidgetDay.date(book.last)}").joinToString(" · "),
+                    listOfNotNull(days(book.pages.size), entries(written).takeIf { written > 0 }, "Last played ${io.github.beesan.lfg.core.WidgetDay.date(book.last)}").joinToString(" · "),
                     color = Lfg.Dim, fontSize = 14.sp,
                 )
             }
@@ -201,8 +202,8 @@ fun DiaryMonthScreen(state: DiaryModel.State, today: LocalDate, onMonth: (Int) -
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().padScroll(scroll).shoulders(onMonth)) {
         PageHeader(month(month)) {
-            LfgButton(month.minusMonths(1).month.getDisplayName(DateStyle.SHORT, Locale.ENGLISH), { onMonth(-1) }, key = "L1")
-            LfgButton(month.plusMonths(1).month.getDisplayName(DateStyle.SHORT, Locale.ENGLISH), { onMonth(1) }, key = "R1", enabled = month < YearMonth.from(today))
+            LfgButton(shortMonth(month.minusMonths(1)), { onMonth(-1) }, key = "L1")
+            LfgButton(shortMonth(month.plusMonths(1)), { onMonth(1) }, key = "R1", enabled = month < YearMonth.from(today))
             LfgButton("Back", onBack, key = "B")
         }
         HorizontalDivider(color = Lfg.Border)
@@ -211,7 +212,7 @@ fun DiaryMonthScreen(state: DiaryModel.State, today: LocalDate, onMonth: (Int) -
             val side = @Composable { modifier: Modifier ->
                 Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(state.title, color = Lfg.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("${days(pages.size)} of ${month.lengthOfMonth()}", color = Lfg.Dim, fontSize = 14.sp)
+                    Text("Played ${pages.size} of ${month.lengthOfMonth()} days", color = Lfg.Dim, fontSize = 14.sp)
                     val page = picked?.let(pages::get)
                     if (page != null) {
                         Text("${weekday(page.day)} ${page.day.dayOfMonth}", color = Lfg.Text, fontFamily = Paper, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
@@ -221,7 +222,7 @@ fun DiaryMonthScreen(state: DiaryModel.State, today: LocalDate, onMonth: (Int) -
                         if (page.entries.isNotEmpty()) Text(entries(page.entries.size), color = Lfg.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         LfgButton("Open", { onOpen(page) }, primary = true, modifier = Modifier.padding(top = 6.dp))
                     } else {
-                        Text("Nothing was read this month.", color = Lfg.Dim, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                        Text("Nothing read this month.", color = Lfg.Dim, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
             }
@@ -323,8 +324,8 @@ fun DiaryDayScreen(
         val stats = if (page.lines > 0) DiaryModel.stats(page) + if (page.day == today) " so far" else "" else ""
         val written = @Composable {
             for (entry in page.entries) EntryText(entry, clock) { onEntry(entry) }
-            if (page.entries.isEmpty()) Text("No entry", color = Lfg.Dim, fontSize = 14.sp)
-            LfgButton(if (page.entries.isEmpty()) "Write an entry" else "Write another", onWrite)
+            if (page.entries.isEmpty()) Text("No notes yet", color = Lfg.Dim, fontSize = 14.sp)
+            LfgButton(if (page.entries.isEmpty()) "Write a note" else "Write another", onWrite)
         }
         val quote = @Composable {
             if (page.lineText.isNotBlank()) {
@@ -398,7 +399,7 @@ private fun EntryText(entry: Note, clock: SimpleDateFormat, onOpen: () -> Unit) 
     Column(Modifier.fillMaxWidth().focusRing(shape).clip(shape).clickable(onClick = onOpen)) {
         HorizontalDivider(color = Lfg.Border)
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(entry.title.ifBlank { "Your entry" }, color = if (entry.title.isBlank()) Lfg.Dim else Lfg.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(entry.title.ifBlank { "Your note" }, color = if (entry.title.isBlank()) Lfg.Dim else Lfg.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text(clock.format(Date(entry.createdAt)), color = Lfg.Dim, fontSize = 13.sp)
         }
         if (entry.text.isNotBlank()) {
@@ -436,7 +437,7 @@ fun DiaryEntryScreen(entry: Note, page: DiaryPage?, onShare: () -> Unit, onEdit:
     val day = remember(entry.id, entry.createdAt) { io.github.beesan.lfg.data.Diary.dayOf(entry, java.time.ZoneId.systemDefault()) }
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().padScroll(scroll)) {
-        PageHeader("Diary entry") {
+        PageHeader("Diary note") {
             LfgButton("Share…", onShare, primary = true)
             LfgButton("Edit", onEdit)
             LfgButton("Back", onBack, key = "B")
@@ -490,12 +491,12 @@ fun DiaryWriteScreen(
 ) {
     var title by rememberSaveable(draft.serial) { mutableStateOf(draft.title) }
     var text by rememberSaveable(draft.serial) { mutableStateOf(draft.text) }
-    val when_ = remember { SimpleDateFormat("EEEE d MMMM, HH:mm", Locale.ENGLISH) }
+    val when_ = remember { SimpleDateFormat("EEEE d MMMM, HH:mm", Locale.getDefault()) }
     val left = rememberScrollState()
     val right = rememberScrollState()
     val filled = text.isNotBlank() || title.isNotBlank()
     Column(Modifier.fillMaxSize().padScroll(right)) {
-        PageHeader("Diary entry") {
+        PageHeader("Write note") {
             LfgButton("Share…", { onShare(title, text) }, enabled = filled)
             LfgButton("Cancel", onCancel, key = "B")
             LfgButton("Save", { onSave(title, text) }, primary = true, enabled = filled)
@@ -513,15 +514,15 @@ fun DiaryWriteScreen(
         val pictures = @Composable {
             if (draft.line != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LfgButton("Earlier picture", { onPicture(true) }, compact = true, modifier = Modifier.heightIn(min = 44.dp))
-                    LfgButton("Later picture", { onPicture(false) }, compact = true, modifier = Modifier.heightIn(min = 44.dp))
+                    LfgButton("Earlier screenshot", { onPicture(true) }, compact = true, modifier = Modifier.heightIn(min = 44.dp))
+                    LfgButton("Later screenshot", { onPicture(false) }, compact = true, modifier = Modifier.heightIn(min = 44.dp))
                 }
             }
         }
         val fields = @Composable { entryModifier: Modifier ->
-            Label("Title")
+            Label("Title (optional)")
             Field(title, { title = it }, singleLine = true, serif = true)
-            Label("Entry")
+            Label("Note")
             Field(text, { text = it }, singleLine = false, ruled = true, modifier = entryModifier)
         }
         val shape = RoundedCornerShape(8.dp)
@@ -614,25 +615,25 @@ fun DiaryShareScreen(
     val preview by produceState<Bitmap?>(null, source, words) { value = withContext(Dispatchers.Default) { Postcard.render(source, words) } }
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().padScroll(scroll)) {
-        PageHeader("Share an entry") {
+        PageHeader("Share note") {
             LfgButton("Share…", { onShare(choice) }, primary = true)
             LfgButton("Back", onBack, key = "B")
         }
         HorizontalDivider(color = Lfg.Border)
         val card = @Composable { modifier: Modifier ->
             Box(modifier.aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp)).background(Lfg.Surface)) {
-                preview?.let { Image(it.asImageBitmap(), contentDescription = "The picture as it will be shared", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                preview?.let { Image(it.asImageBitmap(), contentDescription = "Preview of the shared image", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
         }
         val choices = @Composable {
-            Text("Written on the picture", color = Lfg.Dim, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Tick("My entry", mine) { mine = it }
+            Text("Show on image", color = Lfg.Dim, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Tick("Your note", mine) { mine = it }
             Tick("Game and date", meta) { meta = it }
             val hasLine = (sharing.line?.lineText ?: entry.lineText).isNotBlank()
-            if (hasLine) Tick("The line", line) { line = it }
+            if (hasLine) Tick("Dialogue line", line) { line = it }
             // Only when there is one to write, or a model to ask for it.
             if (hasLine && sharing.line != null && (sharing.line.translation != null || prefs.aiReady)) {
-                Tick("Its translation", translation) {
+                Tick("Translation", translation) {
                     translation = it
                     if (it) onTranslate()
                 }
@@ -671,9 +672,9 @@ private fun Tick(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
 
 @Composable
 fun DiarySettingsScreen(prefs: Prefs, onChange: ((Prefs) -> Prefs) -> Unit, onBack: () -> Unit) = Page("Diary", onBack) {
-    Group("Diary") {
-        Card("Write each day", if (prefs.aiReady) "A title and a few lines per day played" else "Needs an OpenRouter key, in Translation") {
-            Choice(listOf(Prefs.DIARY_WITH_RECAP to "With a recap", Prefs.DIARY_EACH_DAY to "After each day"), prefs.diaryWrite) { v -> onChange { it.copy(diaryWrite = v) } }
+    Group("Daily summaries") {
+        Card("Auto-summarise each day", if (prefs.aiReady) "AI writes a title and short summary for each day played" else "Needs an OpenRouter key in Settings › Translation") {
+            Choice(listOf(Prefs.DIARY_WITH_RECAP to "When recapping", Prefs.DIARY_EACH_DAY to "After each day"), prefs.diaryWrite) { v -> onChange { it.copy(diaryWrite = v) } }
         }
     }
 }

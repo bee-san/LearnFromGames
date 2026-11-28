@@ -148,7 +148,7 @@ object OpenRouter {
                 outputStream.use { it.write(body.toByteArray()) }
             }
         } catch (_: IOException) {
-            throw Failure("OpenRouter isn’t reachable. Check the connection and try again.", offline = true)
+            throw Failure("Can't reach OpenRouter. Check your connection and try again.", offline = true)
         }
         try {
             val code = connection.responseCode
@@ -159,7 +159,7 @@ object OpenRouter {
             }
             connection.inputStream.bufferedReader().use { it.readText() }
         } catch (_: IOException) {
-            throw Failure("OpenRouter isn’t reachable. Check the connection and try again.", offline = true)
+            throw Failure("Can't reach OpenRouter. Check your connection and try again.", offline = true)
         } finally {
             connection.disconnect()
         }
@@ -167,14 +167,14 @@ object OpenRouter {
 
     /** What went wrong, by the response's status, and what to do. */
     fun failure(code: Int, said: String = ""): String = when {
-        said.contains("image", ignoreCase = true) -> "This model can’t see pictures. Ask without the screen, or pick another model in Settings › Translation."
-        said.contains("tool", ignoreCase = true) -> "This model can’t search the web. Pick another model in Settings › Translation."
+        said.contains("image", ignoreCase = true) -> "This model doesn't support images. Ask without a screenshot, or pick another model in Settings › Translation."
+        said.contains("tool", ignoreCase = true) -> "This model can't search the web. Pick another model in Settings › Translation."
         else -> when (code) {
-        401 -> "OpenRouter refused the key. Check it in Settings › Translation."
-        402 -> "The OpenRouter account is out of credit. Add some at openrouter.ai."
-        404 -> "OpenRouter has no such model. Check the model in Settings › Translation."
+        401 -> "OpenRouter rejected the key. Check it in Settings › Translation."
+        402 -> "Your OpenRouter account is out of credit. Add some at openrouter.ai."
+        404 -> "Model not found on OpenRouter. Check the model name in Settings › Translation."
         429 -> "OpenRouter is busy. Try again in a minute."
-        else -> "OpenRouter answered with an error ($code)" + (if (said.isNotBlank()) ": ${said.take(160)}" else ". Try again.")
+        else -> "OpenRouter returned an error ($code)" + (if (said.isNotBlank()) ": ${said.take(160)}" else ". Try again.")
         }
     }
 
@@ -187,11 +187,11 @@ object OpenRouter {
     fun jsonIn(text: String): JsonObject {
         val start = text.indexOf('{')
         val end = text.lastIndexOf('}')
-        if (start < 0 || end <= start) throw Failure("The answer wasn’t in the expected form. Try again.")
+        if (start < 0 || end <= start) throw Failure("Couldn't read the model's response. Try again.")
         return try {
             Json.parseToJsonElement(text.substring(start, end + 1)).jsonObject
         } catch (_: Exception) {
-            throw Failure("The answer wasn’t in the expected form. Try again.")
+            throw Failure("Couldn't read the model's response. Try again.")
         }
     }
 

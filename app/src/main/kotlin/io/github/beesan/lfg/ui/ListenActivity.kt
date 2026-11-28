@@ -25,6 +25,9 @@ class ListenActivity : ComponentActivity() {
             if (granted) consent.launch(SoundCapture.consentIntent(this)) else finish()
         }
         // Android puts this activity back by itself with the question still up: it is asked once.
-        if (savedInstanceState == null) microphone.launch(Manifest.permission.RECORD_AUDIO)
+        if (savedInstanceState == null) {
+            val needAudio = (application as io.github.beesan.lfg.App).settings.prefs.value.sentenceAudio
+            if (needAudio) microphone.launch(Manifest.permission.RECORD_AUDIO) else consent.launch(SoundCapture.consentIntent(this))
+        }
     }
 }

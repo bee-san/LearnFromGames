@@ -74,8 +74,8 @@ class Vndb(
             putFilter("id", id)
             put("fields", "title, alttitle, va.staff.id, va.staff.name, va.staff.original, va.character.id")
         }
-        val results = results(request("/vn", payload), "VNDB's answer about the visual novel had no results.")
-        val vn = results.firstOrNull() as? JsonObject ?: throw VndbException("VNDB has no visual novel $id.")
+        val results = results(request("/vn", payload), "Couldn't read VNDB's response.")
+        val vn = results.firstOrNull() as? JsonObject ?: throw VndbException("Visual novel $id wasn't found on VNDB.")
         val voiceActors = LinkedHashMap<String, String>()
         for (entry in vn.array("va")) {
             val o = entry as? JsonObject ?: continue
@@ -109,7 +109,7 @@ class Vndb(
                 put("page", page)
             }
             val data = request("/character", payload)
-            for (item in results(data, "VNDB's list of characters could not be read.")) {
+            for (item in results(data, "Couldn't read the character list from VNDB.")) {
                 val character = processCharacter(item as? JsonObject ?: continue, id, voiceActors) ?: continue
                 (groups[character.role] ?: groups.getValue("side")).add(character)
             }
@@ -158,7 +158,7 @@ class Vndb(
             put("fields", "vns.id")
             put("results", 100)
         }
-        return results(request("/release", payload), "VNDB's list of releases could not be read.")
+        return results(request("/release", payload), "Couldn't read the release list from VNDB.")
             .flatMap { (it as? JsonObject)?.array("vns").orEmpty() }
             .mapNotNull { (it as? JsonObject)?.str("id")?.takeIf(String::isNotEmpty) }
             .distinct()
@@ -181,12 +181,12 @@ class Vndb(
                 delayMs *= 2
                 continue
             }
-            if (reply.status != 200) throw VndbException("VNDB answered with an error (HTTP ${reply.status}). Try again later.")
+            if (reply.status != 200) throw VndbException("VNDB returned an error (HTTP ${reply.status}). Try again later.")
             return try {
                 Json.parseToJsonElement(reply.body) as? JsonObject
             } catch (_: Exception) {
                 null
-            } ?: throw VndbException("VNDB's answer could not be read.")
+            } ?: throw VndbException("Couldn't read VNDB's response.")
         }
         throw VndbException("VNDB is busy. Try again in a minute.")
     }
@@ -218,11 +218,11 @@ class Vndb(
                 val segment = t.substring(t.lastIndexOf("vndb.org/") + "vndb.org/".length)
                     .split('/', '?', '#').first().trim()
                 if (vNumber(segment)) return "v${segment.substring(1)}"
-                throw VndbException("That vndb.org address is not a visual novel's page.")
+                throw VndbException("That vndb.org link isn't a visual novel page.")
             }
             if (vNumber(t)) return "v${t.substring(1)}"
             if (t.all { it in '0'..'9' }) return "v$t"
-            throw VndbException("\"$t\" is not a VNDB ID. Use a number, an ID such as v17, or a vndb.org address.")
+            throw VndbException("\"$t\" isn't a VNDB ID. Use a number, an ID such as v17, or a vndb.org link.")
         }
 
         /** One raw VNDB character made a [Character], with its role in [targetVn]. Null when it has no `vns` list. */
@@ -286,7 +286,7 @@ class Vndb(
 
         /** Search results made [VnResult]s, skipping any without an ID or without both titles, as parse_vn_search_results does. */
         internal fun parseResults(data: JsonObject): List<VnResult> =
-            results(data, "VNDB's search results could not be read.").mapNotNull { item ->
+            results(data, "Couldn't read VNDB's search results.").mapNotNull { item ->
                 val o = item as? JsonObject ?: return@mapNotNull null
                 val id = o.str("id")?.trim().orEmpty()
                 if (id.isEmpty()) return@mapNotNull null

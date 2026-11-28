@@ -114,25 +114,25 @@ fun GameBoxes(
         Text("Boxes", color = Lfg.Text, fontSize = 15.sp)
         BoxRow(
             game, 1, first, shown,
-            if (first != null) "The dialogue box: read by itself when its text changes. Nothing outside it is read." else "The dialogue box. Not drawn: the whole screen is read.",
+            if (first != null) "Dialogue box — read automatically when text changes. Everything outside it is ignored." else "Dialogue box — not drawn yet, so the whole screen is read.",
             onDraw, onRemove, removeLabel = "Read the whole screen",
         )
         others.forEachIndexed { i, box ->
             BoxRow(
-                game, i + 2, box, shown, if (box.always) "Always read, beside box 1." else "Read when picked on the wheel.",
+                game, i + 2, box, shown, if (box.always) "Always read alongside Box 1." else "Read when picked on the wheel.",
                 onDraw, onRemove, removeLabel = "Remove",
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Always read", color = Lfg.Text, fontSize = 15.sp)
-                    if (first == null) Text("Draw box 1 first", color = Lfg.Dim, fontSize = 13.sp)
+                    if (first == null) Text("Draw Box 1 first", color = Lfg.Dim, fontSize = 13.sp)
                 }
                 OnOff(box.always) { onAlways(game, i + 2, it) }
             }
         }
         LfgButton("Add box…", { onDraw(game, others.size + 2) })
         // The wheel's Box tiles go by number: one removed in the middle moves the ones after it.
-        if (others.size > 1) Text("Removing a box moves the ones after it up a number", color = Lfg.Dim, fontSize = 13.sp)
+        if (others.size > 1) Text("Removing a box renumbers the ones after it.", color = Lfg.Dim, fontSize = 13.sp)
     }
 }
 
@@ -152,7 +152,7 @@ private fun BoxRow(
             val shape = RoundedCornerShape(4.dp)
             Box(
                 Modifier.width(128.dp).aspectRatio(picture.width.toFloat() / picture.height).clip(shape).border(1.dp, Lfg.Border, shape)
-                    .semantics { contentDescription = if (box != null) "Box $slot on ${game.title}’s last picture" else "${game.title}’s last picture" },
+                    .semantics { contentDescription = if (box != null) "Box $slot on ${game.title}'s last screenshot" else "${game.title}'s last screenshot" },
             ) {
                 Image(picture.image, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
                 if (box != null) Canvas(Modifier.fillMaxSize()) { drawBox(box.on(picture.width, picture.height), picture, solid = true) }
@@ -205,10 +205,10 @@ fun BoxDrawScreen(
         d.box?.let { onSave(DialogueBox(it, p.width, p.height)) }
     }
 
-    Page("Draw box $slot", onBack) {
+    Page("Draw Box $slot", onBack) {
         when {
             path == null -> Text(
-                "No picture of ${game.title} is kept to draw on. Pick Box $slot on the wheel over the game to draw it there.",
+                "No screenshot of ${game.title} is saved yet. Pick Box $slot on the wheel over the game to draw it there.",
                 color = Lfg.Dim, fontSize = 15.sp,
             )
             picture == null || drawing == null -> Text("Loading…", color = Lfg.Dim, fontSize = 15.sp)
@@ -216,12 +216,12 @@ fun BoxDrawScreen(
                 LaunchedEffect(drawing) { focus.requestFocus() }
                 val step = maxOf(1, picture.width / 120)
                 Text(
-                    "${game.title}’s last picture. Tap two corners, or drag across. With the controller, move to a corner and press $confirm, twice.",
+                    "${game.title}'s last screenshot. Tap two corners, or drag across. With a controller, move to each opposite corner and press $confirm.",
                     color = Lfg.Dim, fontSize = 14.sp,
                 )
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(picture.width.toFloat() / picture.height).clip(RoundedCornerShape(4.dp))
-                        .semantics { contentDescription = "${game.title}’s last picture, to draw box $slot on" }
+                        .semantics { contentDescription = "${game.title}'s last screenshot, to draw Box $slot on" }
                         .focusRequester(focus)
                         .onKeyEvent { event ->
                             val down = event.type == KeyEventType.KeyDown
@@ -275,7 +275,7 @@ fun BoxDrawScreen(
                         }
                     }
                 }
-                Text("$back takes a corner back, or leaves.", color = Lfg.Dim, fontSize = 13.sp)
+                Text("Press $back to undo a corner, or go back.", color = Lfg.Dim, fontSize = 13.sp)
             }
         }
     }

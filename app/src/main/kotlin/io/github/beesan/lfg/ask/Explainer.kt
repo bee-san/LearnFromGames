@@ -76,7 +76,7 @@ class Explainer(
         val asked = question.trim().take(QUESTION_LENGTH)
         val so = conversation(line.id) ?: throw OpenRouter.Failure("Explain the line first.")
         if (asked.isEmpty()) return so
-        if (so.full) throw OpenRouter.Failure("That is $MAX_QUESTIONS questions on this line. Explain again starts over.")
+        if (so.full) throw OpenRouter.Failure("You've reached the $MAX_QUESTIONS-question limit for this line. Use \"Explain again\" to start over.")
         val language = Language.orJapanese(line.language)
         val body = OpenRouter.body(
             p.model, followUp(p.translateInto, language), prompt(line.gameName, before(line, p), line.lineText, language), talk = talk(so, asked),

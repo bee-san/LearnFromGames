@@ -15,7 +15,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/** Where cards go: decided once at set-up, saved, and reused for every card. */
+/** Where cards go: decided once at set-up or chosen by the player, saved, and reused for every card. */
 @Serializable
 data class AnkiTarget(
     val modelId: Long,
@@ -26,7 +26,14 @@ data class AnkiTarget(
     val fields: List<String>,
     /** True when the app created the note type and deck itself. */
     val created: Boolean = false,
+    /** Optional `Slot.name -> fieldName` mapping; empty uses the built-in family's standard fields. */
+    val mapping: Map<String, String> = emptyMap(),
+    /** True when the user explicitly chose the note type, deck or field mapping (never auto-replaced). */
+    val custom: Boolean = false,
 )
+
+/** One note type installed in AnkiDroid, for the Settings › Anki picker. */
+data class AnkiModel(val id: Long, val name: String, val fields: List<String>)
 
 enum class AnkiStatus { NOT_INSTALLED, NEEDS_PERMISSION, READY }
 
@@ -68,6 +75,24 @@ class AnkiBridge(private val context: Context) {
             prefs.edit().apply { if (value == null) remove(KEY_TARGET) else putString(KEY_TARGET, value) }.apply()
         }
 
+    /** Saves a user-chosen note type, deck or field mapping. */
+    fun saveTarget(chosen: AnkiTarget) {
+        target = chosen
+    }
+
+    /** All note types in AnkiDroid, sorted by name, with their fields. */
+    fun listModels(): List<AnkiModel> {
+        val models = api.modelList ?: return emptyList()
+        return models.entries.mapNotNull { (id, name) ->
+            val fields = api.getFieldList(id)?.toList()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            AnkiModel(id, name, fields)
+        }.sortedBy { it.name.lowercase() }
+    }
+
+    /** All decks in AnkiDroid, sorted by name. */
+    fun listDecks(): List<Pair<Long, String>> =
+        (api.deckList ?: emptyMap()).entries.map { it.key to it.value }.sortedBy { it.second.lowercase() }
+
     /**
      * Picks where cards go and saves the choice. Tried in order: an installed
      * Kiku, Lapis or Senren note type with the deck holding most of its notes;
@@ -107,13 +132,13 @@ class AnkiBridge(private val context: Context) {
             NoteTypes.OWN_CSS,
             deck.first,
             0,
-        ) ?: error("AnkiDroid would not create the note type.")
+        ) ?: error("Couldn't create the note type in AnkiDroid.")
         return AnkiTarget(modelId, NoteTypes.OWN_MODEL, deck.first, deck.second, Family.OWN, existing?.second ?: NoteTypes.OWN_FIELDS, created = existing == null)
     }
 
     private fun ownDeck(): Pair<Long, String> {
         api.deckList?.entries?.firstOrNull { it.value == NoteTypes.OWN_DECK }?.let { return it.key to it.value }
-        val id = api.addNewDeck(NoteTypes.OWN_DECK) ?: error("AnkiDroid would not create the deck.")
+        val id = api.addNewDeck(NoteTypes.OWN_DECK) ?: error("Couldn't create the deck in AnkiDroid.")
         return id to NoteTypes.OWN_DECK
     }
 
@@ -215,6 +240,14 @@ class AnkiBridge(private val context: Context) {
         val fields = api.getNote(noteId)?.fields ?: return false
         if (index !in fields.indices) return false
         fields[index] = value
+        return api.updateNoteFields(noteId, fields)
+    }
+
+    /** Appends [value] to a field shared with other slots, separated by `<br>` when already non-empty. */
+    fun appendField(noteId: Long, index: Int, value: String): Boolean {
+        val fields = api.getNote(noteId)?.fields ?: return false
+        if (index !in fields.indices) return false
+        fields[index] = if (fields[index].isBlank()) value else fields[index] + "<br>" + value
         return api.updateNoteFields(noteId, fields)
     }
 

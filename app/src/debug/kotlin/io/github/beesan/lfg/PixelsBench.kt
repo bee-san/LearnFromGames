@@ -57,18 +57,13 @@ class PixelsBench : Instrumentation() {
             for (method in 0..4) time("libwebp q85 method $method") { Pixels.webp(bitmap, 85, method)?.size }
             bitmap.recycle()
         }
-        // Silero VAD over 30 s of noise, as a card's sentence audio is searched for speech.
-        val vad = targetContext.assets.open(io.github.beesan.lfg.capture.VoiceFinder.ASSET).use { io.github.beesan.lfg.capture.SileroVad.load(it) }
+        // FireRedVAD over 30 s of noise, as a card's sentence audio is searched for speech.
+        val vad = targetContext.assets.open(io.github.beesan.lfg.capture.VoiceFinder.ASSET).use { io.github.beesan.lfg.capture.FireRedVad.load(it) }
         val random = java.util.Random(1)
-        val input = FloatArray(io.github.beesan.lfg.capture.SileroVad.INPUT)
-        val state = FloatArray(io.github.beesan.lfg.capture.SileroVad.STATE)
-        val chunks = 30 * 16_000 / io.github.beesan.lfg.capture.SileroVad.CHUNK
-        repeat(3) { round ->
+        val clip = FloatArray(30 * io.github.beesan.lfg.capture.FireRedVad.RATE) { (random.nextGaussian() * 1600.0).toFloat() }
+        repeat(3) {
             time("VAD, 30 s of sound") {
-                repeat(chunks) {
-                    for (i in input.indices) input[i] = (random.nextGaussian() * 0.05).toFloat()
-                    vad.run(input, state)
-                }
+                vad.probabilities(clip)
                 null
             }
         }

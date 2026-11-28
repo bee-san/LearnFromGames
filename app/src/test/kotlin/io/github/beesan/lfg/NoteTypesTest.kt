@@ -4,6 +4,7 @@ import io.github.beesan.lfg.anki.CardContent
 import io.github.beesan.lfg.anki.Family
 import io.github.beesan.lfg.anki.NoteTypes
 import io.github.beesan.lfg.anki.NoteTypes.Candidate
+import io.github.beesan.lfg.anki.Slot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -113,5 +114,47 @@ class NoteTypesTest {
         assertEquals("Game::PPSSPP_Gold", NoteTypes.gameTag("PPSSPP Gold"))
         assertEquals("Game::a_b", NoteTypes.gameTag(" a::b "))
         assertEquals("Game", NoteTypes.gameTag("  "))
+    }
+
+    @Test
+    fun customNoteTypeGuessesCommonFields() {
+        val fields = listOf("Vocab", "Kana", "Context", "Meaning", "Image", "Audio", "Notes")
+        val guessed = NoteTypes.defaultMapping(Family.CUSTOM, fields)
+        assertEquals("Vocab", guessed[Slot.EXPRESSION.name])
+        assertEquals("Kana", guessed[Slot.READING.name])
+        assertEquals("Context", guessed[Slot.SENTENCE.name])
+        assertEquals("Meaning", guessed[Slot.DEFINITION.name])
+        assertEquals("Image", guessed[Slot.PICTURE.name])
+        assertEquals("Audio", guessed[Slot.AUDIO.name])
+        assertEquals("Notes", guessed[Slot.MISC.name])
+    }
+
+    @Test
+    fun customMappingFillsFieldsAndJoinsSharedFields() {
+        val basic = listOf("Front", "Back")
+        val mapping = mapOf(
+            Slot.EXPRESSION.name to "Front",
+            Slot.SENTENCE.name to "Front",
+            Slot.DEFINITION.name to "Back",
+            Slot.PICTURE.name to "Back",
+            Slot.AUDIO.name to "Back",
+        )
+        val values = NoteTypes.fill(Family.CUSTOM, basic, content.copy(senses = listOf("strange")), "<img src=\"a.avif\">", mapping = mapping)
+        assertEquals("不思議<br>森の奥で<b>不思議</b>な光を見たんだ。", values[0])
+        assertEquals("strange<br><img src=\"a.avif\">", values[1])
+        assertEquals(1, NoteTypes.pictureField(Family.CUSTOM, basic, mapping))
+        assertEquals(1, NoteTypes.audioField(Family.CUSTOM, basic, mapping))
+        assertTrue(NoteTypes.slotSharesField(Family.CUSTOM, basic, mapping, Slot.AUDIO))
+        assertFalse(NoteTypes.hasWordAudioField(Family.CUSTOM, basic, mapping))
+    }
+
+    @Test
+    fun builtInFamilyCanOverrideSingleField() {
+        val fields = listOf("Expression", "ExpressionReading", "MainDefinition", "Sentence", "Notes", "MiscInfo")
+        val mapping = NoteTypes.defaultMapping(Family.LAPIS, fields) + (Slot.MISC.name to "Notes")
+        val byName = fields.zip(NoteTypes.fill(Family.LAPIS, fields, content, mapping = mapping).toList()).toMap()
+        assertEquals("PPSSPP Gold", byName["Notes"])
+        assertEquals("", byName["MiscInfo"])
+        assertEquals(4, NoteTypes.miscField(Family.LAPIS, fields, mapping))
     }
 }

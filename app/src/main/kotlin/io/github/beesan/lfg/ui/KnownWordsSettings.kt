@@ -52,8 +52,11 @@ internal fun KnownWordsGroup(prefs: Prefs, onChange: ((Prefs) -> Prefs) -> Unit,
     var editing by remember(language) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     Group("Known words") {
+        Card("Highlight known words", "Marks words in the game's text") {
+            OnOff(prefs.knownWords) { on -> onChange { it.copy(knownWords = on) } }
+        }
         if (ankiConnected) {
-            Card("Look in all of Anki", "Any deck or note type") {
+            Card("Check all AnkiDroid decks", "Any deck or note type") {
                 OnOff(prefs.knownAllAnki) { on -> onChange { it.copy(knownAllAnki = on) } }
             }
         }
@@ -64,7 +67,7 @@ internal fun KnownWordsGroup(prefs: Prefs, onChange: ((Prefs) -> Prefs) -> Unit,
                 words == null -> "…"
                 words == 0 -> "Paste words you already know"
                 words == 1 -> "1 ${language.title} word"
-                else -> "$words ${language.title} words"
+                else -> "%,d ${language.title} words".format(words)
             },
         ) {
             if (editing == null) {
@@ -85,7 +88,7 @@ internal fun KnownWordsGroup(prefs: Prefs, onChange: ((Prefs) -> Prefs) -> Unit,
                         .background(Lfg.Sunken).border(1.dp, Lfg.Border, shape).padding(horizontal = 14.dp, vertical = 13.dp),
                     decorationBox = { inner ->
                         Box {
-                            if (text.isEmpty()) Text("One word a line, as a dictionary writes it", color = Lfg.Dim, fontSize = 16.sp)
+                            if (text.isEmpty()) Text("One word per line, in dictionary form", color = Lfg.Dim, fontSize = 16.sp)
                             inner()
                         }
                     },

@@ -173,6 +173,27 @@ class CursorTest {
     }
 
     @Test
+    fun reopeningLookupResumesAtTheSameWordUntilTheLineChanges() {
+        val speaker = io.github.beesan.lfg.lookup.LookupLine("ユイ", "speaker-1", null, "Game")
+        val dialogue = io.github.beesan.lfg.lookup.LookupLine("昨日の夜、森の奥で", "line-1", null, "Game")
+        val saved = io.github.beesan.lfg.lookup.LookupController.Spot(dialogue, index = 1, at = 5) // 森
+
+        // Same screen lines: resumes on 森.
+        assertEquals(CursorPos(1, 5), saved.resumeIn(listOf(speaker, dialogue), japaneseOnly = false))
+        // More text typed out after 森, and line shifted index: still resumes on 森.
+        val longer = dialogue.copy(text = "昨日の夜、森の奥で光を見た")
+        assertEquals(CursorPos(0, 5), saved.resumeIn(listOf(longer), japaneseOnly = false))
+        // Next line of dialogue: does not resume on the old index.
+        val next = io.github.beesan.lfg.lookup.LookupLine("でも、近づいたら消えてしまった", "line-2", null, "Game")
+        assertNull(saved.resumeIn(listOf(speaker, next), japaneseOnly = false))
+        // Character no longer selectable under japaneseOnly: does not resume there.
+        val latin = io.github.beesan.lfg.lookup.LookupLine("森のHP50", "line-3", null, "Game")
+        val onH = io.github.beesan.lfg.lookup.LookupController.Spot(latin, index = 0, at = 2)
+        assertEquals(CursorPos(0, 2), onH.resumeIn(listOf(latin), japaneseOnly = false))
+        assertNull(onH.resumeIn(listOf(latin), japaneseOnly = true))
+    }
+
+    @Test
     fun aLineWithNoPlaceOnScreenIsOneRowOfCharacters() {
         // A line from the store, looked into beside the one on screen: it has no boxes.
         val stored = TextLine("森の奥で", Box(0, 0, 0, 0), emptyList())

@@ -114,40 +114,40 @@ fun SetupScreen(
             SetupStep.READING -> ReadingStep(setup, actions)
             SetupStep.CONTROLLER -> Question(
                 "Do you play with a controller?",
-                pad?.let { "LFG can see $it." } ?: "LFG works with buttons or with touch.",
+                pad?.let { "Found $it." } ?: "LFG works with a controller or touch.",
             ) {
-                LfgButton("Yes", { actions.onController(true) }, primary = pad != null, modifier = Modifier.firstFocus())
+                LfgButton("Yes, I use a controller", { actions.onController(true) }, primary = pad != null, modifier = Modifier.firstFocus())
                 LfgButton("No, I use touch", { actions.onController(false) }, primary = pad == null)
             }
-            SetupStep.CONNECT -> Question("Connect your controller", "Put it in pairing mode, then pick it in Bluetooth. LFG moves on when it connects.") {
+            SetupStep.CONNECT -> Question("Connect your controller", "Put your controller in pairing mode, then pick it in Bluetooth. LFG moves on as soon as it connects.") {
                 LfgButton("Open Bluetooth", actions.onBluetooth, primary = true, modifier = Modifier.firstFocus())
-                LfgButton("Skip", actions.onNext)
+                LfgButton("Skip for now", actions.onNext)
             }
             SetupStep.BUTTON -> ButtonStep(prefs, pressed, actions)
             SetupStep.ANKI -> AnkiStep(setup, actions)
             SetupStep.WHERE -> {
                 Heading("Where will you use LFG?")
-                Option("Only in games", "LFG spots a game by itself and starts reading.", !prefs.readButton, Modifier.firstFocus()) { actions.onEverywhere(false) }
-                Option("Everywhere", "A small LFG button floats over other apps. Tap it to read the screen.", prefs.readButton) { actions.onEverywhere(true) }
+                Option("Games only", "LFG starts reading automatically whenever you open a game.", !prefs.readButton, Modifier.firstFocus()) { actions.onEverywhere(false) }
+                Option("Games and other apps", "Also shows a small floating button over browsers, chat and ebooks. Tap it whenever you want to read the screen.", prefs.readButton) { actions.onEverywhere(true) }
             }
             SetupStep.AI -> AiStep(prefs, keyTest, actions)
             SetupStep.IMPROVE -> Question("Help LFG read better?", KEEP_DIALOGUE_ASK) {
-                LfgButton("Yes", { actions.onKeepDialogue(true) }, primary = true, modifier = Modifier.firstFocus())
-                LfgButton("No", { actions.onKeepDialogue(false) })
+                LfgButton("Yes, save them", { actions.onKeepDialogue(true) }, primary = true, modifier = Modifier.firstFocus())
+                LfgButton("No thanks", { actions.onKeepDialogue(false) })
             }
             SetupStep.DOWNLOAD -> {
                 Heading("Almost ready")
-                Body("LFG is getting its dictionary and its screen reader.")
+                Body("LFG is downloading your dictionary and text reader. This only happens once.")
                 Downloads(dictionary, reader, prefs, actions, always = true)
             }
             SetupStep.TUTORIAL -> if (practising) {
                 Heading("Look at the other screen")
                 Body("The practice screen is open there.")
             } else Question(
-                "Try it",
-                "A practice screen opens. " + (if (prefs.usesController) "Look a word up, make a flashcard and open the wheel." else "Look a word up and make a flashcard."),
+                "Try it out",
+                "Try LFG on a quick practice screen. " + (if (prefs.usesController) "Look up a word, make a flashcard and open the quick-action wheel." else "Tap a word to look it up and make a flashcard."),
             ) {
-                LfgButton("Start", actions.onTutorial, primary = true, modifier = Modifier.firstFocus())
+                LfgButton("Start practice", actions.onTutorial, primary = true, modifier = Modifier.firstFocus())
                 LfgButton("Skip", actions.onFinish)
             }
         }
@@ -197,7 +197,7 @@ private fun Option(name: String, detail: String, chosen: Boolean, modifier: Modi
 private fun LanguageStep(chosen: Language?, onPick: (Language) -> Unit) {
     var all by rememberSaveable { mutableStateOf(chosen != null && chosen.ordinal >= Language.COMMON) }
     Heading("Which language are you learning?")
-    Body("LFG reads your games in it and looks its words up.")
+    Body("LFG reads your games and looks up words in this language.")
     Spacer(Modifier.height(2.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Language.entries.take(if (all) Language.entries.size else Language.COMMON).forEachIndexed { i, language ->
@@ -206,7 +206,7 @@ private fun LanguageStep(chosen: Language?, onPick: (Language) -> Unit) {
                 { onPick(language) }, primary = language == chosen, modifier = if (i == 0) Modifier.firstFocus() else Modifier,
             )
         }
-        if (!all) LfgButton("More…", { all = true })
+        if (!all) LfgButton("More languages…", { all = true })
     }
 }
 
@@ -225,10 +225,10 @@ private fun ReadingStep(setup: SetupState, actions: SetupActions) {
         if (onAlready) LfgButton("Next", actions.onNext, primary = true, modifier = Modifier.firstFocus())
         return
     }
-    Question("Let LFG read your screen", "LFG needs this to see the words in your games. What it reads stays on your device unless you ask for a translation.") {
+    Question("Let LFG read your screen", "LFG needs this to see the words in your games. Everything stays on your device unless you ask for a translation.") {
         LfgButton("Turn on", actions.onTurnOn, primary = true, modifier = Modifier.firstFocus())
     }
-    Body("On Android's page: tap LFG, then turn the switch on.")
+    Body("On the next screen, find LFG (often under Downloaded apps) and turn it on.")
     if (setup.installedFromFile) RestrictedSettingsHelp(actions.onOpenAppInfo)
 }
 
@@ -239,7 +239,7 @@ private fun ButtonStep(prefs: Prefs, pressed: String?, actions: SetupActions) {
     val picked = pressed ?: prefs.shortcut
     val (first, second) = Shortcut.keys(picked)
     Heading("Pick your LFG button")
-    Body("Press the button that should open LFG. Two buttons together work too.")
+    Body("Press a shoulder button, stick click, Start, Select or back paddle (two together work too), or keep the default below.")
     val shape = RoundedCornerShape(10.dp)
     Column(
         Modifier.fillMaxWidth().clip(shape).background(Lfg.Surface).border(1.dp, Lfg.Border, shape).padding(horizontal = 18.dp, vertical = 16.dp),
@@ -247,7 +247,7 @@ private fun ButtonStep(prefs: Prefs, pressed: String?, actions: SetupActions) {
     ) {
         Text(Shortcut.label(picked), color = Lfg.Text, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
         Text(
-            if (first == second) "While you play, the game no longer gets this button." else "The game gets these too, so pick two it does not use together.",
+            if (first == second) "LFG uses this button on its own, so the game won't see it." else "The game still sees each button on its own, so pick two you don't press together.",
             color = Lfg.Dim, fontSize = 15.sp, lineHeight = 21.sp,
         )
     }
@@ -265,24 +265,24 @@ private fun AnkiStep(setup: SetupState, actions: SetupActions) {
             Body("Setting up AnkiDroid…")
         }
         setup.anki == AnkiStatus.NOT_INSTALLED -> Question(
-            "Flashcards",
-            "LFG makes flashcards in AnkiDroid, which is not installed. Cards you make wait in LFG until it is.",
+            "Save words as flashcards?",
+            "LFG sends flashcards to AnkiDroid, which isn't installed yet. Any cards you make will wait in LFG until you install it.",
         ) {
             LfgButton("Get AnkiDroid", actions.onInstallAnki, modifier = Modifier.firstFocus())
-            LfgButton("Skip", actions.onNext, primary = true)
+            LfgButton("Skip for now", actions.onNext, primary = true)
         }
         setup.anki == AnkiStatus.READY && target != null -> Question(
             "AnkiDroid is ready",
-            "Your flashcards go to ‘${target.deckName}’." +
-                (if (target.created) " LFG added that deck and its card type for you." else "") +
-                (if (setup.ankiNeverSynced) " If you use AnkiWeb, sync AnkiDroid once before your first card." else ""),
+            "Your flashcards will go to '${target.deckName}'." +
+                (if (target.created) " LFG set up that deck for you." else "") +
+                (if (setup.ankiNeverSynced) " If you use AnkiWeb, sync AnkiDroid once before making your first card." else ""),
         ) {
             LfgButton("Next", actions.onNext, primary = true, modifier = Modifier.firstFocus())
         }
         else -> {
-            Question("Make flashcards in AnkiDroid?", "LFG sets up a deck for you. One press makes a card from any word.") {
+            Question("Save words as flashcards?", "Connect AnkiDroid so one press makes a flashcard from any word. LFG sets up a deck for you.") {
                 LfgButton("Connect AnkiDroid", actions.onConnectAnki, primary = true, modifier = Modifier.firstFocus())
-                LfgButton("Skip", actions.onNext)
+                LfgButton("Skip for now", actions.onNext)
             }
             setup.ankiError?.let { Body(it, warn = true) }
         }
@@ -292,8 +292,8 @@ private fun AnkiStep(setup: SetupState, actions: SetupActions) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AiStep(prefs: Prefs, keyTest: Pair<Boolean, String>?, actions: SetupActions) {
-    Heading("Have an OpenRouter key?")
-    Body("With one, LFG can translate and explain lines. No key? Skip this and add one later in Settings.")
+    Heading("Want AI translations?")
+    Body("Optional. Paste an OpenRouter key to translate lines, explain grammar and get game recaps. You can skip this and add one later in Settings.")
     BasicTextField(
         value = prefs.openRouterKey,
         onValueChange = actions.onKey,
@@ -305,7 +305,7 @@ private fun AiStep(prefs: Prefs, keyTest: Pair<Boolean, String>?, actions: Setup
         cursorBrush = SolidColor(Lfg.Accent),
         decorationBox = { field ->
             Box {
-                if (prefs.openRouterKey.isEmpty()) Text("Paste your key here", color = Lfg.Dim, fontSize = 16.sp)
+                if (prefs.openRouterKey.isEmpty()) Text("Paste your OpenRouter key", color = Lfg.Dim, fontSize = 16.sp)
                 field()
             }
         },
@@ -322,15 +322,15 @@ private fun AiStep(prefs: Prefs, keyTest: Pair<Boolean, String>?, actions: Setup
     }
     keyTest?.let { (ok, said) -> Body(if (works) "Your key works." else said, warn = !ok) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (prefs.openRouterKey.isNotBlank()) LfgButton("Check my key", actions.onTestKey, primary = true)
-        LfgButton(if (prefs.openRouterKey.isBlank()) "Skip" else "Next", actions.onNext, primary = prefs.openRouterKey.isBlank(), modifier = Modifier.firstFocus())
+        if (prefs.openRouterKey.isNotBlank()) LfgButton("Test key", actions.onTestKey, primary = true)
+        LfgButton(if (prefs.openRouterKey.isBlank()) "Skip for now" else "Next", actions.onNext, primary = prefs.openRouterKey.isBlank(), modifier = Modifier.firstFocus())
     }
 }
 
 /** The set-up question's words, also on Settings › Help improve LFG. */
 internal const val KEEP_DIALOGUE_ASK =
-    "LFG can keep a screenshot of each line of dialogue you see, so I can teach it to read better. " +
-        "Nothing is sent by itself: you choose when to share them, in Settings."
+    "LFG can save screenshots of game dialogue to help train a better text reader. " +
+        "Nothing is ever sent automatically — you choose if and when to share them in Settings."
 
 /**
  * How the first downloads are going: under every step while they run, in one line, so set-up never
@@ -342,16 +342,16 @@ private fun Downloads(dictionary: DictState, reader: ModelState, prefs: Prefs, a
     val failed = (dictionary as? DictState.Failed)?.reason ?: (reader as? ModelState.Failed)?.reason
     val done = dictionary is DictState.Ready && reader is ModelState.Ready
     if (done && !always) return
-    val waiting = if (prefs.wifiOnly) "Waiting for Wi-Fi…" else "Waiting for the internet…"
+    val waiting = if (prefs.wifiOnly) "Waiting for Wi-Fi…" else "Waiting for internet…"
     val (said, progress) = when {
         failed != null -> failed to null
-        dictionary is DictState.Downloading -> "Getting the dictionary… ${percent(dictionary.bytes, dictionary.total)}%" to fraction(dictionary.bytes, dictionary.total)
+        dictionary is DictState.Downloading -> "Downloading the dictionary… ${percent(dictionary.bytes, dictionary.total)}%" to fraction(dictionary.bytes, dictionary.total)
         dictionary is DictState.Installing -> "Setting up the dictionary…" to 1f
         dictionary is DictState.Missing -> waiting to null
-        reader is ModelState.Downloading -> "Getting the screen reader… ${percent(reader.bytes, reader.total)}%" to fraction(reader.bytes, reader.total)
-        !ScreenAi.available() -> "This build of LFG cannot read the screen. Install a release from GitHub." to null
+        reader is ModelState.Downloading -> "Downloading the text reader… ${percent(reader.bytes, reader.total)}%" to fraction(reader.bytes, reader.total)
+        !ScreenAi.available() -> "This build of LFG can't read the screen. Install a release from GitHub." to null
         reader is ModelState.Missing -> waiting to null
-        else -> "Everything is downloaded." to null
+        else -> "Everything is ready." to null
     }
     val shape = RoundedCornerShape(10.dp)
     Column(
@@ -366,7 +366,7 @@ private fun Downloads(dictionary: DictState, reader: ModelState, prefs: Prefs, a
         if (always && !done) {
             val total = (DefaultDictionaries.bytes(prefs.learning) + ModelStore.SCREENAI_BYTES) / 1_000_000
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("About $total MB, once.", color = Lfg.Dim, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text("About $total MB", color = Lfg.Dim, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 Choice(listOf("any" to "Any network", "wifi" to "Only on Wi-Fi"), if (prefs.wifiOnly) "wifi" else "any") { actions.onWifiOnly(it == "wifi") }
             }
         }
@@ -392,9 +392,10 @@ private fun RestrictedSettingsHelp(onOpenAppInfo: () -> Unit) {
     ) {
         Text("Is the switch greyed out?", color = Lfg.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         listOf(
-            "Tap LFG in the list, then OK",
-            "Open app info, tap ⋮, then Allow restricted settings",
-            "Come back and turn the switch on",
+            "Tap LFG in the list, then tap OK.",
+            "Come back here and tap Open app info below.",
+            "Tap ⋮ in the top right, then Allow restricted settings.",
+            "Go back and turn LFG on.",
         ).forEachIndexed { i, step ->
             Row {
                 Box(Modifier.width(24.dp)) { Text("${i + 1}", color = Lfg.Dim, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }

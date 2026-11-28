@@ -10,7 +10,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.beesan.lfg.App
 import io.github.beesan.lfg.Prefs
+import io.github.beesan.lfg.anki.AnkiModel
 import io.github.beesan.lfg.anki.AnkiStatus
+import io.github.beesan.lfg.anki.Family
+import io.github.beesan.lfg.anki.NoteTypes
+import io.github.beesan.lfg.anki.Slot
 import io.github.beesan.lfg.ask.Explainer
 import io.github.beesan.lfg.ask.OpenRouter
 import io.github.beesan.lfg.backup.Backup
@@ -233,7 +237,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun awaitService() = LfgAccessibilityService.awaitConnection(app)
 
-    /** After the permission dialog, and for "Find again": pick where cards go and remember it. */
+    /** After the permission dialog, and for "Find automatically": pick where cards go and remember it. */
     fun connectAnki() {
         if (_setup.value.ankiBusy) return
         _setup.update { it.copy(ankiBusy = true, ankiError = null) }
@@ -244,11 +248,75 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     ankiBusy = false,
                     anki = app.anki.status(),
                     ankiTarget = result.getOrNull() ?: it.ankiTarget,
-                    ankiError = result.exceptionOrNull()?.let { e -> e.message ?: "AnkiDroid did not answer." },
+                    ankiError = result.exceptionOrNull()?.let { e -> e.message ?: "AnkiDroid didn't respond." },
                 )
             }
             if (result.isSuccess) app.cards.flushPending()
         }
+    }
+
+    data class AnkiOptions(
+        val loading: Boolean = false,
+        val models: List<AnkiModel> = emptyList(),
+        val decks: List<Pair<Long, String>> = emptyList(),
+    )
+
+    private val _ankiOptions = MutableStateFlow(AnkiOptions())
+    val ankiOptions: StateFlow<AnkiOptions> = _ankiOptions
+
+    /** Loads all note types and decks installed in AnkiDroid for Settings › Anki. */
+    fun loadAnkiOptions() {
+        if (app.anki.status() != AnkiStatus.READY) return
+        _ankiOptions.update { it.copy(loading = true) }
+        viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching { AnkiOptions(false, app.anki.listModels(), app.anki.listDecks()) }
+            }
+            _ankiOptions.value = loaded.getOrElse { AnkiOptions() }
+        }
+    }
+
+    /** Switches cards to any AnkiDroid note type, pre-filling smart default field mappings. */
+    fun chooseAnkiModel(model: AnkiModel) {
+        val current = app.anki.target
+        val deckId = current?.deckId ?: _ankiOptions.value.decks.firstOrNull()?.first ?: return
+        val deckName = current?.deckName ?: _ankiOptions.value.decks.firstOrNull()?.second ?: NoteTypes.OWN_DECK
+        val family = when {
+            model.name == NoteTypes.OWN_MODEL && model.fields.containsAll(NoteTypes.OWN_FIELDS) -> Family.OWN
+            else -> NoteTypes.family(model.name)?.takeIf { NoteTypes.coreMapped(it, model.fields) } ?: Family.CUSTOM
+        }
+        val mapping = if (family == Family.CUSTOM) NoteTypes.defaultMapping(Family.CUSTOM, model.fields) else emptyMap()
+        val chosen = AnkiTarget(model.id, model.name, deckId, deckName, family, model.fields, created = false, mapping = mapping, custom = true)
+        app.anki.saveTarget(chosen)
+        _setup.update { it.copy(ankiTarget = chosen, ankiError = null) }
+        viewModelScope.launch { runCatching { app.cards.flushPending() } }
+    }
+
+    /** Switches which AnkiDroid deck new cards are added to. */
+    fun chooseAnkiDeck(deckId: Long, deckName: String) {
+        val current = app.anki.target ?: return
+        val chosen = current.copy(deckId = deckId, deckName = deckName, custom = true)
+        app.anki.saveTarget(chosen)
+        _setup.update { it.copy(ankiTarget = chosen, ankiError = null) }
+    }
+
+    /** Maps one LFG card slot to a field of the current note type, or clears it when [fieldName] is null. */
+    fun setAnkiField(slot: Slot, fieldName: String?) {
+        val current = app.anki.target ?: return
+        val next = LinkedHashMap(current.mapping.ifEmpty { NoteTypes.defaultMapping(current.family, current.fields) })
+        if (fieldName == null) next.remove(slot.name) else next[slot.name] = fieldName
+        val chosen = current.copy(mapping = next, custom = true)
+        app.anki.saveTarget(chosen)
+        _setup.update { it.copy(ankiTarget = chosen, ankiError = null) }
+    }
+
+    /** Resets field mappings for the current note type back to its defaults. */
+    fun resetAnkiMapping() {
+        val current = app.anki.target ?: return
+        val next = if (current.family == Family.CUSTOM) NoteTypes.defaultMapping(Family.CUSTOM, current.fields) else emptyMap()
+        val chosen = current.copy(mapping = next)
+        app.anki.saveTarget(chosen)
+        _setup.update { it.copy(ankiTarget = chosen, ankiError = null) }
     }
 
     /** The starter set, asked for from Settings › Dictionaries: what is missing of it is downloaded behind the page. */
@@ -460,7 +528,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun testKey() {
-        _keyTest.value = true to "Asking OpenRouter…"
+        _keyTest.value = true to "Testing OpenRouter…"
         viewModelScope.launch {
             val p = app.settings.prefs.value
             val said = try {
@@ -516,7 +584,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 app.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(text) } ?: throw java.io.IOException()
                 "Saved."
             } catch (_: Exception) {
-                "The wheel couldn’t be written there. Try another folder."
+                "Couldn't save the wheel there. Try another folder."
             }
         }
     }
@@ -532,7 +600,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 null
             }
             if (set != null) app.wheels.set(owner, set)
-            _wheelMessage.value = if (set != null) "Loaded." else "That file is not a wheel."
+            _wheelMessage.value = if (set != null) "Loaded." else "That isn't a valid wheel file."
         }
     }
 
@@ -574,7 +642,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     ?: throw java.io.IOException()
                 "Backed up."
             } catch (_: Exception) {
-                "The backup couldn’t be written there. Try another folder."
+                "Couldn't save the backup there. Try another folder."
             }
         }
     }
@@ -585,9 +653,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _backupMessage.value = try {
                 val all = app.database.lines().all()
                 app.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { Backup.linesCsv(all, it) } ?: throw java.io.IOException()
-                "Exported %,d lines.".format(all.size)
+                if (all.size == 1) "Exported 1 line." else "Exported %,d lines.".format(all.size)
             } catch (_: Exception) {
-                "The lines couldn’t be written there. Try another folder."
+                "Couldn't save the lines there. Try another folder."
             }
         }
     }
@@ -606,7 +674,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun testSteam() = viewModelScope.launch {
-        _steamTest.value = "Asking Steam…"
+        _steamTest.value = "Testing Steam…"
         _steamTest.value = app.gameFinder.testSteam()
     }
 
@@ -676,7 +744,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 // The database is closed: only a fresh start can go on, with what was put back.
                 android.util.Log.w("LfgBackup", "restore stopped partway", e)
             } catch (e: Exception) {
-                _backupMessage.value = e.message?.takeIf { it.startsWith("This file") } ?: "The restore failed; nothing was changed. Try again."
+                _backupMessage.value = e.message?.takeIf { it.startsWith("This file") } ?: "Restore failed; nothing was changed. Try again."
                 return@launch
             }
             withContext(Dispatchers.Main) { app.restart() }
@@ -806,10 +874,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val copy = File(app.cacheDir, "import-${System.currentTimeMillis()}.zip")
                 try {
                     app.contentResolver.openInputStream(uri)?.use { input -> copy.outputStream().use { input.copyTo(it) } }
-                        ?: return@withContext "The file could not be opened."
+                        ?: return@withContext "Couldn't open the file."
                     app.dictionaries.addPicked(copy, displayName(uri)) { _dictionaries.value = DictionariesState(busy = true, progress = it) }
                 } catch (e: Exception) {
-                    e.message ?: "The file could not be read."
+                    e.message ?: "Couldn't read the file."
                 } finally {
                     copy.delete()
                 }
@@ -877,7 +945,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val usage = app.pictures.usage(app.getDatabasePath("lfg.db"))
         val freed = before?.let { (it - usage.screens).coerceAtLeast(0) }
         val size = freed?.let { if (it < 1_048_576) ", ${(it + 1023) / 1024} KB" else ", ${(it + 524_288) / 1_048_576} MB" } ?: ""
-        _storage.value = StorageState(usage, if (gone == 0) "Nothing to clear." else "Cleared $gone screen${if (gone == 1) "" else "s"}$size.")
+        _storage.value = StorageState(usage, if (gone == 0) "Nothing to clear." else "Cleared $gone screenshot${if (gone == 1) "" else "s"}$size.")
     }
 
     /** The dialogue kept for training a better reader: how much, and the zip made to send it. */
@@ -903,8 +971,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 busy = false, zip = zip.getOrNull(),
                 message = when {
-                    zip.isFailure -> "Could not make the zip: ${zip.exceptionOrNull()?.message}"
-                    zip.getOrNull() == null -> "Nothing kept yet."
+                    zip.isFailure -> zip.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }?.let { "Couldn't create the zip: $it" } ?: "Couldn't create the zip."
+                    zip.getOrNull() == null -> "No dialogue screenshots saved yet."
                     else -> null
                 },
             )
@@ -916,7 +984,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearDialogue() = viewModelScope.launch(Dispatchers.IO) {
         val gone = DialogueSamples.clear(app.filesDir)
         File(app.cacheDir, DialogueSamples.DIR).listFiles()?.forEach { it.delete() }
-        _dialogue.value = DialogueState(DialogueSamples.kept(app.filesDir), message = "Deleted $gone screen${if (gone == 1) "" else "s"}.")
+        _dialogue.value = DialogueState(
+            DialogueSamples.kept(app.filesDir),
+            message = if (gone == 0) "Nothing to delete." else "Deleted $gone screenshot${if (gone == 1) "" else "s"}.",
+        )
     }
 
     private val _diagnostics = MutableStateFlow<String?>(null)
@@ -1008,7 +1079,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _vnSearch.update {
                 it.copy(
                     searching = false, searched = true, results = result.getOrDefault(emptyList()),
-                    error = result.exceptionOrNull()?.let { e -> e.message ?: "VNDB could not be searched." },
+                    error = result.exceptionOrNull()?.let { e -> e.message ?: "Couldn't search VNDB." },
                 )
             }
         }

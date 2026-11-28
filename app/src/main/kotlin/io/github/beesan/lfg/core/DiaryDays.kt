@@ -67,5 +67,5 @@ object WidgetDay {
     }
 
     /** "19 November 2026". */
-    fun date(day: LocalDate): String = "${day.dayOfMonth} ${day.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${day.year}"
+    fun date(day: LocalDate): String = "${day.dayOfMonth} ${day.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${day.year}"
 }

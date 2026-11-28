@@ -181,20 +181,20 @@ class LfgAccessibilityService : AccessibilityService() {
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {
                         runCatching {
-                            val line = app.database.lines().byId(id) ?: error("That line is not saved.")
+                            val line = app.database.lines().byId(id) ?: error("That line isn't saved.")
                             if (what == OverlayHost.Ask.TRANSLATE) app.translator.translate(line) else app.explainer.explain(line).explanation
                         }
                     }
-                    overlays.onAnswer(id, what, result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "That did not work. Try again." })
+                    overlays.onAnswer(id, what, result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." })
                 }
             },
             conversation = { app.explainer.kept(it) },
             onAskMore = { id, question ->
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {
-                        runCatching { app.explainer.ask(app.database.lines().byId(id) ?: error("That line is not saved."), question) }
+                        runCatching { app.explainer.ask(app.database.lines().byId(id) ?: error("That line isn't saved."), question) }
                     }
-                    overlays.onMore(id, result.exceptionOrNull()?.let { it.message ?: "That did not work. Try again." })
+                    overlays.onMore(id, result.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." })
                 }
             },
             onRecapAsked = { gameId, name, what ->
@@ -211,7 +211,7 @@ class LfgAccessibilityService : AccessibilityService() {
                             }.ifBlank { error("The recap came back empty. Try again.") }
                         }
                     }
-                    overlays.onRecap(what, result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "That did not work. Try again." })
+                    overlays.onRecap(what, result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." })
                 }
             },
             styles = { styles },
@@ -239,10 +239,10 @@ class LfgAccessibilityService : AccessibilityService() {
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {
                         runCatching {
-                            app.lineAsker.ask(app.database.lines().byId(id) ?: error("That line is not saved."), slice.action, slice.prompt)
+                            app.lineAsker.ask(app.database.lines().byId(id) ?: error("That line isn't saved."), slice.action, slice.prompt)
                         }
                     }
-                    overlays.onLineAnswer(id, slice, result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "That did not work. Try again." })
+                    overlays.onLineAnswer(id, slice, result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." })
                 }
             },
             onVnAnswer = { question, yes -> scope.launch(Dispatchers.IO) { app.characterNames.answer(question, yes) } },
@@ -604,21 +604,21 @@ class LfgAccessibilityService : AccessibilityService() {
         WheelAction.KNOWN -> "Connect AnkiDroid in Settings › Anki".takeIf {
             !app.settings.prefs.value.knownWords && !ankiConnected() && app.knownWords.keys(app.settings.prefs.value.learning.tag).isEmpty()
         }
-        WheelAction.PROFILE -> "Make a second profile in Settings › Profiles".takeIf { app.profiles.list.value.size < 2 }
+        WheelAction.PROFILE -> "Add a second profile in Settings › Profiles".takeIf { app.profiles.list.value.size < 2 }
         else -> null
     }
 
     /** What a switch says of itself in the wheel's middle. */
     private fun tileNote(slice: WheelSlice): String? {
-        fun said(on: Boolean) = if (on) "On. Pick to turn off" else "Off. Pick to turn on"
+        fun said(on: Boolean) = if (on) "On · pick to turn off" else "Off · pick to turn on"
         return when (slice.action) {
             WheelAction.FURIGANA -> said(app.settings.prefs.value.furigana)
             WheelAction.KNOWN -> said(app.settings.prefs.value.knownWords)
-            WheelAction.PAUSE -> if (front?.game?.id in paused) "Paused. Pick to read again" else null
+            WheelAction.PAUSE -> if (front?.game?.id in paused) "Paused · pick to resume" else null
             // Which profile is in use, and which a pick changes to.
             WheelAction.PROFILE -> app.profiles.list.value.let { all ->
                 val at = all.indexOfFirst { it.inUse }
-                if (all.size < 2 || at < 0) null else "${all[at].shown}. Pick for ${all[(at + 1) % all.size].shown}"
+                if (all.size < 2 || at < 0) null else "${all[at].shown} · switch to ${all[(at + 1) % all.size].shown}"
             }
             else -> null
         }
@@ -652,7 +652,7 @@ class LfgAccessibilityService : AccessibilityService() {
             }
             WheelAction.KNOWN -> {
                 app.settings.update { it.copy(knownWords = !it.knownWords) }
-                overlays.say(if (prefs.knownWords) "Known words off" else "Known words on: grey is mature, amber is being learnt, the accent is not in Anki")
+                overlays.say(if (prefs.knownWords) "Known words off" else "Known words on: grey = mature, amber = learning, highlight = new")
             }
             WheelAction.CARD -> line?.let(::lineCard)
             WheelAction.LAST_CARD -> scope.launch {
@@ -661,7 +661,7 @@ class LfgAccessibilityService : AccessibilityService() {
             }
             WheelAction.HEAR -> line?.let(::hear)
             WheelAction.ALOUD -> line?.let { spoken ->
-                scope.launch { if (!app.speech.say(spoken.text)) overlays.say("This device has no ${app.settings.prefs.value.learning.title} voice to read with.") }
+                scope.launch { if (!app.speech.say(spoken.text)) overlays.say("This device has no ${app.settings.prefs.value.learning.title} voice installed.") }
             }
             WheelAction.COPY -> line?.let { copied ->
                 getSystemService(android.content.ClipboardManager::class.java)
@@ -677,7 +677,7 @@ class LfgAccessibilityService : AccessibilityService() {
             WheelAction.PROFILE -> app.profiles.next()?.let { overlays.say("Profile: ${it.shown}") }
             WheelAction.OTHER_SCREEN -> {
                 app.settings.update { it.copy(secondScreenPanel = !it.secondScreenPanel) }
-                overlays.say(if (prefs.secondScreenPanel) "Lines on the other screen off" else "Lines on the other screen on")
+                overlays.say(if (prefs.secondScreenPanel) "Other screen panel off" else "Other screen panel on")
                 overlays.onScreen(playing?.displayId ?: Display.INVALID_DISPLAY, true, playing != null)
             }
             WheelAction.PAUSE -> playing?.game?.let { game ->
@@ -685,11 +685,11 @@ class LfgAccessibilityService : AccessibilityService() {
                     paused += game.id
                     if (controller.state.value.controllerMode) controller.exitControllerMode()
                     controller.setLines(emptyList())
-                    overlays.say("${game.title} is not read until Pause reading is picked again")
+                    overlays.say("Paused reading ${game.title}. Pick Pause reading again to resume.")
                 } else {
                     pipeline.forget()
                     pipeline.readNext()
-                    overlays.say("${game.title} is read again")
+                    overlays.say("Resumed reading ${game.title}.")
                 }
             }
             else -> Unit
@@ -700,7 +700,7 @@ class LfgAccessibilityService : AccessibilityService() {
     private fun lineCard(line: LookupLine) {
         scope.launch {
             val ready = if (line.lineId != null) line else prepareLine(line)
-            val id = ready.lineId ?: return@launch overlays.say("The line could not be saved.")
+            val id = ready.lineId ?: return@launch overlays.say("Couldn't save the line.")
             val translation = withContext(Dispatchers.IO) { app.database.lines().byId(id)?.translation }?.ifBlank { null }
             val content = io.github.beesan.lfg.anki.CardContent(
                 expression = ready.text, reading = "", sentence = ready.text, spanStart = 0, spanEnd = 0,
@@ -716,8 +716,8 @@ class LfgAccessibilityService : AccessibilityService() {
             overlays.say(
                 when (result) {
                     is io.github.beesan.lfg.anki.CardResult.Added -> "Card added"
-                    io.github.beesan.lfg.anki.CardResult.Duplicate -> "This line is in Anki already"
-                    is io.github.beesan.lfg.anki.CardResult.Waiting -> result.reason + " The card is kept here until it is."
+                    io.github.beesan.lfg.anki.CardResult.Duplicate -> "This line is already in Anki"
+                    is io.github.beesan.lfg.anki.CardResult.Waiting -> "${result.reason} The card is saved in LFG until AnkiDroid is ready."
                     is io.github.beesan.lfg.anki.CardResult.Failed -> result.reason
                 },
             )
@@ -757,7 +757,7 @@ class LfgAccessibilityService : AccessibilityService() {
             }
             if (samples == null || samples.size < SoundCapture.SAMPLE_RATE / 4) {
                 overlays.say(
-                    if (!SoundCapture.running.value) "The game’s sound is not being kept. Read aloud speaks the line." else "That line’s sound is gone. Read aloud speaks it.",
+                    if (!SoundCapture.running.value) "Game audio isn't being recorded. Try Read aloud instead." else "That line's audio isn't available any more. Try Read aloud instead.",
                 )
                 return@launch
             }
@@ -865,7 +865,7 @@ class LfgAccessibilityService : AccessibilityService() {
     /** A question about the game in front, asked from the wheel. */
     private fun askAboutGame(question: String) {
         val game = front?.game ?: run {
-            overlays.onGameAnswer(null, "There is no game in front to ask about.")
+            overlays.onGameAnswer(null, "No game is open to ask about.")
             return
         }
         scope.launch {
@@ -874,7 +874,7 @@ class LfgAccessibilityService : AccessibilityService() {
             val sources = row?.let(Asker::sources).orEmpty().map { it.title.ifBlank { android.net.Uri.parse(it.url).host ?: it.url } }
             overlays.onGameAnswer(
                 row?.let { it.answer + if (sources.isEmpty()) "" else "\n\nFrom " + sources.distinct().joinToString(", ") },
-                result.exceptionOrNull()?.let { it.message ?: "That did not work. Try again." },
+                result.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." },
             )
         }
     }
@@ -991,12 +991,12 @@ class LfgAccessibilityService : AccessibilityService() {
             if (playing != null && region == null) {
                 // A game is read by itself; asking only reads it again.
                 pipeline.forget()
-                toast("LFG reads this game by itself.")
+                toast("LFG already reads this game automatically.")
                 return@launch
             }
             // A region of a game (a fullscreen video player counts as one) is read as asked, in its own row.
             val target = playing?.let { Ordinary(it.game.packageName, it.displayId, it.windowId, it.bounds) } ?: ordinaryFront ?: run {
-                toast("There is no app in front to read.")
+                toast("No app is open to read.")
                 return@launch
             }
             val game = playing?.game ?: withContext(Dispatchers.IO) { app.lines.gameFor(target.packageName, titleOf(target.packageName), app = true) }
@@ -1076,16 +1076,16 @@ class LfgAccessibilityService : AccessibilityService() {
             if (front != null) gameReadsAgain()
             toast(
                 when {
-                    reader == null && treeLines.isEmpty() -> "The screen can’t be read yet: the text reader isn’t ready."
-                    shot == null && treeLines.isEmpty() -> "Android gave no picture of the screen. Try again."
-                    shot?.secure != true -> "No text was found here."
-                    shot.bitmap == null -> "This app blocks pictures of its screen, and shares no text here."
-                    else -> "The screen came back black: the app may block pictures of it, or it was dark. Try again when something is showing."
+                    reader == null && treeLines.isEmpty() -> "Can't read the screen yet — the text reader isn't ready."
+                    shot == null && treeLines.isEmpty() -> "Couldn't take a screenshot. Try again."
+                    shot?.secure != true -> "No text found here."
+                    shot.bitmap == null -> "This app blocks screenshots and doesn't share text here."
+                    else -> "The screenshot came back black. This app may block screenshots, or the screen was dark."
                 },
             )
             return false
         }
-        if (shot?.secure == true && shot.bitmap == null) toast("This app blocks pictures of its screen; only the text it shares was read.")
+        if (shot?.secure == true && shot.bitmap == null) toast("This app blocks screenshots; only the text it shares was read.")
 
         val fromTree = treeLines.toHashSet()
         val now = Asked(game, target.packageName, target.displayId, target.windowId, continuous = false, frame = shot?.bitmap, framePath = null)
@@ -1126,7 +1126,7 @@ class LfgAccessibilityService : AccessibilityService() {
             japanese = { app.settings.prefs.value.learning.japanese }, spaced = { app.settings.prefs.value.learning.spaced },
         )
         setAsked(Asked(game, target.packageName, target.displayId, target.windowId, continuous = true, frame = null, framePath = null))
-        toast("Reading this region until you turn it off.", avoid = region)
+        toast("Reading this box until you turn it off.", avoid = region)
         // The box was picked over text already showing: it is read at once, not after a second picture.
         regional.readNext()
         val reading = scope.launch {
@@ -1160,7 +1160,7 @@ class LfgAccessibilityService : AccessibilityService() {
                     // Android 14 says when a window is secure; before it, a secure window is only black,
                     // and so is a fade, a loading screen or a dark scene. Black for a while is the app's doing.
                     if (shot.bitmap == null || ++blackLooks * INTERVAL_MS >= BLACK_GIVE_UP_MS) {
-                        toast("This app blocks pictures of its screen, so LFG cannot read it.")
+                        toast("This app blocks screenshots, so LFG can't read it.")
                         endAsked()
                         break
                     }
@@ -1269,7 +1269,7 @@ class LfgAccessibilityService : AccessibilityService() {
             }
             val playing = findFront().also { front = it }
             val display = (playing?.displayId ?: ordinaryFront?.displayId) ?: run {
-                toast("There is no app in front to read.")
+                toast("No app is open to read.")
                 overlays.padPickFailed()
                 return@launch
             }
@@ -1350,20 +1350,20 @@ class LfgAccessibilityService : AccessibilityService() {
                 // to be read, so it is read now.
                 val screen = overlays.screen(pickingOn) ?: return
                 app.extraBoxes.set(picked.game.gameId, picked.game.slot, DialogueBox(picked.box, screen.width, screen.height, picked.always))
-                if (picked.always && app.dialogueBoxes[picked.game.gameId] == null) toast("The whole screen is read already: draw box 1 for box ${picked.game.slot} to count.")
+                if (picked.always && app.dialogueBoxes[picked.game.gameId] == null) toast("The whole screen is already being read. Draw Box 1 first to use extra boxes.")
                 if (lookup) controller.exitControllerMode()
                 ask(picked.box, thenController = lookup || pickingPad)
             } else {
                 val screen = overlays.screen(pickingOn) ?: return
                 app.dialogueBoxes[picked.game.gameId] = DialogueBox(picked.box, screen.width, screen.height)
-                readAfresh(lookup, "${picked.game.title} is read only in this box now.", picked.box)
+                readAfresh(lookup, "Now reading only inside this box for ${picked.game.title}.", picked.box)
             }
             is Picked.WholeScreen -> if (picked.game.slot > 1) {
                 app.extraBoxes.set(picked.game.gameId, picked.game.slot, null)
-                toast("Box ${picked.game.slot} of ${picked.game.title} is removed.")
+                toast("Removed Box ${picked.game.slot} for ${picked.game.title}.")
             } else {
                 app.dialogueBoxes[picked.game.gameId] = null
-                readAfresh(lookup, "${picked.game.title} is read on its whole screen again.")
+                readAfresh(lookup, "Now reading the whole screen for ${picked.game.title}.")
             }
         }
     }
@@ -1557,14 +1557,15 @@ class LfgAccessibilityService : AccessibilityService() {
                 lastFront = now?.game?.id
                 lastDisplay = now?.displayId ?: Display.INVALID_DISPLAY
                 frontGame.value = now?.game
+                FrameRing.clear()
                 // The game went behind something else, or came back: the overlays follow at once.
                 val reading = pipeline.latest.value
                 // The tutorial's screen has just opened: whatever was read before, its line is read now.
                 if (now != null && now.game.packageName == packageName) pipeline.forget()
                 if (now == null) controller.clear()
-                // A game has come to the front: its sound is wanted from here on, and Android has to be asked first.
+                // A game has come to the front: its sound or smooth animation needs screen capture consent once a session.
                 // Not the tutorial's screen, which makes none.
-                else if (prefs.sentenceAudio && !now.game.app && now.game.packageName != packageName) SoundCapture.askOnce(this, now.displayId)
+                else if ((prefs.sentenceAudio || prefs.animatedPicture) && !now.game.app && now.game.packageName != packageName) SoundCapture.askOnce(this, now.displayId)
                 overlays.onScreen(now?.displayId ?: reading?.displayId ?: Display.INVALID_DISPLAY, true, now != null)
                 // A game given a profile has come: that profile is the one in use, as the wheel's Profile tile makes
                 // it. Once as it comes, so one changed by hand while it is played stays; never the tutorial's screen.
@@ -1587,6 +1588,7 @@ class LfgAccessibilityService : AccessibilityService() {
             if (now.game.id in paused) continue
             // A reading asked for is taking its own picture: Android allows only about three a second.
             if (shooting) continue
+            FrameRing.paused = overlays.covering || overlays.drawnOn(Display.DEFAULT_DISPLAY).isNotEmpty()
             // The game is read while a word is looked up too: text that changes behind the entry is the
             // text the entry should be on (LookupController.setLines moves it there).
             val windowShot = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE

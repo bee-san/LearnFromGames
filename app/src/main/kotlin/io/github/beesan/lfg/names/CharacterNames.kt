@@ -219,7 +219,7 @@ class CharacterNames(
     /** Starts building [vnId]'s names in the background, or again. One stopped before is no longer held back. */
     fun build(vnId: String) {
         stopped -= vnId
-        _builds.update { it + (vnId to Build.Running("Waiting for the network", 0, 0)) }
+        _builds.update { it + (vnId to Build.Running("Waiting for network…", 0, 0)) }
         CharacterNamesWorker.start(context, vnId, prefs().wifiOnly)
     }
 
@@ -250,25 +250,25 @@ class CharacterNames(
         // A zip of its own: a stopped run still finishing cannot delete a newer run's.
         val zip = File(context.cacheDir, "names-$vnId-${System.nanoTime()}.zip")
         return try {
-            running("Asking VNDB")
+            running("Fetching from VNDB…")
             val info = vndb.fetchVnInfo(vnId)
             val shown = info.alttitle.ifEmpty { info.title }
             rememberTitle(vnId, shown)
             val characters = vndb.fetchCharacters(vnId, info.voiceActors)
-            if (characters.isEmpty()) return fail("VNDB lists no characters for this visual novel yet.")
+            if (characters.isEmpty()) return fail("VNDB doesn't list any characters for this visual novel yet.")
             val settings = settings()
             val withPortraits = if (!settings.showImage) characters else characters.mapIndexed { i, c ->
-                running("Portraits", i, characters.size)
+                running("Downloading portraits…", i, characters.size)
                 c.copy(image = c.imageUrl?.let { Portraits.fetch(it) })
             }
-            running("Building", 0, withPortraits.size)
+            running("Building dictionary…", 0, withPortraits.size)
             val title = "$shown (VNDB $vnId)".replace('/', '／').replace('\\', '＼')
             zip.outputStream().buffered(1 shl 16).use { out ->
                 CharacterDictionary.write(vnId, info, withPortraits, settings, title, "lfg-$vnId-${System.currentTimeMillis() / 1000}", out) { done, total ->
-                    running("Building", done, total)
+                    running("Building dictionary…", done, total)
                 }
             }
-            running("Importing", withPortraits.size, withPortraits.size)
+            running("Importing…", withPortraits.size, withPortraits.size)
             val error = dictionaries.addFromZip(zip, vndb = vnId)
             if (error != null) return fail(error)
             store.edit().putString(KEY_BUILT + vnId, signature(settings)).apply()
@@ -278,7 +278,7 @@ class CharacterNames(
             clear()
             throw e
         } catch (e: Exception) {
-            fail(downloadProblem(e, "The names could not be built."))
+            fail(downloadProblem(e, "Couldn't build character names."))
         } finally {
             withContext(NonCancellable + Dispatchers.IO) { zip.delete() }
         }

@@ -299,7 +299,7 @@ class DictionaryRepository(
         try {
             withContext(Dispatchers.IO) { staging.deleteRecursively() }
             val outcome = importZip(zip, staging)
-            if (!outcome.success || outcome.title.isEmpty()) return outcome.error.ifEmpty { "This is not a Yomitan dictionary." }
+            if (!outcome.success || outcome.title.isEmpty()) return outcome.error.ifEmpty { "This isn't a valid dictionary file." }
             if (outcome.terms + outcome.frequencies + outcome.pitches + outcome.kanji == 0L) return "The dictionary is empty."
             val staged = File(staging, folderName(outcome.title))
             if (outcome.frequencies > 0) withContext(Dispatchers.IO) { ranksIfSo(zip, staged) }
@@ -323,11 +323,11 @@ class DictionaryRepository(
                     false
                 }
             }
-            if (moved) null else "The dictionary could not be put in place."
+            if (moved) null else "Couldn't install the dictionary."
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            e.message ?: "The dictionary could not be imported."
+            e.message ?: "Couldn't import the dictionary."
         } finally {
             withContext(NonCancellable + Dispatchers.IO) { staging.deleteRecursively() }
         }
@@ -344,7 +344,7 @@ class DictionaryRepository(
         val found = try {
             withContext(Dispatchers.IO) { VjdictImport.find(file, name, context.cacheDir) }
         } catch (e: Exception) {
-            return e.message ?: "The file could not be read."
+            return e.message ?: "Couldn't read the file."
         } ?: return addFromZip(file)
         val zip = File(context.cacheDir, "vjdict-${System.currentTimeMillis()}.zip")
         return try {
@@ -356,7 +356,7 @@ class DictionaryRepository(
             status("Importing…")
             addFromZip(zip)
         } catch (e: Exception) {
-            e.message ?: "The dictionary could not be converted."
+            e.message ?: "Couldn't convert the dictionary."
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 zip.delete()
@@ -456,7 +456,7 @@ class DictionaryRepository(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    downloadProblem(e, "${source.name} could not be downloaded.")
+                    downloadProblem(e, "Couldn't download ${source.name}.")
                 }
                 if (error != null) {
                     lastError = error
@@ -492,7 +492,7 @@ class DictionaryRepository(
                     return@withLock null
                 }
                 if (outcome.title.isNotEmpty() && everything().none { it.title == outcome.title }) folderOf(outcome.title).deleteRecursively()
-                outcome.error.ifEmpty { "${source.name} looks incomplete: ${outcome.terms} entries, ${outcome.frequencies} frequencies." }
+                outcome.error.ifEmpty { "${source.name} looks incomplete. Try again." }
             }
         } finally {
             _fetching.value = null
@@ -645,7 +645,7 @@ class DictionaryRepository(
     private fun download(name: String, url: String, minBytes: Long, to: File, report: (DictState) -> Unit) {
         val connection = open(url)
         try {
-            if (connection.responseCode != 200) error("$name's download answered ${connection.responseCode}.")
+            if (connection.responseCode != 200) error("Couldn't download $name (server error ${connection.responseCode}).")
             val total = connection.contentLengthLong
             var done = 0L
             report(DictState.Downloading(name, 0, total))
@@ -661,7 +661,7 @@ class DictionaryRepository(
                     }
                 }
             }
-            if (done < minBytes) error("$name's download was only $done bytes.")
+            if (done < minBytes) error("$name download was incomplete. Try again.")
         } finally {
             connection.disconnect()
         }

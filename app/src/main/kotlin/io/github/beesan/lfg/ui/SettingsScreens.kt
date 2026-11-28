@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.beesan.lfg.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,13 +70,19 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.beesan.lfg.Prefs
+import io.github.beesan.lfg.anki.AnkiModel
 import io.github.beesan.lfg.anki.AnkiStatus
+import io.github.beesan.lfg.anki.AnkiTarget
+import io.github.beesan.lfg.anki.Family
+import io.github.beesan.lfg.anki.NoteTypes
+import io.github.beesan.lfg.anki.Slot
 import io.github.beesan.lfg.backup.Backup
 import io.github.beesan.lfg.core.DialogueBox
 import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.Palette
 import io.github.beesan.lfg.core.ReadingGoals
 import io.github.beesan.lfg.core.ReadingStats
+import io.github.beesan.lfg.core.Shortcut
 import io.github.beesan.lfg.core.StatsPeriod
 import io.github.beesan.lfg.core.Updates
 import io.github.beesan.lfg.data.Game
@@ -149,16 +156,17 @@ fun Card(name: String, detail: String = "", onClick: (() -> Unit)? = null, modif
 
 /** A choice between a few named options, in a row: the current one is filled. */
 @Composable
-internal fun Choice(options: List<Pair<String, String>>, current: String, onPick: (String) -> Unit) = Segmented(options, current, onPick)
+internal fun Choice(options: List<Pair<String, String>>, current: String, enabled: Boolean = true, onPick: (String) -> Unit) =
+    Segmented(options, current, enabled, onPick)
 
 @Composable
-internal fun OnOff(on: Boolean, onChange: (Boolean) -> Unit) = Toggle(on) { onChange(it) }
+internal fun OnOff(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) = Toggle(on, enabled) { onChange(it) }
 
 /** The page last opened from Settings, where the pad's focus goes back to. */
 private var lastSetting: Page? = null
 
 @Composable
-fun SettingsScreen(onOpen: (Page) -> Unit, onBack: () -> Unit) = Page("Settings", onBack) {
+fun SettingsScreen(japanese: Boolean = true, onOpen: (Page) -> Unit, onBack: () -> Unit) = Page("Settings", onBack) {
     val back = remember { FocusRequester() }
     val input = LocalInputModeManager.current
     LaunchedEffect(Unit) {
@@ -168,18 +176,23 @@ fun SettingsScreen(onOpen: (Page) -> Unit, onBack: () -> Unit) = Page("Settings"
     SettingsSearchField(query, { query = it })
     // Something typed: the settings it finds, in place of the pages.
     if (query.isNotBlank()) {
-        SettingsSearchResults(SettingsIndex.search(query)) {
+        val hits = SettingsIndex.search(query).filter { japanese || it.page != Page.CHARACTER_NAMES }
+        SettingsSearchResults(hits) {
             lastSetting = it
             onOpen(it)
         }
         return@Page
     }
     @Composable
-    fun GroupOf(group: SettingsGroup) = Group(group.title) {
-        for (entry in group.entries) {
-            SettingsEntryRow(entry, group.tone(), if (entry.page == lastSetting) Modifier.focusRequester(back) else Modifier) {
-                lastSetting = entry.page
-                onOpen(entry.page)
+    fun GroupOf(group: SettingsGroup) {
+        val visible = group.entries.filter { japanese || it.page != Page.CHARACTER_NAMES }
+        if (visible.isEmpty()) return
+        Group(group.title) {
+            for (entry in visible) {
+                SettingsEntryRow(entry, group.tone(), if (entry.page == lastSetting) Modifier.focusRequester(back) else Modifier) {
+                    lastSetting = entry.page
+                    onOpen(entry.page)
+                }
             }
         }
     }
@@ -240,6 +253,8 @@ fun DictionariesScreen(
     val all = (state as? DictState.Ready)?.dictionaries ?: emptyList()
     val list = all.filter { it.vndb == null }
     val names = all.filter { it.vndb != null }
+    var removingDict by rememberSaveable { mutableStateOf<String?>(null) }
+    var removingNames by rememberSaveable { mutableStateOf<String?>(null) }
     if (starterMissing.isNotEmpty() && fetching == null) {
         Group("Get started") {
             Card("Starter set", "Missing: " + starterMissing.joinToString(", ") + (starterMegabytes?.let { " · about ${maxOf(it, 1)} MB" } ?: "")) {
@@ -250,10 +265,23 @@ fun DictionariesScreen(
     Group("Lookup order") {
         if (list.isEmpty()) Card("No dictionary yet", "Add one, or download the starter set")
         list.forEachIndexed { i, d ->
-            Card(d.title, listOf(d.summary, date.format(Date(d.installedAt))).filter { it.isNotEmpty() }.joinToString(" · ")) {
-                if (i > 0) LfgButton("▲", { onMove(d.title, true) }, modifier = Modifier.semantics { contentDescription = "Move up" })
-                if (i < list.size - 1) LfgButton("▼", { onMove(d.title, false) }, modifier = Modifier.semantics { contentDescription = "Move down" })
-                LfgButton("Remove", { onRemove(d.title) })
+            if (removingDict == d.title) {
+                Card("Remove ${d.title}?", "Takes this dictionary off this device") {
+                    LfgButton("Remove", {
+                        removingDict = null
+                        onRemove(d.title)
+                    })
+                    LfgButton("Keep", { removingDict = null }, primary = true)
+                }
+            } else {
+                Card(d.title, listOf(d.summary, date.format(Date(d.installedAt))).filter { it.isNotEmpty() }.joinToString(" · ")) {
+                    if (i > 0) LfgButton("▲", { onMove(d.title, true) }, modifier = Modifier.semantics { contentDescription = "Move up" })
+                    if (i < list.size - 1) LfgButton("▼", { onMove(d.title, false) }, modifier = Modifier.semantics { contentDescription = "Move down" })
+                    LfgButton("Remove", {
+                        removingNames = null
+                        removingDict = d.title
+                    })
+                }
             }
         }
     }
@@ -261,7 +289,7 @@ fun DictionariesScreen(
         val kanjiChoices = if (japanese) list.filter { it.terms > 0 } else emptyList()
         if (kanjiChoices.isNotEmpty()) {
             val kanji = DictionaryRepository.kanjiDictionary(kanjiChoices, kanjiDictionary)
-            Card("Kanji", if (kanji == null) "Bee's kanji dictionary is not installed: all are used" else "Tap a kanji for its entry here") {
+            Card("Kanji", if (kanji == null) "Bee's kanji dictionary isn't installed: all are used" else "Tap a kanji for its entry here") {
                 Choice(kanjiChoices.map { it.title to it.title }, kanji?.title ?: "") { title ->
                     onKanjiDictionary(if (DictionaryRepository.DEFAULT_KANJI.title.matches(title)) "" else title)
                 }
@@ -289,12 +317,26 @@ fun DictionariesScreen(
     if (names.isNotEmpty()) {
         Group("Character names") {
             for (d in names) {
-                Card(d.title, listOf(d.summary, date.format(Date(d.installedAt))).filter { it.isNotEmpty() }.joinToString(" · ")) {
-                    LfgButton("Remove", { d.vndb?.let(onRemoveNames) })
+                val id = d.vndb
+                if (id != null && removingNames == id) {
+                    Card("Remove ${d.title}?", "Marks its games as non-visual novels") {
+                        LfgButton("Remove", {
+                            removingNames = null
+                            onRemoveNames(id)
+                        })
+                        LfgButton("Keep", { removingNames = null }, primary = true)
+                    }
+                } else {
+                    Card(d.title, listOf(d.summary, date.format(Date(d.installedAt))).filter { it.isNotEmpty() }.joinToString(" · ")) {
+                        LfgButton("Remove", {
+                            removingDict = null
+                            removingNames = id
+                        })
+                    }
                 }
             }
         }
-        Hint("Removing one marks its games as not visual novels")
+        Hint("Removing a cast marks its games as non-visual novels.")
     }
 }
 
@@ -321,26 +363,130 @@ fun SourcesScreen(sources: List<DictionarySource>, onBack: () -> Unit) = Page("S
     Text("Dictionary engine: hoshidicts (GPL-3.0). Cards: AnkiDroid's API.", color = Lfg.Text, fontSize = 14.sp)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AnkiScreen(
     setup: SetupState,
+    options: MainViewModel.AnkiOptions,
     prefs: Prefs,
     onChange: ((Prefs) -> Prefs) -> Unit,
     knownWords: io.github.beesan.lfg.KnownWords,
+    onLoadOptions: () -> Unit,
+    onChooseModel: (AnkiModel) -> Unit,
+    onChooseDeck: (Long, String) -> Unit,
+    onEditFields: () -> Unit,
     onFindAgain: () -> Unit,
     onConnect: () -> Unit,
     onBack: () -> Unit,
 ) = Page("Anki", onBack) {
+    LaunchedEffect(setup.anki) { if (setup.anki == AnkiStatus.READY) onLoadOptions() }
+    var pickingModel by rememberSaveable { mutableStateOf(false) }
+    var pickingDeck by rememberSaveable { mutableStateOf(false) }
     Group("AnkiDroid") {
         when {
             setup.anki == AnkiStatus.NOT_INSTALLED -> Card("AnkiDroid", "Not installed · cards wait here")
             setup.anki == AnkiStatus.NEEDS_PERMISSION -> Card("AnkiDroid", "Not connected") { LfgButton("Connect", onConnect, primary = true) }
             else -> {
                 val t = setup.ankiTarget
-                Card("Note type", t?.modelName ?: "Not chosen yet")
-                Card("Deck", t?.deckName ?: "Not chosen yet")
-                Card("Find again", "Kiku, Lapis or Senren, else LFG's own") {
-                    LfgButton(if (setup.ankiBusy) "Looking…" else "Find again", onFindAgain, enabled = !setup.ankiBusy)
+                val modelDetail = when {
+                    t == null -> "Not chosen yet"
+                    t.family == Family.CUSTOM -> "${t.modelName} · custom"
+                    t.mapping.isNotEmpty() -> "${t.modelName} · custom fields"
+                    else -> t.modelName
+                }
+                Card("Note type", modelDetail) {
+                    LfgButton(
+                        if (pickingModel) "Done" else "Change",
+                        {
+                            pickingModel = !pickingModel
+                            if (pickingModel) {
+                                pickingDeck = false
+                                onLoadOptions()
+                            }
+                        },
+                        enabled = !options.loading || options.models.isNotEmpty(),
+                    )
+                }
+                if (pickingModel) {
+                    Plain {
+                        if (options.loading && options.models.isEmpty()) {
+                            Text("Loading note types…", color = Lfg.Dim, fontSize = 14.sp)
+                        } else if (options.models.isEmpty()) {
+                            Text("No note types found in AnkiDroid.", color = Lfg.Dim, fontSize = 14.sp)
+                        } else {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                options.models.forEach { m ->
+                                    LfgButton(
+                                        "${m.name} (${m.fields.size})",
+                                        {
+                                            onChooseModel(m)
+                                            pickingModel = false
+                                        },
+                                        primary = m.id == t?.modelId,
+                                        compact = true,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Card("Deck", t?.deckName ?: "Not chosen yet") {
+                    LfgButton(
+                        if (pickingDeck) "Done" else "Change",
+                        {
+                            pickingDeck = !pickingDeck
+                            if (pickingDeck) {
+                                pickingModel = false
+                                onLoadOptions()
+                            }
+                        },
+                        enabled = !options.loading || options.decks.isNotEmpty(),
+                    )
+                }
+                if (pickingDeck) {
+                    Plain {
+                        if (options.loading && options.decks.isEmpty()) {
+                            Text("Loading decks…", color = Lfg.Dim, fontSize = 14.sp)
+                        } else if (options.decks.isEmpty()) {
+                            Text("No decks found in AnkiDroid.", color = Lfg.Dim, fontSize = 14.sp)
+                        } else {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                options.decks.forEach { (id, name) ->
+                                    LfgButton(
+                                        name,
+                                        {
+                                            onChooseDeck(id, name)
+                                            pickingDeck = false
+                                        },
+                                        primary = id == t?.deckId,
+                                        compact = true,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (t != null) {
+                    val mapped = remember(t) { NoteTypes.effectiveMapping(t.family, t.fields, t.mapping) }
+                    val summary = when {
+                        Slot.EXPRESSION !in mapped -> "Word isn't mapped yet"
+                        t.mapping.isEmpty() && t.family != Family.CUSTOM -> "${mapped.size} fields · default for ${t.modelName}"
+                        else -> if (mapped.size == 1) "1 field mapped" else "${mapped.size} fields mapped"
+                    }
+                    Card("Field mapping", summary) {
+                        LfgButton("Edit", onEditFields)
+                    }
+                }
+                Card("Find automatically", "Kiku, Lapis or Senren, else LFG's own") {
+                    LfgButton(
+                        if (setup.ankiBusy) "Looking…" else "Find again",
+                        {
+                            pickingModel = false
+                            pickingDeck = false
+                            onFindAgain()
+                        },
+                        enabled = !setup.ankiBusy,
+                    )
                 }
             }
         }
@@ -350,6 +496,77 @@ fun AnkiScreen(
         Hint("Using AnkiWeb? Sync AnkiDroid once first.", Lfg.Warn)
     }
     KnownWordsGroup(prefs, onChange, knownWords, ankiConnected = setup.anki != AnkiStatus.NOT_INSTALLED && setup.anki != AnkiStatus.NEEDS_PERMISSION)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AnkiFieldsScreen(
+    target: AnkiTarget?,
+    onSetField: (Slot, String?) -> Unit,
+    onReset: () -> Unit,
+    onBack: () -> Unit,
+) = Page("Field mapping", onBack, actions = {
+    if (target != null) LfgButton("Reset", onReset)
+}) {
+    if (target == null) {
+        Hint("Choose a note type first.")
+        return@Page
+    }
+    val mapped = remember(target) {
+        if (target.mapping.isNotEmpty() || target.family == Family.CUSTOM) {
+            NoteTypes.effectiveMapping(target.family, target.fields, target.mapping)
+        } else {
+            NoteTypes.effectiveMapping(target.family, target.fields, NoteTypes.defaultMapping(target.family, target.fields))
+        }
+    }
+    Hint("Choose which ${target.modelName} field each part of a card goes into.")
+    val wordField = mapped[Slot.EXPRESSION]
+    if (wordField == null) {
+        Hint("Map Word to a field so LFG can add cards.", Lfg.Warn)
+    } else if (target.fields.isNotEmpty() && wordField != target.fields.first()) {
+        Hint("Duplicate checks look at the first field (${target.fields.first()}).", Lfg.Warn)
+    }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    Group("Fields") {
+        Slot.entries.forEach { slot ->
+            val current = mapped[slot]
+            val open = editing == slot.name
+            Card(slot.label, slot.detail) {
+                LfgButton(
+                    current ?: "None",
+                    { editing = if (open) null else slot.name },
+                    primary = open,
+                    compact = true,
+                )
+            }
+            if (open) {
+                Plain {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LfgButton(
+                            "None",
+                            {
+                                onSetField(slot, null)
+                                editing = null
+                            },
+                            primary = current == null,
+                            compact = true,
+                        )
+                        target.fields.forEach { field ->
+                            LfgButton(
+                                field,
+                                {
+                                    onSetField(slot, field)
+                                    editing = null
+                                },
+                                primary = current == field,
+                                compact = true,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 fun shortcutLabel(prefs: Prefs) = io.github.beesan.lfg.core.Shortcut.label(prefs.shortcut)
@@ -386,13 +603,13 @@ fun LanguageScreen(
                 is DictState.Downloading -> "Downloading… ${if (state.total > 0) state.bytes * 100 / state.total else 0}%"
                 is DictState.Installing -> "Setting up…"
                 is DictState.Failed -> state.reason
-                DictState.Missing -> "Waiting for the internet…"
+                DictState.Missing -> "Waiting for internet…"
             },
         ) {
             if (state is DictState.Failed) LfgButton("Try again", onRetry)
         }
     }
-    if (reader !is ModelState.Ready) Hint("The screen reader is still downloading")
+    if (reader !is ModelState.Ready) Hint("The text reader is still downloading")
 }
 
 /** The colour scheme, and whether it is light, dark or follows the system. Used by the app, the overlays and the widgets. */
@@ -427,8 +644,9 @@ fun AppearanceScreen(prefs: Prefs, onChange: ((Prefs) -> Prefs) -> Unit, onBack:
         Card("Wheel and lookup sounds", "Tick and thock") {
             OnOff(prefs.gameSounds) { on -> onChange { it.copy(gameSounds = on) } }
         }
-        Card("Sound volume") {
-            Choice(Prefs.SOUND_VOLUME_STEPS.map { it.toString() }.zip(listOf("Quiet", "Normal", "Loud")), prefs.soundVolume.toString()) { v ->
+        val anySound = prefs.buttonSounds || prefs.gameSounds
+        Card("Sound volume", if (anySound) "" else "Turn on a sound above first") {
+            Choice(Prefs.SOUND_VOLUME_STEPS.map { it.toString() }.zip(listOf("Quiet", "Normal", "Loud")), prefs.soundVolume.toString(), enabled = anySound) { v ->
                 onChange { it.copy(soundVolume = v.toInt()) }
                 // Heard as it is chosen.
                 GameSounds.sample(v.toInt())
@@ -467,13 +685,16 @@ fun BackupScreen(
             }
         }
         Card("Export lines", "A spreadsheet of every line") { LfgButton("Export…", onExport) }
-        Card("Lines file for GSM", if (prefs.gsmFile) "${Backup.LINES_FILE}, with each backup" else "For GameSentenceMiner") {
-            OnOff(prefs.gsmFile) { v -> onChange { it.copy(gsmFile = v) } }
+    }
+    Group("Included in backups") {
+        Card("Screenshots", "Of lines and diary notes · manual and automatic") {
+            Choice(listOf("in" to "Include", "out" to "Leave out"), if (prefs.backupPictures) "in" else "out") { v -> onChange { it.copy(backupPictures = v == "in") } }
         }
     }
+    val autoOn = prefs.backupEvery != Prefs.BACKUP_OFF
     val last = remember(prefs.backupLast) { java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(prefs.backupLast)) }
     val status = when {
-        prefs.backupEvery == Prefs.BACKUP_OFF -> "Off"
+        !autoOn -> "Off"
         prefs.backupFolder.isEmpty() -> "Choose a folder first"
         prefs.backupLast == 0L -> "First one at about 04:00"
         else -> "Last: $last · " + android.text.format.Formatter.formatShortFileSize(LocalContext.current, prefs.backupLastSize)
@@ -488,11 +709,11 @@ fun BackupScreen(
         Card("Folder", Backup.folderName(prefs.backupFolder).ifEmpty { "Not chosen · a synced folder works" }) {
             LfgButton(if (prefs.backupFolder.isEmpty()) "Choose…" else "Change…", onChooseFolder)
         }
-        Card("Keep", "Older ones are deleted") {
-            Choice(listOf("7" to "Last 7", "30" to "Last 30", "0" to "All"), "${prefs.backupKeep}") { v -> onChange { it.copy(backupKeep = v.toInt()) } }
+        Card("Keep", if (autoOn) "Older ones are deleted" else "Turn on automatic backup first") {
+            Choice(listOf("7" to "Last 7", "30" to "Last 30", "0" to "All"), "${prefs.backupKeep}", enabled = autoOn) { v -> onChange { it.copy(backupKeep = v.toInt()) } }
         }
-        Card("Pictures", "Of lines and diary entries") {
-            Choice(listOf("in" to "Include", "out" to "Leave out"), if (prefs.backupPictures) "in" else "out") { v -> onChange { it.copy(backupPictures = v == "in") } }
+        Card("Lines file for GSM", if (!autoOn) "Written with each automatic backup" else if (prefs.gsmFile) "${Backup.LINES_FILE}, with each backup" else "For GameSentenceMiner") {
+            OnOff(prefs.gsmFile, enabled = autoOn) { v -> onChange { it.copy(gsmFile = v) } }
         }
     }
 }
@@ -516,30 +737,32 @@ fun TranslationScreen(
         SettingText("Into", "The language answers are in", prefs.translateInto) { v -> onChange { it.copy(translateInto = v) } }
         Plain {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LfgButton("Test the key", onTestKey, primary = true, enabled = prefs.openRouterKey.isNotBlank())
+                LfgButton("Test key", onTestKey, primary = true, enabled = prefs.openRouterKey.isNotBlank())
                 keyTest?.let { (ok, text) -> Text(text, color = if (ok) Lfg.Ok else Lfg.Warn, fontSize = 14.sp, modifier = Modifier.weight(1f)) }
             }
         }
     }
     Group("Use") {
+        val ready = prefs.aiReady
         Card(
             "Translate",
             when {
-                !prefs.aiReady -> "Needs a key"
+                !ready -> "Needs an OpenRouter key"
                 every -> "Each new line, as it is read"
                 else -> "A button on each line"
             },
         ) {
             Choice(
                 listOf(Prefs.TRANSLATE_ASK to "When asked", Prefs.TRANSLATE_EVERY to "Every line"),
-                if (every) Prefs.TRANSLATE_EVERY else Prefs.TRANSLATE_ASK,
+                if (!ready) "" else if (every) Prefs.TRANSLATE_EVERY else Prefs.TRANSLATE_ASK,
+                enabled = ready,
             ) { v -> onChange { it.copy(translate = v) } }
         }
-        Card("Ask", if (prefs.ask) "Questions go to OpenRouter, with web search" else "Off · nothing is sent") {
-            OnOff(prefs.ask) { v -> onChange { it.copy(ask = v) } }
+        Card("Ask", if (!ready) "Needs an OpenRouter key" else if (prefs.ask) "Questions go to OpenRouter, with web search" else "Off · nothing is sent") {
+            OnOff(prefs.ask, enabled = ready) { v -> onChange { it.copy(ask = v) } }
         }
-        Card("Lines before", "So it knows who is speaking") {
-            Stepper(if (prefs.translateContext == 0) "None" else "${prefs.translateContext}", prefs.translateContext, Prefs.CONTEXT_STEPS) { v ->
+        Card("Lines before", if (ready) "So it knows who's speaking" else "Needs an OpenRouter key") {
+            Stepper(if (prefs.translateContext == 0) "None" else "${prefs.translateContext}", prefs.translateContext, Prefs.CONTEXT_STEPS, enabled = ready) { v ->
                 onChange { it.copy(translateContext = v) }
             }
         }
@@ -573,26 +796,75 @@ private fun SettingText(name: String, detail: String, value: String, secret: Boo
     }
 }
 
+private val PRESET_SHORTCUTS = setOf(
+    Prefs.SHORTCUT_L3, Prefs.SHORTCUT_R3, Prefs.SHORTCUT_SELECT, Prefs.SHORTCUT_START,
+    Prefs.SHORTCUT_L3_R3, Prefs.SHORTCUT_L1_R1, Prefs.SHORTCUT_L2_R2, Prefs.SHORTCUT_SELECT_START,
+)
+
 @Composable
-fun ControlsScreen(prefs: Prefs, onChange: ((Prefs) -> Prefs) -> Unit, onBack: () -> Unit) = Page("Controls", onBack) {
+fun ControlsScreen(
+    prefs: Prefs,
+    onChange: ((Prefs) -> Prefs) -> Unit,
+    hasSecondScreen: Boolean = true,
+    pickingShortcut: Boolean = false,
+    pressedShortcut: String? = null,
+    onPickingShortcut: (Boolean) -> Unit = {},
+    onBack: () -> Unit,
+) = Page("Controls", onBack) {
+    BackHandler(pickingShortcut) { onPickingShortcut(false) }
+    val customShortcut = prefs.shortcut !in PRESET_SHORTCUTS
     Group("Lookup button") {
         Card("Lookup shortcut", "Kept from the game while you play") {
             Choice(
                 listOf(Prefs.SHORTCUT_L3 to "L3", Prefs.SHORTCUT_R3 to "R3", Prefs.SHORTCUT_SELECT to "Select", Prefs.SHORTCUT_START to "Start"),
                 prefs.shortcut,
-            ) { v -> onChange { it.copy(shortcut = v) } }
+            ) { v ->
+                if (pickingShortcut) onPickingShortcut(false)
+                onChange { it.copy(shortcut = v) }
+            }
         }
         Card("Or two buttons together", "The game gets these too") {
             Choice(
                 listOf(Prefs.SHORTCUT_L3_R3 to "L3 + R3", Prefs.SHORTCUT_L1_R1 to "L1 + R1", Prefs.SHORTCUT_L2_R2 to "L2 + R2", Prefs.SHORTCUT_SELECT_START to "Select + Start"),
                 prefs.shortcut,
-            ) { v -> onChange { it.copy(shortcut = v) } }
+            ) { v ->
+                if (pickingShortcut) onPickingShortcut(false)
+                onChange { it.copy(shortcut = v) }
+            }
+        }
+        if (pickingShortcut) {
+            val detail = if (pressedShortcut != null) {
+                val (first, second) = Shortcut.keys(pressedShortcut)
+                if (first == second) "${Shortcut.label(pressedShortcut)} · kept from the game" else "${Shortcut.label(pressedShortcut)} · the game gets these too"
+            } else {
+                "Press any button or pair on your controller…"
+            }
+            Card("Custom shortcut", detail) {
+                if (pressedShortcut != null) {
+                    LfgButton("Use ${Shortcut.label(pressedShortcut)}", {
+                        onChange { it.copy(shortcut = pressedShortcut) }
+                        onPickingShortcut(false)
+                    }, primary = true)
+                }
+                LfgButton("Cancel", { onPickingShortcut(false) })
+            }
+        } else {
+            Card("Custom shortcut", if (customShortcut) "Current: ${shortcutLabel(prefs)}" else "Bind any other button or pair") {
+                LfgButton("Press a button…", { onPickingShortcut(true) }, primary = customShortcut)
+            }
         }
     }
     val word = prefs.selection != Prefs.SELECT_CHARACTER
     Group("In lookup") {
-        Card("Stick and D-pad", if (prefs.stickWords) "Stick: words · D-pad: characters" else "D-pad: words · stick: characters") {
-            Choice(listOf("pad" to "D-pad by word", "stick" to "Stick by word"), if (prefs.stickWords) "stick" else "pad") { v -> onChange { it.copy(stickWords = v == "stick") } }
+        Card(
+            "Stick and D-pad",
+            when {
+                !word -> "Only used with Whole word selection"
+                prefs.stickWords -> "Stick: words · D-pad: characters"
+                else -> "D-pad: words · stick: characters"
+            },
+        ) {
+            Choice(listOf("pad" to "D-pad by word", "stick" to "Stick by word"), if (prefs.stickWords) "stick" else "pad", enabled = word) { v -> onChange { it.copy(stickWords = v == "stick") } }
         }
         Card(
             "Tap a word",
@@ -616,20 +888,22 @@ fun ControlsScreen(prefs: Prefs, onChange: ((Prefs) -> Prefs) -> Unit, onBack: (
         if (prefs.learning.japanese) Card("Japanese characters only", "Skips digits and Latin letters") {
             OnOff(prefs.japaneseOnly) { v -> onChange { it.copy(japaneseOnly = v) } }
         }
-    }
-    Group("Two screens") {
-        Card("Lines on the other screen", "As they are read") {
-            OnOff(prefs.secondScreenPanel) { v -> onChange { it.copy(secondScreenPanel = v) } }
-        }
-        Card("LFG on the second screen", "Leaves the first to the game") {
-            OnOff(prefs.appOnSecondScreen) { v -> onChange { it.copy(appOnSecondScreen = v) } }
-        }
-        Card("Dictionary entry", "Where it opens") {
-            Choice(listOf(Prefs.ENTRY_OVER_GAME to "Over the game", Prefs.ENTRY_OTHER_SCREEN to "Other screen"), prefs.entryPlace) { v -> onChange { it.copy(entryPlace = v) } }
-        }
-        Card("Popup see-through", "How much game shows through") {
+        Card("Popup transparency", "How much of the game shows through") {
             Stepper(if (prefs.popupSeeThrough == 0) "Solid" else "${prefs.popupSeeThrough}%", prefs.popupSeeThrough, Prefs.SEE_THROUGH_STEPS) { v ->
                 onChange { it.copy(popupSeeThrough = v) }
+            }
+        }
+    }
+    if (hasSecondScreen) {
+        Group("Two screens") {
+            Card("Lines on the other screen", "As they are read") {
+                OnOff(prefs.secondScreenPanel) { v -> onChange { it.copy(secondScreenPanel = v) } }
+            }
+            Card("LFG on the second screen", "Leaves the first to the game") {
+                OnOff(prefs.appOnSecondScreen) { v -> onChange { it.copy(appOnSecondScreen = v) } }
+            }
+            Card("Dictionary entry", "Where it opens") {
+                Choice(listOf(Prefs.ENTRY_OVER_GAME to "Over the game", Prefs.ENTRY_OTHER_SCREEN to "Other screen"), prefs.entryPlace) { v -> onChange { it.copy(entryPlace = v) } }
             }
         }
     }
@@ -661,6 +935,9 @@ fun RecognitionScreen(
     onDownloadScreenAi: () -> Unit,
     interfaceApart: Boolean,
     onInterfaceApart: (Boolean) -> Unit,
+    japanese: Boolean = true,
+    furigana: Boolean = false,
+    onFurigana: (Boolean) -> Unit = {},
     onBack: () -> Unit,
 ) = Page("Text recognition", onBack) {
     Group("Reader") {
@@ -672,7 +949,14 @@ fun RecognitionScreen(
             if (screenAiBuilt && (screenAi is ModelState.Missing || screenAi is ModelState.Failed)) LfgButton(if (screenAi is ModelState.Failed) "Try again" else "Download", onDownloadScreenAi)
         }
         Card("Leave out menus and labels", "Still tappable · kept out of Lines and stats") {
-            OnOff(interfaceApart, onInterfaceApart)
+            OnOff(interfaceApart, onChange = onInterfaceApart)
+        }
+    }
+    if (japanese) {
+        Group("Over the game") {
+            Card("Show furigana", "Readings over kanji in games") {
+                OnOff(furigana, onChange = onFurigana)
+            }
         }
     }
     Hint("VOCR spots new text, then ScreenAI reads it")
@@ -693,7 +977,7 @@ fun GamesScreen(
     profileRow: @Composable (Game) -> Unit = {},
 ) = Page("Games and apps", onBack) {
     val all = games.filter { it.packageName != ownPackage }
-    if (all.isEmpty()) Hint("Nothing read yet · games show here once played")
+    if (all.isEmpty()) Hint("Nothing read yet · games appear here once played")
     val apps = all.filter { it.detected.isEmpty() }.associate { it.packageName to it.title }
     var query by rememberSaveable { mutableStateOf("") }
     if (all.size > 1) SettingsSearchField(query, { query = it }, placeholder = "Search games and apps")
@@ -730,7 +1014,7 @@ fun GamesScreen(
                         Text(
                             when (game.reading) {
                                 Game.READ_ON_DEMAND -> "Only when you ask"
-                                Game.READ_ON -> "Whenever it is in front"
+                                Game.READ_ON -> "Whenever it's open"
                                 Game.READ_OFF -> "Never"
                                 else -> "When fullscreen, or when you ask"
                             },
@@ -746,7 +1030,7 @@ fun GamesScreen(
                     "${game.reading}",
                 ) { onUpdate(game.copy(reading = it.toInt())) }
             } else {
-                Text("In ${apps[game.packageName] ?: game.packageName}, named by ${game.namedBy}", color = Lfg.Dim, fontSize = 13.sp)
+                Text("In ${apps[game.packageName] ?: game.packageName} · detected via ${game.namedBy}", color = Lfg.Dim, fontSize = 13.sp)
             }
             profileRow(game)
             // An ordinary app is read when asked, a region at a time: only what is read by itself has boxes.
@@ -803,7 +1087,7 @@ fun GameNamesScreen(
         }
         Plain {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LfgButton("Ask Steam", onTestSteam, primary = true, enabled = prefs.steamKey.isNotBlank() && prefs.steamAccount.isNotBlank())
+                LfgButton("Test Steam", onTestSteam, primary = true, enabled = prefs.steamKey.isNotBlank() && prefs.steamAccount.isNotBlank())
                 steamTest?.let { Text(it, color = Lfg.Dim, fontSize = 14.sp, modifier = Modifier.weight(1f)) }
             }
         }
@@ -817,21 +1101,29 @@ fun MediaScreen(prefs: Prefs, recording: Boolean, onChange: ((Prefs) -> Prefs) -
         Card("Sentence audio", "The game's voice · Android asks once a session") {
             OnOff(prefs.sentenceAudio) { v -> onChange { it.copy(sentenceAudio = v) } }
         }
-        if (prefs.sentenceAudio) {
-            Card("This session", if (recording) "Listening to game sound" else "Not listening yet") {
-                if (!recording) LfgButton("Start", onStartRecording, primary = true)
-            }
-        }
         Card("Spoken line", "Android's voice, when the game has none") {
             OnOff(prefs.spokenLines) { v -> onChange { it.copy(spokenLines = v) } }
         }
     }
-    Group("Pictures") {
-        Card("Animated picture", "A moving picture, not a still") {
+    Group("Screenshots") {
+        Card("Animated picture", "A smooth animated AVIF instead of a still") {
             OnOff(prefs.animatedPicture) { v -> onChange { it.copy(animatedPicture = v) } }
         }
-        Card("Trim black bars", "Cut to the game") {
+        Card("Trim black bars", "Crop card screenshots to the game") {
             OnOff(prefs.trimBars) { v -> onChange { it.copy(trimBars = v) } }
+        }
+    }
+    if (prefs.sentenceAudio || prefs.animatedPicture) {
+        Group("This session") {
+            val detail = when {
+                recording && prefs.sentenceAudio && prefs.animatedPicture -> "Recording game audio and animation frames"
+                recording && prefs.sentenceAudio -> "Recording game audio"
+                recording -> "Recording animation frames"
+                else -> "Not recording yet · Android asks once a session"
+            }
+            Card("Screen capture", detail) {
+                if (!recording) LfgButton("Start", onStartRecording, primary = true)
+            }
         }
     }
 }
@@ -844,14 +1136,14 @@ fun AppsScreen(prefs: Prefs, onChange: ((Prefs) -> Prefs) -> Unit, onBack: () ->
         Plain {
             listOf(
                 "Select text › LFG",
-                "Quick settings › Read screen or Read region",
+                "Quick Settings › Read screen or Read box",
                 "The lookup shortcut",
                 "The LFG button below",
             ).forEach { Text("•  $it", color = Lfg.Text, fontSize = 15.sp) }
         }
     }
     Group("Other apps") {
-        Card("LFG button", "Tap: read · hold: region · drag: move") {
+        Card("LFG button", "Tap: read · Hold: box · Drag: move") {
             OnOff(prefs.readButton) { v -> onChange { it.copy(readButton = v) } }
         }
         Card("Keep lines from apps", "Off keeps chats private · passwords never read") {
@@ -908,10 +1200,11 @@ fun GoalsScreen(prefs: Prefs, onChange: ((Prefs) -> Prefs) -> Unit, onBack: () -
 
 /** − and + through [steps], the current value between them. Both stay enabled, so the pad never loses its place at an end. */
 @Composable
-internal fun Stepper(label: String, value: Int, steps: List<Int>, onPick: (Int) -> Unit) = StepperPill(
+internal fun Stepper(label: String, value: Int, steps: List<Int>, enabled: Boolean = true, onPick: (Int) -> Unit) = StepperPill(
     label,
     onLess = { onPick(ReadingGoals.step(steps, value, up = false)) },
     onMore = { onPick(ReadingGoals.step(steps, value, up = true)) },
+    enabled = enabled,
 )
 
 /**
@@ -962,7 +1255,7 @@ fun StatsScreen(
             )
             Tile("Characters", listOf("%,d".format(t.chars) to ""), if (t.lines == 1) "1 line" else "%,d lines".format(t.lines))
             Tile(
-                "Speed", listOf((if (t.charsPerHour == 0) "–" else "%,d".format(t.charsPerHour)) to "an hour"),
+                "Speed", listOf((if (t.charsPerHour == 0) "–" else "%,d".format(t.charsPerHour)) to if (t.charsPerHour > 0) "an hour" else ""),
                 if (before != null && t.charsPerHour > 0) StatsPeriod.change(t.charsPerHour.toDouble(), before.charsPerHour.toDouble(), view.beforeName) else "",
             )
             // Against this page's day: the stats are counted as lines come, and the day can turn with none coming.
@@ -1189,7 +1482,7 @@ internal fun durationParts(seconds: Double): List<Pair<String, String>> {
     return if (minutes >= 60) listOf("${minutes / 60}" to "h", "${minutes % 60}" to "min") else listOf("$minutes" to "min")
 }
 
-enum class Page { STORAGE, HELP, DIALOGUE, HOME, LINES, LINE, DIARY, DIARY_MONTH, DIARY_DAY, DIARY_ENTRY, DIARY_WRITE, DIARY_SHARE, DIARY_SETTINGS, RECAP, ASK, STATS, GAME_STATS, GOALS, SETTINGS, APPEARANCE, TRANSLATION, BACKUP, DICTIONARIES, SOURCES, ANKI, CONTROLS, RECOGNITION, GAMES, GAME_NAMES, CHARACTER_NAMES, VN_SEARCH, MEDIA, APPS, PRACTICE, BOX_DRAW, WHEEL, WHEEL_EDIT, SEARCH, LANGUAGE, PROFILES }
+enum class Page { STORAGE, HELP, DIALOGUE, HOME, LINES, LINE, DIARY, DIARY_MONTH, DIARY_DAY, DIARY_ENTRY, DIARY_WRITE, DIARY_SHARE, DIARY_SETTINGS, RECAP, ASK, STATS, GAME_STATS, GOALS, SETTINGS, APPEARANCE, TRANSLATION, BACKUP, DICTIONARIES, SOURCES, ANKI, ANKI_FIELDS, CONTROLS, RECOGNITION, GAMES, GAME_NAMES, CHARACTER_NAMES, VN_SEARCH, MEDIA, APPS, PRACTICE, BOX_DRAW, WHEEL, WHEEL_EDIT, SEARCH, LANGUAGE, PROFILES }
 
 @Composable
 fun StorageScreen(
@@ -1198,6 +1491,8 @@ fun StorageScreen(
     message: String?,
     onKeepDays: (Int) -> Unit,
     onCleanUp: () -> Unit,
+    wifiOnly: Boolean = false,
+    onWifiOnly: (Boolean) -> Unit = {},
     onBack: () -> Unit,
 ) = Page("Storage", onBack) {
     fun mb(bytes: Long) = if (bytes < 1_048_576) "${(bytes + 1023) / 1024} KB" else "${(bytes + 524_288) / 1_048_576} MB"
@@ -1205,22 +1500,27 @@ fun StorageScreen(
         Hint("Measuring…")
     } else {
         Group("Space used") {
-            Card("Screens", "${mb(usage.screens)} · ${usage.screenCount} pictures, ${usage.keptScreens} kept")
-            Card("Line pictures", mb(usage.crops))
+            Card("Screenshots", "${mb(usage.screens)} · ${usage.screenCount} screenshots, ${usage.keptScreens} kept")
+            Card("Line crops", mb(usage.crops))
             Card("Cards and notes", mb(usage.cards + usage.notes))
             Card("Dictionaries", mb(usage.dictionaries))
             Card("Text recognition", mb(usage.reader))
             Card("Lines and stats", mb(usage.database))
-            Card("In all") { Text(mb(usage.total), color = Lfg.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            Card("Total") { Text(mb(usage.total), color = Lfg.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
         }
     }
-    Group("Screens") {
-        Card("Keep screens", "Lines and card pictures are always kept") {
+    Group("Screenshots") {
+        Card("Keep screenshots", "Lines and card screenshots are always kept") {
             Choice(listOf("7" to "Week", "14" to "2 weeks", "30" to "Month", "90" to "3 months", "0" to "Always"), keepDays.toString()) {
                 onKeepDays(it.toInt())
             }
         }
         Card("Clean up now", message ?: "") { LfgButton("Clean up", onCleanUp) }
+    }
+    Group("Downloads") {
+        Card("Only on Wi-Fi", "Dictionaries, updates and offline translation") {
+            OnOff(wifiOnly, onChange = onWifiOnly)
+        }
     }
 }
 
@@ -1234,25 +1534,36 @@ fun DialogueScreen(
     onDiscord: () -> Unit,
     onBack: () -> Unit,
 ) = Page("Help improve LFG", onBack) {
-    Hint("Saved screens help train a better reader")
+    Hint("Saved screenshots help train a better text reader")
     val kept = state.kept
+    var confirmingClear by rememberSaveable { mutableStateOf(false) }
     fun mb(bytes: Long) = if (bytes < 1_048_576) "${(bytes + 1023) / 1024} KB" else "${(bytes + 524_288) / 1_048_576} MB"
     Group("Dialogue") {
-        Card("Save full dialogue", "Games only · each screen and its text") {
-            OnOff(keep, onKeep)
+        Card("Save dialogue screenshots", "Games only · each screenshot and its text") {
+            OnOff(keep, onChange = onKeep)
         }
-        Card("Saved so far", if (kept == null) "Counting…" else "${kept.screens} screen${if (kept.screens == 1) "" else "s"} · ${mb(kept.bytes)}")
+        Card("Saved so far", if (kept == null) "Counting…" else "${kept.screens} screenshot${if (kept.screens == 1) "" else "s"} · ${mb(kept.bytes)}")
     }
     Group("Send") {
-        Plain {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LfgButton(if (state.busy) "Zipping…" else "Send…", onSend, primary = true, enabled = !state.busy && (kept?.screens ?: 0) > 0)
-                LfgButton("Join the Discord", onDiscord)
-                LfgButton("Delete all", onClear, enabled = !state.busy && (kept?.screens ?: 0) > 0)
+        if (confirmingClear && (kept?.screens ?: 0) > 0) {
+            Card("Delete all saved screenshots?", "This can't be undone") {
+                LfgButton("Delete all", {
+                    confirmingClear = false
+                    onClear()
+                })
+                LfgButton("Keep", { confirmingClear = false }, primary = true)
+            }
+        } else {
+            Plain {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LfgButton(if (state.busy) "Zipping…" else "Send…", onSend, primary = true, enabled = !state.busy && (kept?.screens ?: 0) > 0)
+                    LfgButton("Join the Discord", onDiscord)
+                    LfgButton("Delete all", { confirmingClear = true }, enabled = !state.busy && (kept?.screens ?: 0) > 0)
+                }
             }
         }
     }
-    Hint("Mails a zip to ${io.github.beesan.lfg.capture.DialogueSamples.EMAIL} · look first · over 25 MB? Use Discord")
+    Hint("Emails a zip to ${io.github.beesan.lfg.capture.DialogueSamples.EMAIL} (review it first). Over 25 MB? Share on Discord instead.")
     state.message?.let { Hint(it) }
 }
 
@@ -1263,14 +1574,14 @@ fun DialogueScreen(
 internal fun updateNote(state: Updates.State, checked: Updates.Checked?, checking: Boolean): String = when {
     checking -> "Checking…"
     state is Updates.State.Available -> "LFG ${state.release.version} is out"
-    state is Updates.State.Downloading -> "Getting LFG ${state.release.version}… ${(state.progress * 100).toInt()}%"
+    state is Updates.State.Downloading -> "Downloading LFG ${state.release.version}… ${(state.progress * 100).toInt()}%"
     state is Updates.State.Ready -> "LFG ${state.release.version} is ready"
     state is Updates.State.Installing -> "Installing LFG ${state.release.version}…"
     state is Updates.State.Failed -> state.reason
     checked == Updates.Checked.UP_TO_DATE -> "Up to date"
     checked == Updates.Checked.OFFLINE -> "No internet"
-    checked == Updates.Checked.FAILED -> "Could not check"
-    checked == Updates.Checked.SKIPPED -> "Test builds do not update"
+    checked == Updates.Checked.FAILED -> "Couldn't check"
+    checked == Updates.Checked.SKIPPED -> "Test builds don't update"
     else -> ""
 }
 
@@ -1293,7 +1604,7 @@ fun HelpScreen(
     onUpdate: () -> Unit,
 ) = Page("Help and diagnostics", onBack) {
     Group("Updates") {
-        Card("Get updates", "Fetches new versions by itself") { OnOff(getUpdates, onGetUpdates) }
+        Card("Get updates", "Downloads new versions automatically") { OnOff(getUpdates, onChange = onGetUpdates) }
         Card("Version", listOf(version, updateNote(update, checked, checking)).filter { it.isNotEmpty() }.joinToString(" · ")) {
             when (update) {
                 is Updates.State.Ready -> LfgButton("Install", onUpdate, primary = true)

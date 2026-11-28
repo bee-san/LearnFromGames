@@ -445,7 +445,7 @@ object EntryHtml {
      * every list. Dictionary content never carries script: [glossary] keeps
      * only [TAGS] and data, style, lang and title attributes.
      */
-    private const val STATE_SCRIPT = "var LFG_NAMES={'add':'Add card','adding':'Adding…','in-anki':'Open in Anki','waiting':'Waiting for AnkiDroid'};" +
+    private const val STATE_SCRIPT = "var LFG_NAMES={'add':'Add card','adding':'Adding…','in-anki':'Open in AnkiDroid','waiting':'Waiting for AnkiDroid'};" +
         "function lfgState(s,c,go){for(var i=0;i<s.length;i++){var b=document.getElementById('c'+i);" +
         "if(b){b.dataset.state=s[i];b.setAttribute('aria-label',LFG_NAMES[s[i]]);b.title=LFG_NAMES[s[i]];}" +
         "var e=document.getElementById('e'+i);if(e){if(i==c)e.setAttribute('data-current','');else e.removeAttribute('data-current');}}" +

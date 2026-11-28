@@ -32,6 +32,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -121,19 +122,19 @@ internal fun Toggle(on: Boolean, enabled: Boolean = true, onChange: (Boolean) ->
 /** One of a few named options, side by side in a well; the current one is filled. Wraps when narrow. */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-internal fun Segmented(options: List<Pair<String, String>>, current: String, onPick: (String) -> Unit) {
+internal fun Segmented(options: List<Pair<String, String>>, current: String, enabled: Boolean = true, onPick: (String) -> Unit) {
     val outer = RoundedCornerShape(14.dp)
     val inner = RoundedCornerShape(11.dp)
     // Not clipped: the pad's ring round an option is drawn a little outside it.
     FlowRow(
-        Modifier.background(Lfg.Sunken, outer).border(1.dp, Lfg.Border, outer).padding(3.dp).selectableGroup(),
+        Modifier.alpha(if (enabled) 1f else 0.45f).background(Lfg.Sunken, outer).border(1.dp, Lfg.Border, outer).padding(3.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEach { (value, label) ->
             val on = value == current
             Box(
                 Modifier.focusRing(inner).clip(inner).background(if (on) Lfg.Fill else Color.Transparent)
-                    .selectable(selected = on, role = Role.RadioButton, onClick = { onPick(value) })
+                    .selectable(selected = on, enabled = enabled, role = Role.RadioButton, onClick = { onPick(value) })
                     .defaultMinSize(minWidth = 44.dp, minHeight = 40.dp).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -145,26 +146,26 @@ internal fun Segmented(options: List<Pair<String, String>>, current: String, onP
 
 /** − and + round [label], in a well. */
 @Composable
-internal fun StepperPill(label: String, onLess: () -> Unit, onMore: () -> Unit) {
+internal fun StepperPill(label: String, onLess: () -> Unit, onMore: () -> Unit, enabled: Boolean = true) {
     val outer = RoundedCornerShape(14.dp)
     Row(
-        Modifier.background(Lfg.Sunken, outer).border(1.dp, Lfg.Border, outer).padding(3.dp),
+        Modifier.alpha(if (enabled) 1f else 0.45f).background(Lfg.Sunken, outer).border(1.dp, Lfg.Border, outer).padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StepKey("−", "Less", onLess)
+        StepKey("−", "Less", enabled, onLess)
         Text(
             label, color = Lfg.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1,
             modifier = Modifier.widthIn(min = 84.dp).padding(horizontal = 8.dp),
         )
-        StepKey("+", "More", onMore)
+        StepKey("+", "More", enabled, onMore)
     }
 }
 
 @Composable
-private fun StepKey(text: String, description: String, onClick: () -> Unit) {
+private fun StepKey(text: String, description: String, enabled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(11.dp)
     Box(
-        Modifier.focusRing(shape).size(40.dp).clip(shape).background(Lfg.Surface).clickable(onClick = onClick)
+        Modifier.focusRing(shape).size(40.dp).clip(shape).background(Lfg.Surface).clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { Text(text, color = Lfg.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold) }
@@ -203,10 +204,10 @@ internal val SETTINGS_GROUPS = listOf(
     SettingsGroup(
         "Learning", { Lfg.Accent },
         listOf(
-            SettingsEntry(Page.LANGUAGE, "Language", "What you are learning", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"),
+            SettingsEntry(Page.LANGUAGE, "Language", "What you're learning", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"),
             SettingsEntry(Page.PROFILES, "Profiles", "One setup per language", "M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8M2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 0 1 0 7M22 21c0-3-1.5-5-4-5.7"),
             SettingsEntry(Page.DICTIONARIES, "Dictionaries", "Order, add, update", "M3 5c3-1 6-1 9 1c3-2 6-2 9-1v14c-3-1-6-1-9 1c-3-2-6-2-9-1zM12 6v14"),
-            SettingsEntry(Page.ANKI, "Anki", "Where cards go", "M4 7h12v13H4zM8 7V4h12v13h-4"),
+            SettingsEntry(Page.GOALS, "Reading goals", "Daily targets, widget", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2"),
             SettingsEntry(Page.CHARACTER_NAMES, "Character names", "Casts from VNDB", "M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8M5 21a7 7 0 0 1 14 0"),
         ),
     ),
@@ -214,7 +215,7 @@ internal val SETTINGS_GROUPS = listOf(
         "Playing", { Lfg.RingChars },
         listOf(
             SettingsEntry(Page.CONTROLS, "Controls", "Buttons and lookup", "M6 8h12a4 4 0 0 1 4 4v1a4 4 0 0 1-7 2.6l-.5-.6h-5l-.5.6A4 4 0 0 1 2 13v-1a4 4 0 0 1 4-4M7 11v3M5.5 12.5h3M16 11h.01M18 13h.01"),
-            SettingsEntry(Page.WHEEL, "Wheel", "Tiles, opening, pointing", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 3v6M12 15v6M3 12h6M15 12h6"),
+            SettingsEntry(Page.WHEEL, "Wheel", "Slices, opening, pointing", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 3v6M12 15v6M3 12h6M15 12h6"),
             SettingsEntry(Page.GAMES, "Games and apps", "Rename, when to read", "M3 5h18v13H3zM10 9l5 2.5-5 2.5zM8 21h8"),
             SettingsEntry(Page.GAME_NAMES, "Game names", "Which game is running", "M3 12V4h8l10 10-8 8zM7.5 8h.01"),
             SettingsEntry(Page.APPS, "Other apps", "Browsers, chat, ebooks", "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"),
@@ -224,9 +225,10 @@ internal val SETTINGS_GROUPS = listOf(
     SettingsGroup(
         "Cards and AI", { Lfg.RingCards },
         listOf(
+            SettingsEntry(Page.ANKI, "Anki", "Where cards go", "M4 7h12v13H4zM8 7V4h12v13h-4"),
             SettingsEntry(Page.MEDIA, "Sound and pictures", "Audio and images on cards", "M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15.5 9h.01"),
             SettingsEntry(Page.TRANSLATION, "Translation", "Translate, explain, ask", "M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c-1 4-4 7-7 8M13 21l4-9 4 9M14.5 18h5"),
-            SettingsEntry(Page.DIARY_SETTINGS, "Diary", "A short entry a day", "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"),
+            SettingsEntry(Page.DIARY_SETTINGS, "Diary", "Daily summaries", "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"),
         ),
     ),
     SettingsGroup(
@@ -241,7 +243,7 @@ internal val SETTINGS_GROUPS = listOf(
         "Help", { Lfg.Warn },
         listOf(
             SettingsEntry(Page.PRACTICE, "Tutorial", "Practise without a game", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M10 8.5l5 3.5-5 3.5z"),
-            SettingsEntry(Page.DIALOGUE, "Help improve LFG", "Share dialogue screens", "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10"),
+            SettingsEntry(Page.DIALOGUE, "Help improve LFG", "Share dialogue screenshots", "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10"),
             SettingsEntry(Page.HELP, "Help and diagnostics", "A report for bugs", "M3 12h4l2-5 4 10 2-5h6"),
         ),
     ),

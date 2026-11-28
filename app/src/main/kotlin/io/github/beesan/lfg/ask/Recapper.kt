@@ -238,7 +238,7 @@ class Recapper(
                     else -> null
                 }
             }
-            if (arcs.isEmpty() && json.text("last").isBlank()) throw OpenRouter.Failure("The answer wasn’t in the expected form. Try again.")
+            if (arcs.isEmpty() && json.text("last").isBlank()) throw OpenRouter.Failure("Couldn't read the model's response. Try again.")
             return Recap(arcs, json.text("last"), moments)
         }
 

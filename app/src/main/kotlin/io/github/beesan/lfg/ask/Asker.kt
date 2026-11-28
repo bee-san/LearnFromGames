@@ -34,7 +34,7 @@ class Asker(
         val lines = db.lines().before(gameId, Double.MAX_VALUE, LINES).reversed()
         val earlier = db.questions().recent(gameId, EARLIER).reversed()
         val image = if (withScreen) screen(lines)?.let(encode) else null
-        if (withScreen && image == null) throw OpenRouter.Failure("There is no picture of the screen to send. Read a line first.")
+        if (withScreen && image == null) throw OpenRouter.Failure("There's no screenshot to send yet. Read a line first.")
         val prompt = prompt(gameName, lines.map { it.lineText }, earlier, question, image != null, p.learning)
         val response = OpenRouter.request(
             p.openRouterKey, OpenRouter.body(p.model, system(p.translateInto, p.learning), prompt, webSearch = true, image = image),

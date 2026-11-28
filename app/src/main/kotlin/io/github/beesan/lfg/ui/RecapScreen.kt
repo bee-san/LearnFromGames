@@ -56,11 +56,13 @@ fun RecapScreen(
         ) {
             val game = games.firstOrNull { it.id == state.gameId }
             if (game == null) Text("Nothing has been read yet. Play a game, then come back for its recap.", color = Lfg.Dim, fontSize = 15.sp)
-            else Text(game.title, color = Lfg.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Text("From what you have read so far, so nothing ahead is spoiled", color = Lfg.Dim, fontSize = 14.sp)
+            else {
+                Text(game.title, color = Lfg.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("Based only on what you've read so far, so nothing ahead is spoiled.", color = Lfg.Dim, fontSize = 14.sp)
+            }
             if (!hasKey) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("A recap is written by the model in Settings › Translation, with your OpenRouter key.", color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text("Recaps use the model in Settings › Translation, with your OpenRouter key.", color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     LfgButton("Add key…", onKey, primary = true)
                 }
             }
@@ -108,8 +110,9 @@ fun RecapScreen(
                 }
             }
 
+            val lineCountText = if (state.lineCount == 1) "1 line" else "%,d lines".format(state.lineCount)
             Text(
-                "Written by ${state.model} from %,d lines, ${time.format(Date(state.writtenAt))}".format(state.lineCount),
+                "Written by ${state.model} from $lineCountText, ${time.format(Date(state.writtenAt))}",
                 color = Lfg.Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp),
             )
         }

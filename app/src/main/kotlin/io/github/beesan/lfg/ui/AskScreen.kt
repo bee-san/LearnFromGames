@@ -99,11 +99,11 @@ fun AskScreen(
             }
             when {
                 !on -> Notice(
-                    "Ask sends your question, the game’s name and its last ${Asker.LINES} lines to OpenRouter, which searches the web for an answer.",
+                    "Ask sends your question, the game's name and its last ${Asker.LINES} lines to OpenRouter, which searches the web for an answer.",
                     "Turn on", onTurnOn,
                 )
                 !hasKey -> Notice("Questions are answered by the model in Settings › Translation, with your OpenRouter key.", "Add key…", onKey)
-                else -> Text("Answers stop where you have read to, so nothing ahead is spoiled", color = Lfg.Dim, fontSize = 14.sp)
+                else -> if (games.isNotEmpty()) Text("Answers stop where you've read up to, so nothing ahead is spoiled.", color = Lfg.Dim, fontSize = 14.sp)
             }
             if (ready) {
                 BasicTextField(
@@ -126,7 +126,10 @@ fun AskScreen(
                         onCheckedChange = { withScreen = it },
                         colors = CheckboxDefaults.colors(checkedColor = Lfg.Accent, uncheckedColor = Lfg.Dim, checkmarkColor = Lfg.OnFill),
                     )
-                    Text("Send the screen too (the model must see pictures)", color = Lfg.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text(
+                        "Include screenshot (needs a vision-capable model)", color = Lfg.Text, fontSize = 15.sp,
+                        modifier = Modifier.weight(1f).clickable { withScreen = !withScreen },
+                    )
                     LfgButton("Ask", send, primary = true, enabled = !state.busy && question.isNotBlank())
                 }
             }
@@ -149,7 +152,7 @@ fun AskScreen(
                             modifier = Modifier.clickable { runCatching { uri.openUri(source.url) } },
                         )
                     }
-                    val screen = if (row.withScreen) " · with the screen" else ""
+                    val screen = if (row.withScreen) " · with screenshot" else ""
                     Text("${row.model}$screen · ${time.format(Date(row.createdAt))}", color = Lfg.Dim, fontSize = 13.sp)
                 }
             }

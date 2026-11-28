@@ -72,7 +72,7 @@ fun SearchScreen(
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp).focusRequester(field).clip(shape).background(Lfg.Sunken).border(1.dp, Lfg.BorderStrong, shape)
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             decorationBox = { inner ->
-                if (typed.isEmpty()) Text("A word", color = Lfg.Dim, fontSize = 20.sp)
+                if (typed.isEmpty()) Text("Type a word…", color = Lfg.Dim, fontSize = 20.sp)
                 inner()
             },
         )
@@ -83,7 +83,7 @@ fun SearchScreen(
         }
         when {
             state.selected && state.entries.isNotEmpty() -> EntryList(state, styles, media, onLink, Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp))
-            else -> (state.message ?: "Nothing found yet.").let { Text(it, color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.padding(top = 10.dp)) }
+            else -> (state.message ?: "No entries found.").let { Text(it, color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.padding(top = 10.dp)) }
         }
     }
 }

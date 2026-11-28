@@ -32,12 +32,28 @@ data class CardContent(
     val sentTo: AnkiTarget? = null,
 )
 
-enum class Family { SENREN, LAPIS, KIKU, OWN }
+enum class Family { SENREN, LAPIS, KIKU, OWN, CUSTOM }
+
+/** Each piece of information LFG can write into a field on an Anki note. */
+enum class Slot(val label: String, val detail: String) {
+    EXPRESSION("Word", "The looked-up word"),
+    READING("Reading", "Kana or phonetic reading"),
+    FURIGANA("Word with furigana", "Word[reading] format"),
+    DEFINITION("Main definition", "Short definition"),
+    GLOSSARY("Glossary", "Full definition list"),
+    SENTENCE("Sentence", "Game line with word highlighted"),
+    PICTURE("Picture", "Screenshot or animated AVIF"),
+    AUDIO("Sentence audio", "Game voice or spoken line"),
+    WORD_AUDIO("Word audio", "Pronunciation from word audio DB"),
+    PITCH("Pitch accent", "Pitch drop numbers"),
+    FREQUENCY("Frequency", "Average frequency rank"),
+    MISC("Misc info", "Game name and AI explanation"),
+}
 
 /**
  * Finding where cards go without asking, after Hachidori's anki-setup.js and
  * the field tables in its anki-templates.js (reviewed there against Kiku
- * 2.1.0, Lapis 1.7.0 and Senren 5.1.0).
+ * 2.1.0, Lapis 1.7.0 and Senren 5.1.0), plus custom note types and user field mappings.
  */
 object NoteTypes {
     // The family name must lead the model name and end at a word boundary:
@@ -54,8 +70,6 @@ object NoteTypes {
         "Expression", "ExpressionReading", "MainDefinition", "Sentence", "Picture", "SentenceAudio", "Glossary", "MiscInfo",
     )
 
-    private enum class Slot { EXPRESSION, READING, FURIGANA, DEFINITION, GLOSSARY, SENTENCE, PICTURE, AUDIO, WORD_AUDIO, PITCH, FREQUENCY, MISC }
-
     private val KIKU_LAPIS = mapOf(
         "Expression" to Slot.EXPRESSION, "ExpressionReading" to Slot.READING, "ExpressionFurigana" to Slot.FURIGANA,
         "MainDefinition" to Slot.DEFINITION, "Glossary" to Slot.GLOSSARY, "Sentence" to Slot.SENTENCE,
@@ -70,10 +84,82 @@ object NoteTypes {
         "wordaudio" to Slot.WORD_AUDIO, "pitchpositions" to Slot.PITCH, "freqsort" to Slot.FREQUENCY, "miscinfo" to Slot.MISC,
     )
 
+    /** Common field names on custom note types, checked case-insensitively without punctuation. */
+    private val GUESSES: List<Pair<Slot, List<String>>> = listOf(
+        Slot.EXPRESSION to listOf("expression", "word", "vocab", "vocabulary", "targetword", "term", "kanji", "front"),
+        Slot.READING to listOf("expressionreading", "reading", "kana", "pronunciation", "wordreading"),
+        Slot.FURIGANA to listOf("expressionfurigana", "wordfurigana", "furigana"),
+        Slot.DEFINITION to listOf("maindefinition", "definition", "meaning", "primarydefinition", "back"),
+        Slot.GLOSSARY to listOf("glossary", "fullglossary", "definitions"),
+        Slot.SENTENCE to listOf("sentence", "example", "examplesentence", "context"),
+        Slot.PICTURE to listOf("picture", "image", "screenshot", "img", "snapshot"),
+        Slot.AUDIO to listOf("sentenceaudio", "audio", "contextaudio", "voice"),
+        Slot.WORD_AUDIO to listOf("expressionaudio", "wordaudio", "vocabAudio".lowercase(), "pronunciationaudio"),
+        Slot.PITCH to listOf("pitchposition", "pitchpositions", "pitch", "pitchaccent", "accent"),
+        Slot.FREQUENCY to listOf("freqsort", "frequency", "freq", "frequencyrank"),
+        Slot.MISC to listOf("miscinfo", "misc", "notes", "source", "game", "extra"),
+    )
+
     private fun fieldKey(name: String) = name.lowercase().filter { it.isLetterOrDigit() }
 
-    private fun slotOf(family: Family, field: String): Slot? =
-        if (family == Family.SENREN) SENREN[fieldKey(field)] else KIKU_LAPIS[field]
+    private fun slotOf(family: Family, field: String): Slot? = when (family) {
+        Family.SENREN -> SENREN[fieldKey(field)]
+        Family.LAPIS, Family.KIKU, Family.OWN -> KIKU_LAPIS[field]
+        Family.CUSTOM -> null
+    }
+
+    /**
+     * Default slot-to-field mapping (`Slot.name -> fieldName`) for a note type.
+     * Known families use their standard fields (leaving Glossary unmapped when MainDefinition exists);
+     * custom note types match common field names and fall back to the first field for Word if needed.
+     */
+    fun defaultMapping(family: Family, fields: List<String>): Map<String, String> {
+        if (family != Family.CUSTOM) {
+            val out = LinkedHashMap<String, String>()
+            val hasDef = fields.any { slotOf(family, it) == Slot.DEFINITION }
+            for (field in fields) {
+                val slot = slotOf(family, field) ?: continue
+                if (slot == Slot.GLOSSARY && hasDef) continue
+                out.putIfAbsent(slot.name, field)
+            }
+            return out
+        }
+        val byKey = fields.associateBy(::fieldKey)
+        val used = HashSet<String>()
+        val out = LinkedHashMap<String, String>()
+        for ((slot, names) in GUESSES) {
+            // Avoid double-filling Glossary if MainDefinition was already guessed.
+            if (slot == Slot.GLOSSARY && Slot.DEFINITION.name in out) continue
+            val match = names.firstNotNullOfOrNull { byKey[it] }?.takeIf { it !in used }
+            if (match != null) {
+                out[slot.name] = match
+                used += match
+            }
+        }
+        if (Slot.EXPRESSION.name !in out && fields.isNotEmpty() && fields[0] !in used) {
+            out[Slot.EXPRESSION.name] = fields[0]
+        }
+        return out
+    }
+
+    /** Effective `Slot -> fieldName` mapping, keeping only fields that exist on the note type. */
+    fun effectiveMapping(family: Family, fields: List<String>, custom: Map<String, String>): Map<Slot, String> {
+        val valid = fields.toSet()
+        if (custom.isNotEmpty() || family == Family.CUSTOM) {
+            val out = LinkedHashMap<Slot, String>()
+            for ((k, v) in custom) {
+                val slot = runCatching { Slot.valueOf(k) }.getOrNull() ?: continue
+                if (v in valid) out[slot] = v
+            }
+            return out
+        }
+        val out = LinkedHashMap<Slot, String>()
+        for (field in fields) {
+            val slot = slotOf(family, field) ?: continue
+            out.putIfAbsent(slot, field)
+        }
+        return out
+    }
 
     /**
      * A note type that only shares a family's name maps fewer than the core a
@@ -106,40 +192,53 @@ object NoteTypes {
         family: Family, fields: List<String>, content: CardContent, pictureHtml: String = "", wordAudio: String = "",
         /** The line's explanation and what was asked about it, as HTML; empty for none. */
         explained: String = "",
+        /** Optional `Slot.name -> fieldName` override; when empty on a built-in family, uses that family's standard fields. */
+        mapping: Map<String, String> = emptyMap(),
     ): Array<String> {
-        val lookupFamily = if (family == Family.OWN) Family.LAPIS else family
         val definition = definitionHtml(content.senses)
+        fun valueFor(slot: Slot, skipGlossary: Boolean): String = when (slot) {
+            Slot.EXPRESSION -> Sentence.escapeHtml(content.expression)
+            Slot.READING -> Sentence.escapeHtml(content.reading)
+            Slot.FURIGANA -> Sentence.escapeHtml(Sentence.furiganaPlain(content.expression, content.reading))
+            Slot.DEFINITION -> definition
+            Slot.GLOSSARY -> if (skipGlossary) "" else definition
+            Slot.SENTENCE -> if (family == Family.SENREN) {
+                "<span class=\"group\">" + Sentence.mark(
+                    content.sentence, content.spanStart, content.spanEnd, "<span class=\"highlight\">", "</span>",
+                ) + "</span>"
+            } else {
+                Sentence.mark(content.sentence, content.spanStart, content.spanEnd)
+            }
+            Slot.PICTURE -> pictureHtml
+            // Sound arrives after the card: it is cut when the next line appears.
+            Slot.AUDIO -> ""
+            Slot.WORD_AUDIO -> wordAudio
+            // Yomitan's {pitch-accent-positions}: one number alone, several as a list.
+            Slot.PITCH -> when (content.pitchPositions.size) {
+                0 -> ""
+                1 -> content.pitchPositions[0].toString()
+                else -> content.pitchPositions.joinToString("", "<ol>", "</ol>") { "<li>$it</li>" }
+            }
+            Slot.FREQUENCY -> content.frequencyRank?.toString() ?: ""
+            Slot.MISC -> misc(content.gameName, explained)
+        }
+        if (mapping.isNotEmpty() || family == Family.CUSTOM) {
+            val active = effectiveMapping(family, fields, mapping)
+            val byField = HashMap<String, MutableList<Slot>>()
+            for (slot in Slot.entries) {
+                val field = active[slot] ?: continue
+                byField.getOrPut(field) { ArrayList() } += slot
+            }
+            return fields.map { field ->
+                val slots = byField[field] ?: return@map ""
+                slots.map { valueFor(it, skipGlossary = false) }.filter { it.isNotEmpty() }.joinToString("<br>")
+            }.toTypedArray()
+        }
+        val lookupFamily = if (family == Family.OWN) Family.LAPIS else family
         val hasDefinitionField = fields.any { slotOf(lookupFamily, it) == Slot.DEFINITION }
         return fields.map { field ->
-            when (slotOf(lookupFamily, field)) {
-                Slot.EXPRESSION -> Sentence.escapeHtml(content.expression)
-                Slot.READING -> Sentence.escapeHtml(content.reading)
-                Slot.FURIGANA -> Sentence.escapeHtml(Sentence.furiganaPlain(content.expression, content.reading))
-                Slot.DEFINITION -> definition
-                // The full glossary is the same text until stage 3 renders dictionaries properly;
-                // it is left empty beside a definition field so the card does not show it twice.
-                Slot.GLOSSARY -> if (hasDefinitionField) "" else definition
-                Slot.SENTENCE -> if (family == Family.SENREN) {
-                    "<span class=\"group\">" + Sentence.mark(
-                        content.sentence, content.spanStart, content.spanEnd, "<span class=\"highlight\">", "</span>",
-                    ) + "</span>"
-                } else {
-                    Sentence.mark(content.sentence, content.spanStart, content.spanEnd)
-                }
-                Slot.PICTURE -> pictureHtml
-                // Sound arrives after the card: it is cut when the next line appears.
-                Slot.AUDIO -> ""
-                Slot.WORD_AUDIO -> wordAudio
-                // Yomitan's {pitch-accent-positions}: one number alone, several as a list.
-                Slot.PITCH -> when (content.pitchPositions.size) {
-                    0 -> ""
-                    1 -> content.pitchPositions[0].toString()
-                    else -> content.pitchPositions.joinToString("", "<ol>", "</ol>") { "<li>$it</li>" }
-                }
-                Slot.FREQUENCY -> content.frequencyRank?.toString() ?: ""
-                Slot.MISC -> misc(content.gameName, explained)
-                null -> ""
-            }
+            val slot = slotOf(lookupFamily, field) ?: return@map ""
+            valueFor(slot, skipGlossary = hasDefinitionField)
         }.toTypedArray()
     }
 
@@ -150,29 +249,33 @@ object NoteTypes {
     fun misc(gameName: String, explained: String): String =
         Sentence.escapeHtml(gameName) + if (explained.isEmpty()) "" else MISC_BREAK + explained
 
-    /** Which field of the note type takes the game's name and the explanation, if it has one. */
-    fun miscField(family: Family, fields: List<String>): Int? {
-        val lookupFamily = if (family == Family.OWN) Family.LAPIS else family
-        return fields.indexOfFirst { slotOf(lookupFamily, it) == Slot.MISC }.takeIf { it >= 0 }
+    private fun slotIndex(family: Family, fields: List<String>, mapping: Map<String, String>, slot: Slot): Int? {
+        val field = effectiveMapping(family, fields, mapping)[slot] ?: return null
+        return fields.indexOf(field).takeIf { it >= 0 }
     }
+
+    /** True when another slot is mapped to the same field as [slot] (e.g. Picture + Audio both on Back). */
+    fun slotSharesField(family: Family, fields: List<String>, mapping: Map<String, String>, slot: Slot): Boolean {
+        val active = effectiveMapping(family, fields, mapping)
+        val field = active[slot] ?: return false
+        return active.count { it.value == field } > 1
+    }
+
+    /** Which field of the note type takes the game's name and the explanation, if it has one. */
+    fun miscField(family: Family, fields: List<String>, mapping: Map<String, String> = emptyMap()): Int? =
+        slotIndex(family, fields, mapping, Slot.MISC)
 
     /** Whether the note type has a field for the word's own sound. */
-    fun hasWordAudioField(family: Family, fields: List<String>): Boolean {
-        val lookupFamily = if (family == Family.OWN) Family.LAPIS else family
-        return fields.any { slotOf(lookupFamily, it) == Slot.WORD_AUDIO }
-    }
+    fun hasWordAudioField(family: Family, fields: List<String>, mapping: Map<String, String> = emptyMap()): Boolean =
+        slotIndex(family, fields, mapping, Slot.WORD_AUDIO) != null
 
     /** Which field of the note type takes the picture, if it has one. */
-    fun pictureField(family: Family, fields: List<String>): Int? {
-        val lookupFamily = if (family == Family.OWN) Family.LAPIS else family
-        return fields.indexOfFirst { slotOf(lookupFamily, it) == Slot.PICTURE }.takeIf { it >= 0 }
-    }
+    fun pictureField(family: Family, fields: List<String>, mapping: Map<String, String> = emptyMap()): Int? =
+        slotIndex(family, fields, mapping, Slot.PICTURE)
 
     /** Which field of the note type takes the sentence's sound, if it has one. */
-    fun audioField(family: Family, fields: List<String>): Int? {
-        val lookupFamily = if (family == Family.OWN) Family.LAPIS else family
-        return fields.indexOfFirst { slotOf(lookupFamily, it) == Slot.AUDIO }.takeIf { it >= 0 }
-    }
+    fun audioField(family: Family, fields: List<String>, mapping: Map<String, String> = emptyMap()): Int? =
+        slotIndex(family, fields, mapping, Slot.AUDIO)
 
     fun definitionHtml(senses: List<String>): String = when (senses.size) {
         0 -> ""

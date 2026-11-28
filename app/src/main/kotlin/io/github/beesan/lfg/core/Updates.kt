@@ -256,7 +256,7 @@ object Updates {
                 Log.w(TAG, "LFG ${release.version} was not fetched: $e")
                 part.delete()
                 file.delete()
-                _state.value = State.Failed(release, "Could not get LFG ${release.version}")
+                _state.value = State.Failed(release, "Couldn't download LFG ${release.version}")
                 false
             }
         }
@@ -335,7 +335,7 @@ object Updates {
             Log.w(TAG, "LFG ${ready.release.version} was not installed: $e")
             prefs(context).edit { remove("installing") }
             installStarted = 0
-            _state.value = State.Failed(ready.release, "Could not install LFG ${ready.release.version}")
+            _state.value = State.Failed(ready.release, "Couldn't install LFG ${ready.release.version}")
             return@withContext
         }
         // Android says nothing of a question left unanswered: the button comes back by itself.
@@ -375,10 +375,10 @@ object Updates {
     /** A failed install in a few plain words. */
     fun installProblem(status: Int): String = when (status) {
         PackageInstaller.STATUS_FAILURE_STORAGE -> "Not enough space"
-        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Not for this device"
-        PackageInstaller.STATUS_FAILURE_BLOCKED -> "Android blocked it"
-        PackageInstaller.STATUS_FAILURE_CONFLICT -> "Does not fit over this LFG"
-        else -> "Could not install"
+        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Not compatible with this device"
+        PackageInstaller.STATUS_FAILURE_BLOCKED -> "Blocked by Android — allow installing apps from LFG"
+        PackageInstaller.STATUS_FAILURE_CONFLICT -> "Can't install over this build"
+        else -> "Couldn't install"
     }
 
     /**

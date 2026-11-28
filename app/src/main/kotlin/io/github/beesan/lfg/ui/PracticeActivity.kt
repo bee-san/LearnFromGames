@@ -225,13 +225,13 @@ private fun PracticeScreen(
                     when {
                         step == Tutorial.Step.DONE && controller -> ask to "Open a game and press $shortcut."
                         step == Tutorial.Step.DONE -> ask to "Open a game and tap a word."
-                        (step == Tutorial.Step.CARD || step == Tutorial.Step.TAP_CARD) && cardsWait -> ask to "This word becomes a flashcard. It waits in LFG until AnkiDroid is connected."
+                        (step == Tutorial.Step.CARD || step == Tutorial.Step.TAP_CARD) && cardsWait -> ask to "Makes a flashcard from this word. It'll wait in LFG until AnkiDroid is connected."
                         else -> ask to why
                     }
                 },
                 waiting = problem ?: when {
                     read || step == Tutorial.Step.DONE -> null
-                    stuck -> "LFG has not read this screen. In Android's settings, turn LFG's screen reading off and on again."
+                    stuck -> "LFG hasn't read this screen yet. Try turning LFG off and on again in Android's Accessibility settings."
                     else -> "Reading the screen…"
                 },
                 onLeave = onLeave,

@@ -191,11 +191,12 @@ object StatsWidgets {
         val time = figure(WidgetData.timeParts(t.seconds), if (g.minutes > 0) "of " + WidgetData.goalTime(g.minutes) else "", g.timeMet(t))
         v.setTextViewText(R.id.today_time, time)
         v.setTextColor(R.id.today_time, if (g.minutes > 0) TIME else TEXT)
-        val chars = figure(listOf("%,d".format(t.chars) to ""), (if (g.chars > 0) "of " + "%,d".format(g.chars) + " " else "") + "chars", g.charsMet(t))
+        val charUnit = if (g.chars == 0 && t.chars == 1) "char" else "chars"
+        val chars = figure(listOf("%,d".format(t.chars) to ""), (if (g.chars > 0) "of " + "%,d".format(g.chars) + " " else "") + charUnit, g.charsMet(t))
         v.setTextViewText(R.id.today_chars, chars)
         v.setTextColor(R.id.today_chars, if (g.chars > 0) CHARS else TEXT)
         // Cards show only with their goal: the ring is what they are for.
-        val cards = if (data.cardGoal > 0) figure(listOf("${data.cards}" to ""), "of ${data.cardGoal} cards", data.cardsMet) else ""
+        val cards = if (data.cardGoal > 0) figure(listOf("${data.cards}" to ""), "of ${data.cardGoal} ${if (data.cardGoal == 1) "card" else "cards"}", data.cardsMet) else ""
         v.setTextViewText(R.id.today_cards, cards)
         v.setTextColor(R.id.today_cards, CARDS)
         v.setViewVisibility(R.id.today_cards, if (data.cardGoal > 0) View.VISIBLE else View.GONE)
@@ -217,7 +218,7 @@ object StatsWidgets {
             v.setTextViewText(
                 R.id.today_detail,
                 when {
-                    speed > 0 -> "%,d an hour".format(speed)
+                    speed > 0 -> "%,d chars/h".format(speed)
                     t.lines > 0 -> if (t.lines == 1) "1 line" else "%,d lines".format(t.lines)
                     g.any -> "Nothing read yet today"
                     else -> "Set daily goals in Stats"
@@ -287,15 +288,15 @@ object StatsWidgets {
         val w = data.week.totals
         v.setOnClickPendingIntent(android.R.id.background, open)
         val time = WidgetData.timeParts(w.seconds)
-        val chars = listOf("%,d".format(w.chars) to "chars")
+        val chars = listOf("%,d".format(w.chars) to if (w.chars == 1) "char" else "chars")
         val total = if (data.weekInChars) chars else time
         v.setTextViewText(R.id.week_total, figure(total, "", false))
         if (!compact) {
             v.setTextViewText(R.id.week_streak, streak(data.streak))
-            val other = if (data.weekInChars) time.joinToString(" ") { (n, u) -> "$n $u" } else "%,d characters".format(w.chars)
+            val other = if (data.weekInChars) time.joinToString(" ") { (n, u) -> "$n $u" } else if (w.chars == 1) "1 character" else "%,d characters".format(w.chars)
             v.setTextViewText(
                 R.id.week_detail,
-                listOfNotNull(other, "%,d an hour".format(w.charsPerHour).takeIf { w.charsPerHour > 0 }).joinToString(" · "),
+                listOfNotNull(other, "%,d chars/h".format(w.charsPerHour).takeIf { w.charsPerHour > 0 }).joinToString(" · "),
             )
         }
         val chart = data.chart()
@@ -314,7 +315,7 @@ object StatsWidgets {
         }
         v.setContentDescription(
             android.R.id.background,
-            "Last 7 days: " + time.joinToString(" ") { (n, u) -> "$n $u" } + ", " + "%,d characters".format(w.chars),
+            "Last 7 days: " + time.joinToString(" ") { (n, u) -> "$n $u" } + ", " + if (w.chars == 1) "1 character" else "%,d characters".format(w.chars),
         )
         return v
     }

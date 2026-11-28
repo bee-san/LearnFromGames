@@ -249,7 +249,7 @@ object Steam {
     /** The game being played, or null when none; throws when the answer is not Steam's. */
     fun playing(json: String): Named? {
         val player = Json.parseToJsonElement(json).jsonObject["response"]!!.jsonObject["players"]!!.jsonArray.firstOrNull()?.jsonObject
-            ?: throw IllegalArgumentException("Steam knows no such account")
+            ?: throw IllegalArgumentException("Steam couldn't find that account.")
         val name = (player["gameextrainfo"] as? JsonPrimitive)?.content?.trim().orEmpty()
         val appId = (player["gameid"] as? JsonPrimitive)?.content?.trim().orEmpty().takeIf { it.all(Char::isDigit) }.orEmpty()
         return if (name.isEmpty()) null else GameTitle.named(name, SOURCE).copy(steamAppId = appId)

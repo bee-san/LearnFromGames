@@ -161,8 +161,8 @@ internal fun SessionBanner(stats: StatsState, games: Map<String, Game>, today: L
             Text(where, color = Lfg.Dim, fontSize = 13.sp, maxLines = 1)
         }
         Figure(duration(s.seconds), "")
-        Figure("%,d".format(s.chars), "characters")
-        Figure(speed(s.charsPerHour), "an hour")
+        Figure("%,d".format(s.chars), if (s.chars == 1) "character" else "characters")
+        Figure(speed(s.charsPerHour), if (s.charsPerHour > 0) "an hour" else "")
         Figure("${cards[s] ?: 0}", if (cards[s] == 1) "card" else "cards")
         if (list.size > 1) {
             LfgButton("‹", { index = (index - 1).coerceAtLeast(0) }, enabled = index > 0)
@@ -227,7 +227,11 @@ private fun NarrowGames(rows: List<GameStats.Row>, games: Map<String, Game>, mos
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(game?.title ?: "Unknown game", color = Lfg.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "%,d chars · %s/h · %s".format(row.totals.chars, speed(row.totals.charsPerHour), if (row.cards == 1) "1 card" else "${row.cards} cards"),
+                        listOfNotNull(
+                            if (row.totals.chars == 1) "1 char" else "%,d chars".format(row.totals.chars),
+                            "${speed(row.totals.charsPerHour)}/h".takeIf { row.totals.charsPerHour > 0 },
+                            if (row.cards == 1) "1 card" else "${row.cards} cards",
+                        ).joinToString(" · "),
                         color = Lfg.Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Lfg.Sunken)) {
@@ -344,7 +348,7 @@ fun GameStatsScreen(
                     }
                     val host = remember(game.packageName) { appLabel(context, game.packageName) }
                     Text(
-                        if (game.namedBy.isEmpty()) host else "In $host, named by ${game.namedBy}",
+                        if (game.namedBy.isEmpty()) host else "In $host · detected via ${game.namedBy}",
                         color = Lfg.Dim, fontSize = 14.sp, maxLines = 1,
                     )
                 }
@@ -369,12 +373,20 @@ fun GameStatsScreen(
                 if (all.seconds > 0) "${(100 * t.seconds / all.seconds).toInt()}% of your reading" else "",
             )
             Tile("Characters", listOf("%,d".format(t.chars) to ""), if (t.lines == 1) "1 line" else "%,d lines".format(t.lines))
-            Tile("Speed", listOf(speed(t.charsPerHour) to "an hour"), if (all.charsPerHour > 0) "Your average is " + "%,d".format(all.charsPerHour) else "")
+            Tile("Speed", listOf(speed(t.charsPerHour) to if (t.charsPerHour > 0) "an hour" else ""), if (all.charsPerHour > 0) "Your average is " + "%,d".format(all.charsPerHour) else "")
             Tile(
                 "Sessions", listOf("${shown.size}" to ""),
                 if (shown.isNotEmpty()) duration(shown.sumOf { it.seconds } / shown.size) + " on average" else "",
             )
-            Tile("Cards made", listOf("$cards" to ""), if (cards > 0) "One every " + "%,d".format(t.chars / cards) + " characters" else "")
+            val perCard = if (cards > 0) t.chars / cards else 0
+            Tile(
+                "Cards made", listOf("$cards" to ""),
+                when {
+                    perCard <= 0 -> ""
+                    perCard == 1 -> "One every character"
+                    else -> "One every %,d characters".format(perCard)
+                },
+            )
         }
         HorizontalDivider(color = Lfg.Border)
 
@@ -408,13 +420,14 @@ fun GameStatsScreen(
                     color = Lfg.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1,
                 )
                 SessionCell(duration(s.seconds), 88.dp)
-                SessionCell("%,d characters".format(s.chars), 150.dp)
-                SessionCell(speed(s.charsPerHour) + " an hour", 130.dp)
+                SessionCell(if (s.chars == 1) "1 character" else "%,d characters".format(s.chars), 150.dp)
+                SessionCell(if (s.charsPerHour > 0) speed(s.charsPerHour) + " an hour" else "–", 130.dp)
                 SessionCell((sessionCards[s] ?: 0).let { if (it == 1) "1 card" else "$it cards" }, 80.dp)
             }
         }
         if (shown.size > SESSIONS_SHOWN) {
-            Text("and ${shown.size - SESSIONS_SHOWN} before", color = Lfg.Dim, fontSize = 13.sp)
+            val earlier = shown.size - SESSIONS_SHOWN
+            Text(if (earlier == 1) "1 earlier session" else "$earlier earlier sessions", color = Lfg.Dim, fontSize = 13.sp)
         }
     }
 }

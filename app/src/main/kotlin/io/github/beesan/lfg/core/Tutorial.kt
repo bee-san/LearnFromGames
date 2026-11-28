@@ -34,15 +34,15 @@ object Tutorial {
 
     /** What the step asks for, and one line on what it does. [shortcut] is the buttons' names; [add] and [close] the face buttons'. */
     fun words(step: Step, shortcut: String, add: String, close: String): Pair<String, String> = when (step) {
-        Step.OPEN -> "Press $shortcut" to "The dictionary opens on the game's text."
-        Step.MOVE -> "Move with the D-pad" to "Each press goes to the next word."
-        Step.CARD -> "Press $add" to "This word becomes a flashcard."
-        Step.CLOSE -> "Press $close" to "The dictionary closes. The buttons are the game's again."
-        Step.WHEEL -> "Hold $shortcut" to "The wheel opens."
-        Step.PICK -> "Point with the stick, then let go" to "The wheel does what you point at."
-        Step.TAP -> "Tap a word" to "Its meaning shows."
-        Step.TAP_CARD -> "Tap +" to "This word becomes a flashcard."
-        Step.DONE -> "You are ready" to "Open a game. LFG reads it by itself."
+        Step.OPEN -> "Press $shortcut" to "Looks up the words on screen."
+        Step.MOVE -> "Move with the D-pad" to "Steps to the next word."
+        Step.CARD -> "Press $add" to "Makes a flashcard from this word."
+        Step.CLOSE -> "Press $close" to "Closes lookup and goes back to the game."
+        Step.WHEEL -> "Hold $shortcut" to "Opens the quick-action wheel."
+        Step.PICK -> "Point with the stick, then let go" to "Picks the action you point at."
+        Step.TAP -> "Tap a word" to "Looks up that word."
+        Step.TAP_CARD -> "Tap +" to "Makes a flashcard from this word."
+        Step.DONE -> "You're ready" to "Open a game — LFG starts reading automatically."
     }
 
     /** How many times the cursor has to move before the step is done: once could be an accident. */

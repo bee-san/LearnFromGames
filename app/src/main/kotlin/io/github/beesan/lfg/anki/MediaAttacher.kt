@@ -40,7 +40,7 @@ class MediaAttacher(
     /** Called when a card has been added. */
     fun audioFor(card: Card, target: AnkiTarget, lineStartMs: Long?, fromApp: Boolean = false) {
         if (card.noteId == null) return
-        if (NoteTypes.audioField(target.family, target.fields) == null) return
+        if (NoteTypes.audioField(target.family, target.fields, target.mapping) == null) return
         // An app's sound is not its text's voice: a line from an app is only ever spoken by Android.
         if (fromApp || !prefs().sentenceAudio || !SoundCapture.running.value) {
             if (prefs().spokenLines) scope.launch(Dispatchers.IO) { speak(card, target) }
@@ -131,9 +131,11 @@ class MediaAttacher(
     /** Puts a sound file on the card's audio field and records it. */
     private suspend fun attach(card: Card, target: AnkiTarget, file: File, name: String) {
         val noteId = card.noteId ?: return
-        val index = NoteTypes.audioField(target.family, target.fields) ?: return
+        val index = NoteTypes.audioField(target.family, target.fields, target.mapping) ?: return
         val tag = anki.addSound(file, name)
-        if (tag == null || !anki.setField(noteId, index, tag)) {
+        val shared = NoteTypes.slotSharesField(target.family, target.fields, target.mapping, Slot.AUDIO)
+        val updated = tag != null && if (shared) anki.appendField(noteId, index, tag) else anki.setField(noteId, index, tag)
+        if (!updated) {
             file.delete()
             return
         }

@@ -13,7 +13,7 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 /**
- * The real Silero VAD model on a spoken line laid over music, as a game
+ * The real FireRedVAD model on a spoken line laid over music, as a game
  * plays it. The voice is Windows' Haruka reading a line, 16 kHz, made once
  * with System.Speech; the music is drawn here.
  */
@@ -69,10 +69,14 @@ class VoiceFinderTest {
     @Test
     fun `speech counts only when it lasts and ends after a pause`() {
         val p = { s: String -> FloatArray(s.length) { if (s[it] == '#') 0.9f else 0.1f } }
-        // 4 steps (128 ms) is too short to count; 10 steps is speech.
-        assertNull(VoiceFinder.speechSpan(p("....####....")))
-        assertEquals(4 until 14, VoiceFinder.speechSpan(p("....##########......")))
-        // A two-step dip is shorter than the 100 ms of quiet that ends speech, so it is one stretch.
-        assertEquals(2 until 22, VoiceFinder.speechSpan(p("..########..##########....")))
+        // 10 frames (100 ms) is shorter than MIN_SPEECH_MS (200 ms), so ignored.
+        assertNull(VoiceFinder.speechSpan(p(".....##########.....")))
+        // 25 frames (250 ms) of speech at [10..34]: 5-frame average crosses 0.4 at 11 (shifted back by 5 -> 6)
+        // and stays >= 0.4 through 37 (last=38).
+        val single = VoiceFinder.speechSpan(p("..........#########################" + ".".repeat(15)))
+        assertEquals(6 until 38, single)
+        // A 5-frame (50 ms) dip is shorter than MIN_SILENCE_MS (100 ms), so stays one stretch.
+        val bridged = VoiceFinder.speechSpan(p("....." + "#".repeat(25) + "....." + "#".repeat(25) + ".".repeat(15)))
+        assertEquals(1 until 63, bridged)
     }
 }

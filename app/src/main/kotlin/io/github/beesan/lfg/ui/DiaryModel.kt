@@ -41,7 +41,7 @@ class DiaryModel(private val app: App, private val scope: CoroutineScope, privat
             get() = books.filter { gameId == null || it.gameId == gameId }.flatMap { it.pages }.sortedWith(compareBy<DiaryPage> { it.day }.thenBy { it.seconds })
         val page: DiaryPage? get() = day?.let { (game, date) -> books.firstOrNull { it.gameId == game }?.pages?.firstOrNull { it.day == date } }
         val entry: Note? get() = page?.entries?.firstOrNull { it.id == entryId } ?: books.flatMap { it.pages }.flatMap { it.entries }.firstOrNull { it.id == entryId }
-        val title: String get() = books.firstOrNull { it.gameId == gameId }?.title ?: "Every game"
+        val title: String get() = books.firstOrNull { it.gameId == gameId }?.title ?: "All games"
     }
 
     private val _state = MutableStateFlow(State())

@@ -96,7 +96,7 @@ fun HomeScreen(
             }
         }
         val latest = lines.firstOrNull()
-        val continueCard = @Composable { ContinueCard(latest, lines, now, today, zone, shortcut, loaded, onOpenLine, onRecap, onLines, stats) }
+        val continueCard = @Composable { ContinueCard(latest, lines, now, today, zone, shortcut, prefs.usesController, loaded, onOpenLine, onRecap, onLines, stats) }
         val todayCard = @Composable { TodayCard(day, stats.loaded, onStats, onGoals) }
         val lastLines = @Composable { LastLines(lines.drop(1).take(4), onOpenLine, onLines) }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -131,7 +131,7 @@ fun HomeScreen(
 internal fun updateBanner(state: Updates.State): Pair<String, String>? = when (state) {
     Updates.State.None -> null
     is Updates.State.Available -> "LFG ${state.release.version} is out" to "Update"
-    is Updates.State.Downloading -> "Getting LFG ${state.release.version}…" to ""
+    is Updates.State.Downloading -> "Downloading LFG ${state.release.version}…" to ""
     is Updates.State.Ready -> "LFG ${state.release.version} is ready" to "Install"
     is Updates.State.Installing -> "Installing LFG ${state.release.version}…" to ""
     is Updates.State.Failed -> "LFG ${state.release.version} is out" to "Update"
@@ -188,6 +188,7 @@ private fun ContinueCard(
     today: LocalDate,
     zone: ZoneId,
     shortcut: String,
+    usesController: Boolean,
     loaded: Boolean,
     onOpenLine: (GameLine) -> Unit,
     onRecap: () -> Unit,
@@ -197,7 +198,12 @@ private fun ContinueCard(
     if (latest == null) {
         Label("Start")
         // Before the store has answered, an empty list says nothing yet.
-        if (loaded) Text("No lines yet. Open a game. Tap a word, or press $shortcut.", color = Lfg.Text, fontSize = 17.sp, lineHeight = 26.sp)
+        if (loaded) {
+            Text(
+                if (usesController) "No lines yet. Open a game, then press $shortcut or tap a word." else "No lines yet. Open a game and tap any word to look it up.",
+                color = Lfg.Text, fontSize = 17.sp, lineHeight = 26.sp,
+            )
+        }
         return@Card
     }
     // The stats count every line of the day; the recent lines given here stop at a few hundred.
@@ -257,11 +263,11 @@ private fun TodayCard(day: WidgetData, loaded: Boolean, onStats: () -> Unit, onG
         Triple(day.today.seconds / 60 / goals.minutes, Color(p.ringTime), WidgetData.timeParts(day.today.seconds).joinToString(" ") { it.first + " " + it.second } to "of ${WidgetData.goalTime(goals.minutes)}")
             .takeIf { goals.minutes > 0 },
         Triple(day.today.chars.toDouble() / goals.chars, Color(p.ringChars), short(day.today.chars) to "of ${short(goals.chars)} characters").takeIf { goals.chars > 0 },
-        Triple(day.cards.toDouble() / day.cardGoal, Color(p.ringCards), "${day.cards}" to "of ${day.cardGoal} cards").takeIf { day.cardGoal > 0 },
+        Triple(day.cards.toDouble() / day.cardGoal, Color(p.ringCards), "${day.cards}" to "of ${day.cardGoal} ${if (day.cardGoal == 1) "card" else "cards"}").takeIf { day.cardGoal > 0 },
     )
     if (rings.isEmpty()) {
         Text(
-            "${WidgetData.timeParts(day.today.seconds).joinToString(" ") { it.first + " " + it.second }} · ${short(day.today.chars)} characters · ${day.cards} cards",
+            "${WidgetData.timeParts(day.today.seconds).joinToString(" ") { it.first + " " + it.second }} · ${short(day.today.chars)} ${if (day.today.chars == 1) "character" else "characters"} · ${day.cards} ${if (day.cards == 1) "card" else "cards"}",
             color = Lfg.Text, fontSize = 15.sp,
         )
         LfgButton("Set goals", onGoals)
@@ -306,7 +312,7 @@ private fun Ring(share: Float, colour: Color, value: String, caption: String, si
 private fun LastLines(lines: List<GameLine>, onOpenLine: (GameLine) -> Unit, onLines: () -> Unit) = Card {
     val time = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Last lines", color = Lfg.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text("Recent lines", color = Lfg.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Text(
             "All lines", color = Lfg.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.focusRing(RoundedCornerShape(6.dp)).clickable(onClick = onLines).padding(horizontal = 6.dp, vertical = 8.dp),

@@ -91,10 +91,14 @@ data class WidgetData(
             )
         }
 
-        /** "42 min", "1 h 5 min": the figure and unit pairs, so the units can be drawn smaller. */
+        /** "42 min", "1 h", "1 h 5 min": the figure and unit pairs, so the units can be drawn smaller. */
         fun timeParts(seconds: Double): List<Pair<String, String>> {
             val minutes = (seconds / 60).toLong()
-            return if (minutes >= 60) listOf("${minutes / 60}" to "h", "${minutes % 60}" to "min") else listOf("$minutes" to "min")
+            return when {
+                minutes < 60 -> listOf("$minutes" to "min")
+                minutes % 60 == 0L -> listOf("${minutes / 60}" to "h")
+                else -> listOf("${minutes / 60}" to "h", "${minutes % 60}" to "min")
+            }
         }
 
         /** A goal's time: "45 min", "1 h", "1 h 30 min". */

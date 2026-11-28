@@ -17,6 +17,11 @@ object Avif {
     /** libavif's 0 (slowest) to 10. 8: about 0.2 s for a 1080p screen on a laptop's four threads; 7 is under 1 % smaller and half as fast. */
     private const val SPEED = 8
 
+    /** Animated AVIF: slightly smaller quality and faster preset so 30–50 frames encode quickly while a game runs. */
+    private const val ANIM_QUALITY = 58
+    private const val ANIM_SPEED = 9
+    private const val ANIM_FAST_SPEED = 10
+
     private val loaded: Boolean by lazy {
         try {
             System.loadLibrary("lfg_avif")
@@ -52,8 +57,40 @@ object Avif {
         }
     }
 
+    /**
+     * Writes [frames] (tightly packed RGB24, each [width] x [height] x 3 bytes) to [file] as a looping
+     * animated AVIF, each shown for its duration in milliseconds. False when it could not; never throws.
+     */
+    fun encodeAnimation(frames: Array<ByteArray>, width: Int, height: Int, durationsMs: IntArray, file: File): Boolean {
+        if (!loaded || frames.isEmpty() || frames.size != durationsMs.size) return false
+        return try {
+            file.parentFile?.mkdirs()
+            val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+            val speed = if (frames.size > 30) ANIM_FAST_SPEED else ANIM_SPEED
+            val result = nativeWriteAnimation(frames, width, height, durationsMs, file.path.toByteArray(), ANIM_QUALITY, speed, threads)
+            if (result != 0) Log.w(TAG, "animated AVIF not written: $result")
+            result == 0
+        } catch (e: Throwable) {
+            Log.w(TAG, "animated AVIF not written", e)
+            file.delete()
+            false
+        }
+    }
+
     private const val TAG = "LfgAvif"
 
     @JvmStatic
     private external fun nativeWrite(bitmap: Bitmap, path: ByteArray, quality: Int, speed: Int, threads: Int): Int
+
+    @JvmStatic
+    private external fun nativeWriteAnimation(
+        frames: Array<ByteArray>,
+        width: Int,
+        height: Int,
+        durationsMs: IntArray,
+        path: ByteArray,
+        quality: Int,
+        speed: Int,
+        threads: Int,
+    ): Int
 }

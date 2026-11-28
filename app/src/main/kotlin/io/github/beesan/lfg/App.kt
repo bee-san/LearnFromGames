@@ -129,9 +129,9 @@ class App : Application() {
         // A backup folder LFG may no longer write to, as after settings put back on another device, is asked for again.
         scope.launch(Dispatchers.IO) { forgetLostBackupFolder() }
         scope.launch { settings.prefs.map { it.learning.tag }.distinctUntilChanged().collect { io.github.beesan.lfg.dict.EntryHtml.lang = it } }
-        // Sentence audio turned off: the game's sound stops being taken, and Android's notification of it goes.
+        // Sentence audio and animated pictures both off: screen capture stops, and Android's notification of it goes.
         scope.launch {
-            settings.prefs.map { it.sentenceAudio }.distinctUntilChanged().collect { on ->
+            settings.prefs.map { it.sentenceAudio || it.animatedPicture }.distinctUntilChanged().collect { on ->
                 if (!on && io.github.beesan.lfg.capture.SoundCapture.running.value) io.github.beesan.lfg.capture.SoundCapture.stop(this@App)
             }
         }

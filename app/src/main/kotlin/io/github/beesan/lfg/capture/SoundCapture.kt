@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.beesan.lfg.capture
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityOptions
 import android.app.Notification
@@ -9,13 +10,18 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
+import android.media.ImageReader
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -25,10 +31,14 @@ import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.view.Display
+import android.view.WindowManager
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -244,6 +254,22 @@ class SoundService : Service() {
     @Volatile
     private var reading = false
 
+    private var virtualDisplay: VirtualDisplay? = null
+    private var imageReader: ImageReader? = null
+    private var videoThread: HandlerThread? = null
+    private var videoSize: Pair<Int, Int>? = null
+    private var lastFrameUptime = 0L
+
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId != Display.DEFAULT_DISPLAY || virtualDisplay == null) return
+            val wanted = videoDimensions()
+            if (wanted != videoSize) startVideo()
+        }
+    }
+
     /** A recorder and when it began to record (uptime): what it heard before the change-over to it, the one before gave already. */
     private class Listening(val record: AudioRecord, val startedAt: Long)
 
@@ -305,39 +331,113 @@ class SoundService : Service() {
             projection = granted
             granted.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() = stopSelf()
+                override fun onCapturedContentResize(width: Int, height: Int) {
+                    main.post { if (virtualDisplay != null) startVideo() }
+                }
             }, main)
 
-            val first = listen(granted).record
-            record = first
-            listenedAt = SystemClock.uptimeMillis()
-            reading = true
+            getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, main)
+            FrameRing.onEnabledChanged = { on -> main.post { if (on) startVideo() else stopVideo() } }
+            if (FrameRing.enabled) startVideo()
+
             SoundCapture.setRunning(true)
-            getSystemService(AudioManager::class.java).registerAudioPlaybackCallback(players, main)
-            thread(name = "lfg-sound") {
-                val buffer = ShortArray(4096)
-                var current = first
-                while (reading) {
-                    fresh.getAndSet(null)?.let { next ->
-                        // What the new one has heard since it began, the old one gave already: its first samples go over that.
-                        val heard = SystemClock.uptimeMillis() - next.startedAt
-                        val old = current
-                        current = next.record
-                        record = next.record
-                        runCatching { old.stop() }
-                        runCatching { old.release() }
-                        SoundCapture.rewind(heard)
+            val canRecordAudio = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (canRecordAudio) {
+                val first = listen(granted).record
+                record = first
+                listenedAt = SystemClock.uptimeMillis()
+                reading = true
+                getSystemService(AudioManager::class.java).registerAudioPlaybackCallback(players, main)
+                thread(name = "lfg-sound") {
+                    val buffer = ShortArray(4096)
+                    var current = first
+                    while (reading) {
+                        fresh.getAndSet(null)?.let { next ->
+                            // What the new one has heard since it began, the old one gave already: its first samples go over that.
+                            val heard = SystemClock.uptimeMillis() - next.startedAt
+                            val old = current
+                            current = next.record
+                            record = next.record
+                            runCatching { old.stop() }
+                            runCatching { old.release() }
+                            SoundCapture.rewind(heard)
+                        }
+                        val n = current.read(buffer, 0, buffer.size)
+                        if (n > 0) SoundCapture.onSamples(buffer, n, System.currentTimeMillis()) else if (n < 0) break
                     }
-                    val n = current.read(buffer, 0, buffer.size)
-                    if (n > 0) SoundCapture.onSamples(buffer, n, System.currentTimeMillis()) else if (n < 0) break
+                    // The recorder died (the sound server restarted): the service ends, so LFG stops saying it listens and Start comes back.
+                    if (reading) main.post { stopSelf() }
                 }
-                // The recorder died (the sound server restarted): the service ends, so LFG stops saying it listens and Start comes back.
-                if (reading) main.post { stopSelf() }
             }
         } catch (e: Exception) {
             Log.w(TAG, "could not start capturing sound", e)
             stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    /** Downscaled even dimensions matching the default display's aspect ratio for smooth 10 fps animated AVIFs. */
+    private fun videoDimensions(): Pair<Int, Int> {
+        val bounds = getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+        val srcW = bounds.width().coerceAtLeast(2)
+        val srcH = bounds.height().coerceAtLeast(2)
+        val scale = if (srcW > FrameRing.MAX_WIDTH) FrameRing.MAX_WIDTH.toFloat() / srcW else 1f
+        val w = ((srcW * scale).toInt() and 1.inv()).coerceAtLeast(2)
+        val h = ((srcH * scale).toInt() and 1.inv()).coerceAtLeast(2)
+        return w to h
+    }
+
+    private fun startVideo() {
+        stopVideo()
+        val granted = projection ?: return
+        if (!FrameRing.enabled) return
+        try {
+            val (w, h) = videoDimensions()
+            val dpi = resources.displayMetrics.densityDpi.coerceAtLeast(160)
+            val thread = HandlerThread("lfg-frames").apply { start() }
+            val handler = Handler(thread.looper)
+            val reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
+            lastFrameUptime = 0L
+            reader.setOnImageAvailableListener({ r ->
+                val image = runCatching { r.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+                try {
+                    val now = SystemClock.uptimeMillis()
+                    if (!FrameRing.enabled || FrameRing.paused || now - lastFrameUptime < FrameRing.FRAME_INTERVAL_MS) return@setOnImageAvailableListener
+                    lastFrameUptime = now
+                    val plane = image.planes.firstOrNull() ?: return@setOnImageAvailableListener
+                    FrameRing.offerProjection(plane.buffer, image.width, image.height, plane.rowStride, plane.pixelStride, System.currentTimeMillis())
+                } catch (e: Exception) {
+                    Log.w(TAG, "reading a video frame failed", e)
+                } finally {
+                    image.close()
+                }
+            }, handler)
+            val display = granted.createVirtualDisplay(
+                "lfg-frames", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, handler,
+            )
+            if (display == null) {
+                reader.close()
+                thread.quitSafely()
+                return
+            }
+            videoThread = thread
+            imageReader = reader
+            virtualDisplay = display
+            videoSize = w to h
+        } catch (e: Exception) {
+            Log.w(TAG, "could not start smooth animation capture", e)
+            stopVideo()
+        }
+    }
+
+    private fun stopVideo() {
+        runCatching { virtualDisplay?.release() }
+        virtualDisplay = null
+        runCatching { imageReader?.close() }
+        imageReader = null
+        runCatching { videoThread?.quitSafely() }
+        videoThread = null
+        videoSize = null
     }
 
     /** A recorder of everything playing as game or media sound, already recording, and when it began. */
@@ -365,6 +465,9 @@ class SoundService : Service() {
     }
 
     override fun onDestroy() {
+        FrameRing.onEnabledChanged = null
+        stopVideo()
+        runCatching { getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener) }
         runCatching { getSystemService(AudioManager::class.java).unregisterAudioPlaybackCallback(players) }
         main.removeCallbacks(listenAgain)
         reading = false
@@ -381,8 +484,8 @@ class SoundService : Service() {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Sentence audio", NotificationManager.IMPORTANCE_LOW))
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("LFG is listening to game sound")
-            .setContentText("For sentence audio on cards. Only sound is kept, for 90 seconds.")
+            .setContentTitle("LFG is recording game audio")
+            .setContentText("Keeps the last 90 seconds of audio for sentence cards.")
             .setOngoing(true)
             .build()
     }

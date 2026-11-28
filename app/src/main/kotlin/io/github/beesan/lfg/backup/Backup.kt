@@ -93,7 +93,7 @@ object Backup {
     }
 
     /** Thrown once the database was closed: whatever went wrong, the app must start again. */
-    class PartlyRestored(cause: Throwable) : IOException("The restore stopped partway. LFG will start again.", cause)
+    class PartlyRestored(cause: Throwable) : IOException("Restore stopped partway through. LFG will restart now.", cause)
 
     /** Moves (not copies, which would need the room twice) a file from the unpacked backup into place. */
     private fun move(from: File, to: File) {
@@ -108,14 +108,14 @@ object Backup {
                 val entry = zip.nextEntry ?: break
                 val target = File(dir, entry.name)
                 // A zip from elsewhere must not write outside its own folder ("zip slip").
-                if (!target.canonicalPath.startsWith(root)) throw IOException("This file isn’t an LFG backup.")
+                if (!target.canonicalPath.startsWith(root)) throw IOException("This file isn't an LFG backup.")
                 if (entry.isDirectory) continue
                 target.parentFile?.mkdirs()
                 target.outputStream().use { zip.copyTo(it) }
             }
         }
         val database = File(dir, DB)
-        if (!database.isFile) throw IOException("This file isn’t an LFG backup.")
+        if (!database.isFile) throw IOException("This file isn't an LFG backup.")
         // Pictures and lists first, while nothing is changed yet: they are what runs out of room.
         // A backup from before the lists leaves the ones here as they are.
         File(dir, "files/$KNOWN").listFiles()?.let { lists ->
@@ -149,9 +149,9 @@ object Backup {
         val tree = Uri.parse(prefs.backupFolder)
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val doc = DocumentsContract.createDocument(resolver, parent, "application/zip", name)
-            ?: throw IOException("Android would not make a file in the backup folder. Choose the folder again.")
+            ?: throw IOException("Couldn't create a file in the backup folder. Choose the folder again.")
         try {
-            (resolver.openOutputStream(doc) ?: throw IOException("The backup folder can’t be written to.")).use { write(context, db, it, prefs.backupPictures) }
+            (resolver.openOutputStream(doc) ?: throw IOException("Can't write to the backup folder. Choose the folder again.")).use { write(context, db, it, prefs.backupPictures) }
         } catch (e: Exception) {
             // A broken backup left in the folder would count among those kept, and push a good one out.
             runCatching { DocumentsContract.deleteDocument(resolver, doc) }
@@ -165,10 +165,10 @@ object Backup {
         if (prefs.gsmFile) {
             val lines = children.firstOrNull { it.name == LINES_FILE }?.uri
                 ?: DocumentsContract.createDocument(resolver, parent, "text/csv", LINES_FILE)
-                ?: throw IOException("Android would not make the lines file. Choose the folder again.")
+                ?: throw IOException("Couldn't create the GSM lines file. Choose the folder again.")
             // "wt": written whole each time; GSM's import adds only the lines it has not seen.
             val all = db.lines().all()
-            (resolver.openOutputStream(lines, "wt") ?: throw IOException("The lines file can’t be written to.")).bufferedWriter().use { exStaticCsv(all, it) }
+            (resolver.openOutputStream(lines, "wt") ?: throw IOException("Can't write to the GSM lines file. Choose the folder again.")).bufferedWriter().use { exStaticCsv(all, it) }
         }
         return children.firstOrNull { it.name == name }?.size ?: 0
     }

@@ -65,40 +65,40 @@ object SettingsIndex {
      * boxes, the wheel's tiles, the sources) points at the page it is reached from.
      */
     val ALL: List<SettingHit> = listOf(
-        page(Page.LANGUAGE, "Language", "The language you are learning", "japanese chinese korean spanish french german study learn"),
+        page(Page.LANGUAGE, "Language", "The language you're learning", "japanese chinese korean spanish french german study learn"),
         page(Page.PROFILES, "Profiles", "A language and settings of its own for each", "second language two languages switch change user account person share") {
-            setting("New profile", "Another language, starting with the settings you have now", "add create make")
-            setting("Quick tile", "A tile for each profile, to change to it from anywhere", "add to quick settings tile shade notification quick switch")
+            setting("New profile", "Another language, starting with your current settings", "add create make")
+            setting("Quick Settings tile", "A tile for each profile, to switch to it from anywhere", "quick tile add to quick settings shade notification quick switch")
             setting("Rename", "Call a profile what you like", "name")
         },
         page(Page.APPEARANCE, "Appearance", "Colours, light or dark, and sounds", "look style display") {
-            setting("Theme", "Light, dark, or the same as the system", "dark mode night black white")
+            setting("Theme", "Light, dark, or match system", "dark mode night black white")
             setting("Colours", "Pink, mono, amber, teal or purple", "colors color colour scheme palette accent")
             setting("Button sounds", "Buttons click when you press them", "click audio mute sfx")
             setting("Wheel and lookup sounds", "A tick as you move, a thock when you pick", "audio sfx mute tick click radial ring menu")
-            setting("Sound volume", "How loud LFG’s own sounds are", "audio loud quiet level sfx")
+            setting("Sound volume", "How loud LFG's own sounds are", "audio loud quiet level sfx")
         },
         page(Page.BACKUP, "Backup", "Back up, restore, and back up on a schedule", "save copy move new device") {
             setting("Back up now", "Lines, stats, the diary, recaps, waiting cards and settings, in one file", "backup save export")
-            setting("Restore", "Replaces what is here with a backup", "import load")
+            setting("Restore", "Replaces what's here with a backup", "import load")
             setting("Export lines", "A spreadsheet of every line: time, game, text and characters", "csv export excel sheet")
             setting("Lines file for GSM", "Keeps every line in a file GameSentenceMiner can import", "gamesentenceminer exstatic csv")
             setting("How often", "Automatic backup: off, daily or weekly", "auto schedule every day week")
             setting("Folder", "Where automatic backups go", "auto directory location cloud sync drive")
             setting("Keep", "Older automatic backups are deleted", "auto how many delete old last")
-            setting("Pictures", "Backups with or without the pictures of lines and diary entries", "images screenshots size include")
+            setting("Screenshots", "Backups with or without screenshots of lines and diary notes", "pictures images screenshots size include")
         },
         page(Page.TRANSLATION, "Translation", "Translate and explain lines with your OpenRouter key", "ai llm translate") {
-            setting("Translate", "When asked, or every line as it is read", "ai automatic auto explain")
+            setting("Translate", "When asked, or every line as it's read", "ai automatic auto explain")
             setting("OpenRouter key", "Kept on this device, and never in a backup", "api key ai openrouter token password")
             setting("Ask", "Questions about a game go to OpenRouter, which searches the web", "ai question chat web search")
             setting("Model", "Translates and explains lines, writes recaps and answers questions", "ai llm gpt claude gemini")
             setting("Into", "The language translations, explanations, recaps and answers are in", "english target")
-            setting("Lines before", "Sent with the line, so the answer knows who is speaking", "context history ai")
-            setting("Test the key", "Checks that your OpenRouter key works", "api ai check try")
+            setting("Lines before", "Sent with the line, so the answer knows who's speaking", "context history ai")
+            setting("Test key", "Checks that your OpenRouter key works", "api ai check try test the key")
         },
-        page(Page.DIARY_SETTINGS, "Diary", "When the model writes each day you played", "journal ai") {
-            setting("Write each day", "A title and a few sentences about each day you played, written by the model", "journal ai recap automatic")
+        page(Page.DIARY_SETTINGS, "Diary", "When the model summarises each day you played", "journal ai") {
+            setting("Auto-summarise each day", "AI writes a title and short summary for each day you played", "write each day journal ai recap automatic summarise summarize")
         },
         page(Page.DICTIONARIES, "Dictionaries", "Add, order and remove dictionaries", "dictionary yomitan yomichan jmdict jitendex") {
             setting("Add dictionary…", "Add a dictionary from a file on this device", "import install zip")
@@ -112,15 +112,18 @@ object SettingsIndex {
         },
         page(Page.ANKI, "Anki", "The note type and deck cards go to, and known words", "flashcards ankidroid srs mining") {
             setting("AnkiDroid", "Connect LFG to AnkiDroid, where cards go", "connect install permission flashcards")
-            setting("Note type", "The kind of note a card is made as", "model template fields kiku lapis senren")
-            setting("Deck", "The deck cards go to", "flashcards deck")
-            setting("Find again", "Looks for a Kiku, Lapis or Senren note type and the deck with most of its notes", "detect search refresh")
-            setting("Look in all of Anki", "Known words finds a word in any deck or note type", "known words mature learning colour every all decks note types")
-            setting("Your known words", "Words you know, pasted in, show as known with or without Anki", "known words list paste import vocabulary mature")
+            setting("Note type", "Pick any AnkiDroid note type for your cards", "model template fields custom kiku lapis senren basic")
+            setting("Deck", "Pick which AnkiDroid deck cards go to", "flashcards deck custom")
+            setting("Field mapping", "Choose which field each part of a card goes into", "map fields custom expression sentence picture audio glossary")
+            setting("Find automatically", "Looks for a Kiku, Lapis or Senren note type and the deck with most of its notes", "find again detect search refresh")
+            setting("Highlight known words", "Marks words in the game's text by their Anki card or your list", "known words highlight mark colour color overlay")
+            setting("Check all AnkiDroid decks", "Known words checks any deck or note type", "look in all of anki known words mature learning colour every all decks note types")
+            setting("Your known words", "Words you know, pasted in, show as known with or without AnkiDroid", "known words list paste import vocabulary mature")
         },
         page(Page.CONTROLS, "Controls", "The lookup shortcut, whole words or characters, and where the entry shows", "controller gamepad pad buttons") {
             setting("Lookup shortcut", "One button starts and stops lookup", "hotkey button l3 r3 select start bind")
-            setting("Or two buttons together", "A pair of buttons for lookup, which the game gets too", "hotkey shortcut combo l1 r1 l2 r2 l3 r3 select start")
+            setting("Or two buttons together", "A pair of buttons for lookup, which the game still receives", "hotkey shortcut combo l1 r1 l2 r2 l3 r3 select start")
+            setting("Custom shortcut", "Bind any other controller button or pair", "hotkey button paddle m1 m2 bind press custom")
             setting("Stick and D-pad", "Which goes word by word, and which a character at a time", "dpad joystick analog cursor move")
             setting("Tap a word", "When a tap on a game's text looks the word up", "touch touchscreen finger")
             setting("Add card button", "Which face button adds the card; the other one closes", "a b swap confirm cancel nintendo xbox")
@@ -128,36 +131,37 @@ object SettingsIndex {
             setting("Japanese characters only", "The cursor and a tap land only on kana and kanji", "skip digits numbers latin letters english")
             setting("Lines on the other screen", "On a two-screen handheld, the other screen lists the game's lines", "dual second display two screens")
             setting("LFG on the second screen", "On a two-screen handheld, LFG's own pages open on the second screen", "dual display two screens")
-            setting("Dictionary entry", "A popup beside the word over the game, or on the lines' screen", "definition where place dual two screens")
-            setting("Popup see-through", "How much of the game shows through the popup over it", "transparent transparency opacity")
+            setting("Dictionary entry", "A popup beside the word over the game, or on the other screen", "definition where place dual two screens")
+            setting("Popup transparency", "How much of the game shows through the popup", "see-through transparent opacity")
         },
-        page(Page.WHEEL, "Wheel", "Its tiles, the wheels inside it, and how it opens and is pointed at", "radial menu ring") {
-            setting("Wheel for", "A game can have its own wheel. Others use the shared one.", "each per game all shared")
-            setting("Whose wheel", "The game whose wheel you are changing", "choose game shared")
-            setting("Edit wheel…", "Its tiles, and the wheels inside it", "slices actions add remove change furigana known words")
-            setting("Copy wheel", "Save the wheel as a file, or load one saved before", "export import share save load")
-            setting("Reset wheel", "Back to the wheel LFG starts with", "default restore undo")
+        page(Page.WHEEL, "Wheel", "Its slices, sub-wheels, and how it opens and points", "radial menu ring") {
+            setting("Wheel scope", "Share one wheel, or customise per game", "wheel for each per game all shared")
+            setting("Editing wheel", "The game whose wheel you're editing", "whose wheel choose game shared")
+            setting("Edit wheel…", "Its slices, and the sub-wheels inside it", "tiles actions add remove change furigana known words")
+            setting("Import and export", "Save a wheel to a file, or load one saved before", "copy wheel share save load")
+            setting("Reset wheel", "Restore the default wheel", "default restore undo")
             setting("Lookup shortcut", "Tap for lookup, hold for the wheel. Set in Controls.", "hotkey button open")
-            setting("Hold for the wheel", "How long the shortcut is held before the wheel opens", "delay time long press")
-            setting("Open wheels while held", "Pointing at a wheel tile opens it at once", "inside nested")
-            setting("D-pad", "Point at a slice, or step round the wheel", "dpad direction")
-            setting("Stick reach", "How far the stick is pushed before it points", "dead zone deadzone joystick analog sensitivity")
-            setting("Vibrate on each slice", "A tick is felt for each slice pointed at", "vibration haptic rumble buzz tick")
+            setting("Hold for the wheel", "How long to hold the shortcut before the wheel opens", "delay time long press")
+            setting("Open sub-wheels while holding", "Pointing at a sub-wheel slice opens it straight away", "open wheels while held inside nested")
+            setting("D-pad", "Point directly at a slice, or step through the wheel", "dpad direction")
+            setting("Stick reach", "How far to tilt the stick before it selects", "dead zone deadzone joystick analog sensitivity")
+            setting("Vibrate on each slice", "Feel a tick for each slice pointed at", "vibration haptic rumble buzz tick")
             setting("Start on the last pick", "Each wheel opens pointing at the slice picked last", "remember")
-            setting("Wheel after a pick", "Close, or stay open to pick again", "keep open")
+            setting("Wheel after a pick", "Close, or stay open to pick another quick action", "keep open")
             setting("Slices", "Names and icons, or icons only", "labels text")
-            setting("Wheel size", "Makes the whole wheel bigger or smaller", "scale big small")
+            setting("Wheel size", "Scales the whole wheel bigger or smaller", "scale big small")
             setting("Dim the game", "How dark the game is behind the wheel", "darken background")
         },
         page(Page.RECOGNITION, "Text recognition", "ScreenAI, which reads the screen", "ocr reader") {
-            setting("ScreenAI", "Reads the text on the screen. Downloaded here.", "ocr download google")
-            setting("Leave out menus and labels", "They stay tappable, but out of Lines, the stats and recaps", "ocr interface hud filter hide")
+            setting("ScreenAI", "Reads the text on screen. Downloaded here.", "ocr download google")
+            setting("Leave out menus and labels", "They stay tappable, but out of Lines, stats and recaps", "ocr interface hud filter hide")
+            setting("Show furigana", "Readings over kanji in games", "furigana ruby reading kanji overlay")
         },
-        page(Page.GAMES, "Games and apps", "Rename one, choose when it is read", "game app list") {
+        page(Page.GAMES, "Games and apps", "Rename games, choose when apps are read", "game app list") {
             setting("Rename", "Give a game or an app another name", "title name rename game")
             setting("Read this app", "Automatic, on demand, always or never", "stop ignore off disable block")
-            setting("Profile", "The profile LFG changes to when a game is played", "per game automatic switch language")
-            setting("Boxes", "Draw the dialogue box, and only what is in it is read", "dialogue box draw region area text ocr always read continuous second subtitles")
+            setting("Profile", "The profile LFG switches to when a game is played", "per game automatic switch language")
+            setting("Boxes", "Draw the dialogue box so only what's inside is read", "dialogue box draw region area text ocr always read continuous second subtitles")
             setting("Character names", "Link a game to its visual novel on VNDB", "vn cast search")
         },
         page(Page.GAME_NAMES, "Game names", "Which game is open in an emulator: Cocoon, ES-DE, RetroArch, Eden and Steam", "emulator launcher front-end frontend") {
@@ -167,41 +171,42 @@ object SettingsIndex {
             setting("Eden", "For Switch games started from Eden itself", "emulator yuzu")
             setting("Steam profile", "Your SteamID64, profile link, or custom profile name", "account droiddeck gamenative winlator pc")
             setting("Web API key", "From steamcommunity.com/dev/apikey. Kept on this device, and never in a backup.", "steam password droiddeck gamenative winlator")
-            setting("Ask Steam", "Asks Steam what you are playing now", "test check try")
+            setting("Test Steam", "Checks what Steam says you're playing now", "ask steam test check try")
         },
-        page(Page.CHARACTER_NAMES, "Character names", "A visual novel's cast from VNDB, so its names look up as its characters", "vn people") {
-            setting("Your games", "Choose the visual novel you are reading by hand", "vn manual link search choose pick add vndb")
-            setting("Find visual novels by themselves", "By Steam ID or title, then asked over the game", "automatic auto link ask")
+        page(Page.CHARACTER_NAMES, "Character names", "A visual novel's cast from VNDB, for character lookups in that game", "vn people") {
+            setting("Your games", "Choose the visual novel you're reading by hand", "vn manual link search choose pick add vndb")
+            setting("Find visual novels automatically", "By Steam ID or title, then asked over the game", "automatic auto link ask by themselves")
             setting("Names with honorifics", "さん, くん and about 270 more endings look up as one word", "san kun chan sama suffix")
             setting("Show spoilers", "Descriptions and traits VNDB marks as spoilers", "hide")
         },
         page(Page.MEDIA, "Sound and pictures", "Sentence audio, spoken lines and animated pictures", "media image screenshot") {
-            setting("Sentence audio", "The voice in the game's sound, added to the card", "record recording voice microphone")
-            setting("This session", "Whether LFG is listening to game sound, and a button to start", "record recording audio")
+            setting("Sentence audio", "The voice in the game's audio, added to the card", "record recording voice microphone")
+            setting("This session", "Whether LFG is recording game audio, and a button to start", "record recording audio")
             setting("Spoken line", "Android's voice reads the line onto cards with no voice from the game", "tts text to speech audio")
-            setting("Animated picture", "A short moving picture on the card, instead of a still", "gif video animation screenshot")
-            setting("Trim black bars", "A card's picture is cut to the game, without the black round it", "crop letterbox borders screenshot")
+            setting("Animated picture", "A short moving clip on the card, instead of a still", "gif video animation screenshot")
+            setting("Trim black bars", "Crops card screenshots to the game, without the black bars", "crop letterbox borders screenshot")
         },
         page(Page.APPS, "Other apps", "Read browsers, chat and ebooks when you ask", "browser chat ebook book manga video subtitles") {
             setting("LFG button", "A small button over other apps. Tap it to read the screen.", "floating bubble overlay")
-            setting("Keep lines from apps", "Keeps the lines read in other apps, as a game's are", "privacy private history save chat mail")
-            setting("Apps in reading time", "Lines kept from apps count towards reading time, the goals and the widgets", "stats count")
+            setting("Keep lines from apps", "Saves lines read in other apps, like a game's", "privacy private history save chat mail")
+            setting("Apps in reading time", "Lines kept from apps count towards reading time, goals and widgets", "stats count")
         },
         page(Page.PRACTICE, "Tutorial", "Practise a lookup, a card and the wheel without a game", "practice practise help how onboarding setup"),
-        page(Page.STORAGE, "Storage", "What LFG keeps, and how long screens are kept", "space disk size memory full") {
-            setting("Keep screens", "How long the whole screen saved with each line is kept", "screenshots pictures delete days week month always")
-            setting("Clean up now", "Deletes the screens kept longer than that", "free space delete clear")
+        page(Page.STORAGE, "Storage", "What LFG keeps, and how long screenshots are kept", "space disk size memory full") {
+            setting("Keep screenshots", "How long full screenshots saved with each line are kept", "keep screens pictures delete days week month always")
+            setting("Clean up now", "Deletes screenshots older than that", "free space delete clear")
+            setting("Only on Wi-Fi", "Wait for Wi-Fi for dictionaries, updates and offline translation", "wifi wi-fi metered mobile data cellular downloads")
         },
-        page(Page.DIALOGUE, "Help improve LFG", "Keep screens of dialogue, and send them to train a better reader", "contribute training samples ocr") {
-            setting("Save full dialogue", "Every new line of a game's dialogue: its whole screen, and the text LFG read from it", "samples training keep")
-            setting("Send…", "Opens your mail app with every saved screen in one zip", "email share")
-            setting("Join the Discord", "Where to send a zip too big for mail", "community chat")
-            setting("Delete all", "Deletes every saved screen of dialogue", "clear remove")
+        page(Page.DIALOGUE, "Help improve LFG", "Save dialogue screenshots and share them to train a better reader", "contribute training samples ocr") {
+            setting("Save dialogue screenshots", "Saves each new line of game dialogue with its screenshot", "save full dialogue samples training keep")
+            setting("Send…", "Opens your email app with every saved screenshot in one zip", "email share")
+            setting("Join the Discord", "Where to share a zip too big for email", "community chat")
+            setting("Delete all", "Deletes every saved dialogue screenshot", "clear remove")
         },
         page(Page.HELP, "Help and diagnostics", "A report to send with a bug, or after a first run on a new device", "problem issue crash log debug support about") {
-            setting("Get updates", "Fetches new versions of LFG by itself", "update upgrade new version release automatic download install")
-            setting("Version", "The LFG installed, and a look for a newer one", "update upgrade new version release check now install about")
-            setting("Copy", "Copies the report, to paste with what happened", "bug log clipboard")
+            setting("Get updates", "Downloads new versions of LFG automatically", "update upgrade new version release automatic download install")
+            setting("Version", "Your installed version of LFG, and a check for newer ones", "update upgrade new version release check now install about")
+            setting("Copy", "Copies the report to paste with what happened", "bug log clipboard")
             setting("Share…", "Sends the report with another app", "bug log send")
         },
         page(Page.GOALS, "Reading goals", "How much to read, and how many cards to make, each day", "daily goal target streak") {
@@ -296,8 +301,6 @@ fun SettingsSearchResults(hits: List<SettingHit>, onOpen: (Page) -> Unit) {
         return
     }
     for (hit in hits) {
-        // A page says what is on it; a setting says which page it is on first.
-        // Kept short: a setting says only which page it is on.
-        Card(hit.name, if (hit.name == hit.pageName) "Page" else hit.pageName, onClick = { onOpen(hit.page) })
+        Card(hit.name, if (hit.name == hit.pageName) "Page · ${hit.detail}" else "${hit.pageName} · ${hit.detail}", onClick = { onOpen(hit.page) })
     }
 }

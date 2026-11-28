@@ -104,5 +104,9 @@ class SettingsSearchTest {
         assertTrue("Language" in names("korean"))
         assertTrue("Button sounds" in names("mute"))
         assertTrue("Tutorial" in names("practice"))
+        assertTrue("Only on Wi-Fi" in names("wifi"))
+        assertTrue("Show furigana" in names("furigana"))
+        assertTrue("Highlight known words" in names("known words"))
+        assertTrue("Custom shortcut" in names("paddle"))
     }
 }

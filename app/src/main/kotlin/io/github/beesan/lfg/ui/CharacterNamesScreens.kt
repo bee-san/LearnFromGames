@@ -91,20 +91,20 @@ fun GameNamesRow(game: Game, installed: InstalledDictionary?, build: CharacterNa
                     is CharacterNames.Build.Running -> {
                         if (build.total > 0) Progress(build.done.toFloat() / build.total)
                         Text(
-                            build.stage + (if (build.total > 0) " · ${build.done} of ${build.total}" else "") + ". It carries on while you play.",
+                            build.stage + (if (build.total > 0) " · ${build.done} of ${build.total}" else "") + " · carries on while you play",
                             color = Lfg.Dim, fontSize = 13.sp,
                         )
                     }
                     is CharacterNames.Build.Failed -> Text(build.reason, color = Lfg.Dim, fontSize = 13.sp)
                     null -> Text(
-                        how + (installed?.let { " · %,d entries".format(it.terms) } ?: " · not built yet"),
+                        how + (installed?.let { if (it.terms == 1L) " · 1 entry" else " · %,d entries".format(it.terms) } ?: " · not built yet"),
                         color = Lfg.Dim, fontSize = 13.sp,
                     )
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     when (build) {
                         is CharacterNames.Build.Running -> LfgButton("Stop", { actions.onStop(vn) })
-                        is CharacterNames.Build.Failed -> LfgButton("Try now", { actions.onBuild(vn) }, primary = true)
+                        is CharacterNames.Build.Failed -> LfgButton("Try again", { actions.onBuild(vn) }, primary = true)
                         null -> LfgButton(if (installed == null) "Build" else "Update", { actions.onBuild(vn) })
                     }
                     LfgButton("Change…", { actions.onSearch(game) })
@@ -112,13 +112,13 @@ fun GameNamesRow(game: Game, installed: InstalledDictionary?, build: CharacterNa
                 }
             }
             game.vndb == Game.VNDB_NONE -> {
-                Text("None. You said this is not a visual novel.", color = Lfg.Dim, fontSize = 13.sp)
+                Text("None. You marked this as not a visual novel.", color = Lfg.Dim, fontSize = 13.sp)
                 LfgButton("Search…", { actions.onSearch(game) })
             }
             game.vndbSuggested.isNotEmpty() -> {
                 val suggested = game.vndbSuggested
                 Text("${actions.title(suggested) ?: suggested} · VNDB $suggested", color = Lfg.Text, fontSize = 14.sp)
-                Text("Only the title matched, so LFG did not link it by itself. This game may not be a visual novel.", color = Lfg.Dim, fontSize = 13.sp)
+                Text("Only the title matched, so LFG didn't link it automatically. This game may not be a visual novel.", color = Lfg.Dim, fontSize = 13.sp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LfgButton("Use it", { actions.onAccept(game) }, primary = true)
                     LfgButton("Search…", { actions.onSearch(game) })
@@ -126,7 +126,7 @@ fun GameNamesRow(game: Game, installed: InstalledDictionary?, build: CharacterNa
                 }
             }
             else -> {
-                Text("For visual novels: each character's name looks up as that character.", color = Lfg.Dim, fontSize = 13.sp)
+                Text("For visual novels: look up any character's name to see their profile.", color = Lfg.Dim, fontSize = 13.sp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LfgButton("Search…", { actions.onSearch(game) })
                     LfgButton("Not a visual novel", { actions.onDecline(game) })
@@ -171,9 +171,9 @@ fun VnSearchScreen(
         )
         LfgButton(if (search.searching) "Searching…" else "Search", { onSearch(query) }, primary = true, enabled = !search.searching && query.isNotBlank())
     }
-    Text("A title, a VNDB link, or an ID such as v17.", color = Lfg.Dim, fontSize = 13.sp)
+    Text("Enter a title, VNDB link, or ID such as v17.", color = Lfg.Dim, fontSize = 13.sp)
     search.error?.let { Text(it, color = Lfg.Error, fontSize = 14.sp) }
-    if (search.searched && search.results.isEmpty() && search.error == null) Text("Nothing on VNDB by that name.", color = Lfg.Dim, fontSize = 14.sp)
+    if (search.searched && search.results.isEmpty() && search.error == null) Text("No matching visual novels found on VNDB.", color = Lfg.Dim, fontSize = 14.sp)
     val linked = game?.linkedVn
     for (result in search.results) {
         val shape = RoundedCornerShape(8.dp)
@@ -198,7 +198,7 @@ fun VnSearchScreen(
         }
     }
     Text(
-        "LFG never changes a visual novel you chose. Choosing one builds its names on this device from VNDB.",
+        "LFG never changes a visual novel you've chosen. Picking one builds its character dictionary on this device from VNDB.",
         color = Lfg.Dim, fontSize = 13.sp,
     )
     if (game != null && game.vndb != Game.VNDB_NONE) LfgButton("Not a visual novel", onDecline)
@@ -215,9 +215,9 @@ fun CharacterNamesScreen(
     onChange: ((Prefs) -> Prefs) -> Unit,
     onBack: () -> Unit,
 ) = Page("Character names", onBack) {
-    Hint("A visual novel's cast from VNDB, for that game's lookups")
+    Hint("A visual novel's cast from VNDB, for character lookups in that game")
     Group("Your games") {
-        if (games.isEmpty()) Hint("Games show here once played")
+        if (games.isEmpty()) Hint("Games appear here once played")
         for (game in games) {
             val vn = game.linkedVn
             val detail = when {
@@ -233,7 +233,7 @@ fun CharacterNamesScreen(
         }
     }
     Group("Visual novels") {
-        Card("Find visual novels by themselves", "By Steam ID or title, then asked over the game") {
+        Card("Find visual novels automatically", "By Steam ID or title, then asked over the game") {
             Switch(prefs.namesAuto) { v -> onChange { it.copy(namesAuto = v) } }
         }
         Card("Names with honorifics", "七瀬さん as one word · bigger dictionary") {
@@ -243,7 +243,7 @@ fun CharacterNamesScreen(
             Switch(prefs.namesSpoilers) { v -> onChange { it.copy(namesSpoilers = v) } }
         }
     }
-    Hint("A change rebuilds names next time you play")
+    Hint("Changes rebuild character names next time you play")
 }
 
 @Composable

@@ -150,7 +150,7 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
     /** The game the account in Settings is playing, or null; throws with a message to show. */
     private fun steamPlaying(p: Prefs): Named? {
         if (p.steamKey.isBlank() || p.steamAccount.isBlank()) return null
-        val id = resolve(p) ?: throw IOException("Steam knows no profile called “${p.steamAccount.trim()}”.")
+        val id = resolve(p) ?: throw IOException("Couldn't find a Steam profile named \"${p.steamAccount.trim()}\".")
         return Steam.playing(get(Steam.summariesUrl(p.steamKey, id)))
     }
 
@@ -171,8 +171,8 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
         try {
             when (val code = connection.responseCode) {
                 200 -> return connection.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
-                401, 403 -> throw IOException("Steam turned the key down. Check it at steamcommunity.com/dev/apikey.")
-                else -> throw IOException("Steam answered $code. Try again later.")
+                401, 403 -> throw IOException("Steam rejected the API key. Check it at steamcommunity.com/dev/apikey.")
+                else -> throw IOException("Steam returned an error ($code). Try again later.")
             }
         } finally {
             connection.disconnect()
@@ -188,11 +188,11 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
             steamId = null
             val playing = steamPlaying(p)
             steamNow = playing
-            if (playing != null) "Steam says you are playing ${playing.title}." else "Steam can see the profile; it is not in a game now."
+            if (playing != null) "Steam says you're playing ${playing.title}." else "Steam found the profile, but it isn't in a game right now."
         } catch (e: IOException) {
-            e.message ?: "Steam could not be reached."
+            e.message ?: "Couldn't reach Steam."
         } catch (e: Exception) {
-            "Steam’s answer made no sense: ${e.message}"
+            "Couldn't read Steam's response."
         }
     }
 
@@ -202,7 +202,7 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
         try {
             when (source) {
                 CocoonLog.SOURCE -> folder(p.cocoonFolder)?.let { f ->
-                    lastLaunch(cocoon(f), "No $LOG_NAME here yet. Start a game from Cocoon, or choose the folder that holds Cocoon's files.")
+                    lastLaunch(cocoon(f), "No $LOG_NAME here yet. Start a game from Cocoon, or choose Cocoon's folder.")
                 }
                 EsdeLog.SOURCE -> folder(p.esdeFolder)?.let { f ->
                     lastLaunch(esde(f), "No logs/es_log.txt with a game in it. Choose the ES-DE folder, and start a game from ES-DE.")
@@ -215,14 +215,14 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
                     val times = f.find(Eden.PLAY_TIME)?.let { Eden.playTimes(f.bytes(it, MAX_BYTES)) }
                     when {
                         names.isNotEmpty() -> "Last loaded: ${names.last().second}"
-                        times != null -> "Play times for ${times.size} games; no names until Eden opens one."
+                        times != null -> "Play times for ${times.size} ${if (times.size == 1) "game" else "games"}; names appear once Eden opens one."
                         else -> "Neither play_time nor log here. Choose Eden in the file picker's side menu."
                     }
                 }
                 else -> null
             } ?: "No folder chosen."
         } catch (e: Exception) {
-            "This folder can't be read any more. Choose it again."
+            "Can't read this folder any more. Choose it again."
         }
     }
 
