@@ -57,10 +57,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private val model: MainViewModel by viewModels()
+    internal val model: MainViewModel by viewModels()
 
     /** A page asked for from outside: a widget opens Stats. */
-    private val requested = MutableStateFlow<Page?>(null)
+    internal val requested = MutableStateFlow<Page?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -863,101 +863,11 @@ class MainActivity : ComponentActivity() {
         take(intent)
     }
 
-    /**
-     * On a two-screen handheld the app's pages belong on the second screen:
-     * the first is the game's. Started on the first (a launcher there, a
-     * widget), the app starts itself again on the other and this one goes.
-     * Moved while showing (the handheld's swap-screens), it is left where it is put.
-     */
-    private fun toSecondScreen(): Boolean {
-        // Asked once for each start: if the other screen sends it back here, here it stays.
-        if (intent?.getBooleanExtra(EXTRA_MOVED, false) == true) return false
-        if (!(application as io.github.beesan.lfg.App).settings.prefs.value.appOnSecondScreen) return false
-        val here = display?.displayId ?: return false
-        if (here != android.view.Display.DEFAULT_DISPLAY) return false
-        val other = getSystemService(android.hardware.display.DisplayManager::class.java).displays.firstOrNull {
-            it.displayId != here && it.state != android.view.Display.STATE_OFF && it.flags and android.view.Display.FLAG_PRIVATE == 0
-        } ?: return false
-        val again = Intent(intent).setClass(this, MainActivity::class.java).putExtra(EXTRA_MOVED, true)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
-        return try {
-            // The one task is carried to the other screen, with this page in it.
-            startActivity(again, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(other.displayId).toBundle())
-            false
-        } catch (_: Exception) {
-            // The other screen will not take it: the page stays where it is.
-            false
-        }
-    }
-
     /** The diary entry's page was opened from over a game: saving or leaving it goes back to the game's lines. */
-    private var noteFromGame = false
-
-    private fun diaryToday(): java.time.LocalDate =
-        io.github.beesan.lfg.core.ReadingStats.dayOf(System.currentTimeMillis() / 1000.0, java.time.ZoneId.systemDefault())
-
-    /** The entry's picture, with [words] written on it, handed to whatever app is picked to share it with. */
-    private fun shareEntry(entry: io.github.beesan.lfg.data.Note, picture: String?, words: Postcard.Words) {
-        lifecycleScope.launch {
-            val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val dir = java.io.File(cacheDir, "share").apply { mkdirs() }
-                // One at a time: the last one shared is all that is kept.
-                dir.listFiles()?.forEach { it.delete() }
-                val out = java.io.File(dir, "lfg-diary-${entry.id}-${System.currentTimeMillis()}.jpg")
-                val card = Postcard.render(Postcard.decode(picture), words)
-                out.outputStream().use { card.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
-                out
-            }
-            val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
-            val send = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            send.clipData = android.content.ClipData.newRawUri("", uri)
-            open(Intent.createChooser(send, "Share note"))
-        }
-    }
+    internal var noteFromGame = false
 
     /** A line's page was opened from over a game to write a question on: leaving it goes back to the game's lines. */
-    private var askFromGame by mutableStateOf(false)
-
-    private fun take(intent: Intent?) {
-        if (intent?.action == ACTION_STATS) requested.value = Page.STATS
-        // A page picked on the wheel over a game.
-        if (intent?.action == ACTION_OPEN) {
-            val game = intent.getStringExtra(EXTRA_GAME).orEmpty()
-            when (intent.getStringExtra(EXTRA_PAGE)) {
-                PAGE_STATS -> requested.value = Page.STATS
-                PAGE_SETTINGS -> requested.value = Page.SETTINGS
-                // A game's characters are on its row of Games and apps: the visual novel it is, and its names.
-                PAGE_NAMES -> requested.value = Page.GAMES
-                PAGE_SEARCH -> {
-                    model.search("")
-                    model.searchFresh.value++
-                    requested.value = Page.SEARCH
-                }
-                // Today's page of the game; with nothing kept of it today, the shelf.
-                PAGE_DIARY -> model.diary.openWidgetDay(game, diaryToday().toEpochDay()) { found ->
-                    requested.value = if (found) Page.DIARY_DAY else Page.DIARY
-                }
-            }
-        }
-        askFromGame = false
-        if (intent?.action == ACTION_ASK_LINE) {
-            model.askFromGame(intent.getStringExtra(EXTRA_LINE)) { found ->
-                askFromGame = found
-                if (found) requested.value = Page.LINE
-            }
-        }
-        noteFromGame = intent?.action == ACTION_NOTE
-        if (noteFromGame) {
-            model.diary.writeOn(intent?.getStringExtra(EXTRA_LINE), intent?.getStringExtra(EXTRA_GAME))
-            requested.value = Page.DIARY_WRITE
-        }
-        if (intent?.action == ACTION_DIARY_DAY) {
-            // The widget's day; a day that is gone opens the shelf instead.
-            model.diary.openWidgetDay(intent.getStringExtra(EXTRA_GAME).orEmpty(), intent.getLongExtra(EXTRA_DAY, 0)) { found ->
-                requested.value = if (found) Page.DIARY_DAY else Page.DIARY
-            }
-        }
-    }
+    internal var askFromGame by mutableStateOf(false)
 
     /**
      * The service hears every press as the answer to "Pick your LFG button" only while this page has the
@@ -974,85 +884,7 @@ class MainActivity : ComponentActivity() {
         Updates.inFront(applicationContext)
     }
 
-    /** Android's own page, opened at this app's entry so the path is switch, then Allow. */
-    private fun openAccessibilitySettings() {
-        model.awaitService()
-        val component = ComponentName(this, LfgAccessibilityService::class.java).flattenToString()
-        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-            .putExtra(":settings:fragment_args_key", component)
-            .putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", component) })
-        open(intent)
-    }
-
-    private fun openAppInfo() =
-        open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-
-    private fun openAnkiDroidListing() {
-        if (!open(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${AnkiBridge.ANKIDROID_PACKAGE}")))) {
-            open(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ankidroid/Anki-Android/releases/latest")))
-        }
-    }
-
-    private fun copyReport(report: String) {
-        val clipboard = getSystemService(android.content.ClipboardManager::class.java)
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("LFG diagnostics", report))
-        // Android 13 and later show their own notice of what was copied.
-        if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT).show()
-    }
-
-    private fun shareReport(report: String) {
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_SUBJECT, "LFG diagnostics")
-            .putExtra(Intent.EXTRA_TEXT, report)
-        open(Intent.createChooser(send, "Send the report"))
-    }
-
-    /** Hands the zip of kept dialogue to a mail app, addressed and titled. */
-    private fun sendDialogue(zip: java.io.File) {
-        val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", zip)
-        val send = Intent(Intent.ACTION_SEND).setType("application/zip")
-            .putExtra(Intent.EXTRA_EMAIL, arrayOf(DialogueSamples.EMAIL))
-            .putExtra(Intent.EXTRA_SUBJECT, "LFG dialogue screenshots")
-            .putExtra(Intent.EXTRA_TEXT, "Screenshots of game dialogue saved by LFG, with the text read from each, to help train a better reader.")
-            .putExtra(Intent.EXTRA_STREAM, uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        send.clipData = android.content.ClipData.newRawUri("", uri)
-        open(Intent.createChooser(send, "Send dialogue screenshots"))
-    }
-
-    private fun open(intent: Intent): Boolean = try {
-        startActivity(intent)
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    }
-
-    /**
-     * Asks Android to put [profile]'s tile in the quick settings: it shows its own question, and [said] hears
-     * what came of it. The tile is the one already kept for the profile ([io.github.beesan.lfg.capture.ProfileTile]).
-     */
-    private fun addProfileTile(profile: io.github.beesan.lfg.Profile, said: (String?) -> Unit) {
-        val bar = getSystemService(android.app.StatusBarManager::class.java)
-        val tile = android.content.ComponentName(this, io.github.beesan.lfg.capture.ProfileTile.of(profile.slot))
-        val icon = android.graphics.drawable.Icon.createWithResource(this, io.github.beesan.lfg.R.drawable.ic_tile_profile)
-        runCatching {
-            bar.requestAddTileService(tile, profile.shown, icon, mainExecutor) { result ->
-                said(
-                    when (result) {
-                        android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "${profile.shown} added to Quick Settings."
-                        android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "${profile.shown} is already in Quick Settings."
-                        android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> null
-                        else -> ADD_TILE_BY_HAND
-                    },
-                )
-            }
-        }.onFailure { said(ADD_TILE_BY_HAND) }
-    }
-
     companion object {
-        /** Android would not add a profile's tile when asked: where it can be added by hand. */
-        private const val ADD_TILE_BY_HAND = "Couldn't add the tile automatically. Edit Quick Settings and drag \"LFG profile\" in."
-
         const val ACTION_STATS = "io.github.beesan.lfg.action.STATS"
 
         /** A diary entry written from over a game: [EXTRA_LINE] is the line's id, and [EXTRA_GAME] the game's, for a note on no kept line. */
@@ -1075,6 +907,6 @@ class MainActivity : ComponentActivity() {
         const val PAGE_SEARCH = "search"
         const val PAGE_SETTINGS = "settings"
         const val PAGE_DIARY = "diary"
-        private const val EXTRA_MOVED = "moved"
+        internal const val EXTRA_MOVED = "moved"
     }
 }

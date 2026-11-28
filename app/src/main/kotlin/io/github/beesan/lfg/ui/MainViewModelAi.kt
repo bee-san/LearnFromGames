@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.beesan.lfg.ui
+
+import androidx.lifecycle.viewModelScope
+import io.github.beesan.lfg.Prefs
+import io.github.beesan.lfg.ask.OpenRouter
+import io.github.beesan.lfg.ask.Recap
+import io.github.beesan.lfg.ask.Translator
+import io.github.beesan.lfg.data.RecapRow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+
+/* AI features on [MainViewModel]: line translation, line explanations, game Q&A and recaps. */
+
+fun MainViewModel.translateLine() {
+    val line = opened ?: return
+    if (_translation.value.busy) return
+    _translation.update { it.copy(busy = true, error = null) }
+    viewModelScope.launch {
+        val answer = try {
+            MainViewModel.TranslationState(app.translator.translate(line))
+        } catch (e: OpenRouter.Failure) {
+            MainViewModel.TranslationState(_translation.value.text, error = e.message)
+        }
+        // Another line may have been opened while this one was translated.
+        if (opened?.id == line.id) _translation.value = answer
+    }
+}
+
+/** Explains the open line, in place of any explanation and questions it has. */
+fun MainViewModel.explainLine() {
+    val line = opened ?: return
+    if (_explanation.value.busy) return
+    _explanation.update { it.copy(busy = true, error = null, asking = null, askError = null) }
+    viewModelScope.launch {
+        val answer = try {
+            MainViewModel.ExplainState(app.explainer.explain(line))
+        } catch (e: OpenRouter.Failure) {
+            MainViewModel.ExplainState(_explanation.value.talk, error = e.message)
+        }
+        // Another line may have been opened while this one was asked about.
+        if (opened?.id == line.id) _explanation.value = answer
+    }
+}
+
+/** Asks [question] about the open line, after its explanation. */
+fun MainViewModel.askLine(question: String) {
+    val line = opened ?: return
+    val asked = question.trim()
+    val now = _explanation.value
+    if (asked.isEmpty() || now.busy || now.talk == null || (now.asking != null && now.askError == null)) return
+    _explanation.update { it.copy(asking = asked, askError = null) }
+    viewModelScope.launch {
+        val answer = try {
+            MainViewModel.ExplainState(app.explainer.ask(line, asked))
+        } catch (e: OpenRouter.Failure) {
+            _explanation.value.copy(askError = e.message)
+        }
+        if (opened?.id == line.id) _explanation.value = answer
+    }
+}
+
+/**
+ * A line opened from over a game to have a question written about it: [lineId]'s page, or nothing
+ * when the line is gone.
+ */
+fun MainViewModel.askFromGame(lineId: String?, then: (Boolean) -> Unit) {
+    viewModelScope.launch {
+        val line = lineId?.let { id -> withContext(Dispatchers.IO) { app.database.lines().byId(id) } }
+        if (line != null) openLine(line)
+        then(line != null)
+    }
+}
+
+/** The key was changed: what was said of the old one is not true of it. */
+fun MainViewModel.forgetKeyTest() {
+    _keyTest.value = null
+}
+
+/** Settings › Translation's change: a new key or model forgets the test of the old one. */
+fun MainViewModel.updateTranslation(change: (Prefs) -> Prefs) {
+    val before = app.settings.prefs.value
+    updatePrefs(change)
+    val after = change(before)
+    if (after.openRouterKey != before.openRouterKey || after.model != before.model) forgetKeyTest()
+}
+
+fun MainViewModel.testKey() {
+    _keyTest.value = true to "Testing OpenRouter…"
+    viewModelScope.launch {
+        val p = app.settings.prefs.value
+        val said = try {
+            val answer = OpenRouter.ask(p.openRouterKey, p.model, Translator.system(p.translateInto), Translator.prompt("", emptyList(), TEST_LINE))
+            true to "Works: 「$TEST_LINE」 → “$answer”"
+        } catch (e: OpenRouter.Failure) {
+            false to (e.message ?: "")
+        }
+        // The key or the model changed while it was asked: this is not what the new one would say.
+        val now = app.settings.prefs.value
+        _keyTest.value = if (now.openRouterKey == p.openRouterKey && now.model == p.model) said else null
+    }
+}
+
+/** Ask opens on the game read last. */
+fun MainViewModel.openAsk() = askGame(lines.value.firstOrNull()?.gameId ?: games.value.firstOrNull()?.id)
+
+fun MainViewModel.askGame(gameId: String?) {
+    _asking.value = MainViewModel.AskState(gameId)
+    if (gameId == null) return
+    viewModelScope.launch {
+        val history = app.database.questions().recent(gameId)
+        _asking.update { if (it.gameId == gameId) it.copy(history = history) else it }
+    }
+}
+
+fun MainViewModel.ask(question: String, withScreen: Boolean) {
+    val gameId = _asking.value.gameId ?: return
+    if (_asking.value.busy || question.isBlank()) return
+    val name = games.value.firstOrNull { it.id == gameId }?.title.orEmpty()
+    _asking.update { it.copy(busy = true, error = null) }
+    viewModelScope.launch {
+        val error = try {
+            app.asker.ask(gameId, name, question, withScreen)
+            null
+        } catch (e: OpenRouter.Failure) {
+            e.message
+        }
+        val history = app.database.questions().recent(gameId)
+        _asking.update { if (it.gameId == gameId) it.copy(history = history, busy = false, error = error) else it }
+    }
+}
+
+/** Recap opens on the game read last, and writes the story on when something has been read since the kept recap. */
+fun MainViewModel.openRecap() = recapGame(lines.value.firstOrNull()?.gameId ?: games.value.firstOrNull()?.id)
+
+private fun MainViewModel.writingRecap(gameId: String) = recapsWriting[gameId]?.isActive == true
+
+fun MainViewModel.recapGame(gameId: String?) {
+    // One still being written for the game shows as being written.
+    _recap.value = MainViewModel.RecapState(gameId, busy = gameId != null && writingRecap(gameId))
+    if (gameId == null) return
+    viewModelScope.launch {
+        val row = app.database.recaps().latest(gameId)
+        showRecap(gameId, row)
+        val newest = lines.value.firstOrNull { it.gameId == gameId }
+        if ((row == null || newest?.id != row.lastLineId) && app.settings.prefs.value.openRouterKey.isNotBlank()) writeRecap()
+    }
+}
+
+fun MainViewModel.writeRecap() {
+    val gameId = _recap.value.gameId ?: return
+    if (_recap.value.busy || writingRecap(gameId)) return
+    val name = games.value.firstOrNull { it.id == gameId }?.title.orEmpty()
+    _recap.update { it.copy(busy = true, error = null) }
+    recapsWriting[gameId] = viewModelScope.launch {
+        val row = try {
+            app.recapper.write(gameId, name)
+        } catch (e: OpenRouter.Failure) {
+            recapsWriting.remove(gameId)
+            _recap.update { if (it.gameId == gameId) it.copy(busy = false, error = e.message) else it }
+            return@launch
+        }
+        // Done before it is shown, so the page no longer waits on it.
+        recapsWriting.remove(gameId)
+        showRecap(gameId, row)
+    }
+}
+
+private fun MainViewModel.showRecap(gameId: String, row: RecapRow?) = _recap.update {
+    if (it.gameId != gameId) return@update it
+    // While one is being written for the game, the page still says so.
+    val busy = writingRecap(gameId)
+    if (row == null) return@update it.copy(busy = busy)
+    it.copy(
+        recap = Json.decodeFromString<Recap>(row.json), lineCount = row.lineCount, model = row.model,
+        writtenAt = row.createdAt, busy = busy,
+    )
+}
+
+private const val TEST_LINE = "新しい剣を手に入れた！"

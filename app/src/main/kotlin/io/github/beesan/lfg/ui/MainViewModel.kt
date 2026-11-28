@@ -95,7 +95,7 @@ data class StatsState(
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
-    private val app = application as App
+    internal val app = application as App
     private val ui = app.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
     private val _setup = MutableStateFlow(SetupState())
@@ -406,7 +406,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ── lines ────────────────────────────────────────────────────────────────
 
     /** The stored line open in [lineLookup]. */
-    private var opened: GameLine? = null
+    internal var opened: GameLine? = null
 
     fun openLine(line: GameLine) {
         opened = line
@@ -424,28 +424,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun picture(line: GameLine): String? =
         line.screenshotPath?.takeIf { File(it).isFile } ?: line.cropPath?.takeIf { File(it).isFile }
 
-    // ── translation ──────────────────────────────────────────────────────────
+    // ── translation, explain, ask & recap (methods in MainViewModelAi.kt) ───
 
     /** The open line's translation: kept, being asked for, or what went wrong. */
     data class TranslationState(val text: String? = null, val busy: Boolean = false, val error: String? = null)
 
-    private val _translation = MutableStateFlow(TranslationState())
+    internal val _translation = MutableStateFlow(TranslationState())
     val translation: StateFlow<TranslationState> = _translation
-
-    fun translateLine() {
-        val line = opened ?: return
-        if (_translation.value.busy) return
-        _translation.update { it.copy(busy = true, error = null) }
-        viewModelScope.launch {
-            val answer = try {
-                TranslationState(app.translator.translate(line))
-            } catch (e: OpenRouter.Failure) {
-                TranslationState(_translation.value.text, error = e.message)
-            }
-            // Another line may have been opened while this one was translated.
-            if (opened?.id == line.id) _translation.value = answer
-        }
-    }
 
     /**
      * The open line's explanation and what was asked about it since ([talk]): being explained ([busy]) or
@@ -462,147 +447,68 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** The lines explained, as far as memory holds them: marked in the list of lines. */
     val explained: StateFlow<Map<String, Explainer.Conversation>> get() = app.explainer.conversations
 
-    private val _explanation = MutableStateFlow(ExplainState())
+    internal val _explanation = MutableStateFlow(ExplainState())
     val explanation: StateFlow<ExplainState> = _explanation
 
-    /** Explains the open line, in place of any explanation and questions it has. */
-    fun explainLine() {
-        val line = opened ?: return
-        if (_explanation.value.busy) return
-        _explanation.update { it.copy(busy = true, error = null, asking = null, askError = null) }
-        viewModelScope.launch {
-            val answer = try {
-                ExplainState(app.explainer.explain(line))
-            } catch (e: OpenRouter.Failure) {
-                ExplainState(_explanation.value.talk, error = e.message)
-            }
-            // Another line may have been opened while this one was asked about.
-            if (opened?.id == line.id) _explanation.value = answer
-        }
-    }
-
-    /** Asks [question] about the open line, after its explanation. */
-    fun askLine(question: String) {
-        val line = opened ?: return
-        val asked = question.trim()
-        val now = _explanation.value
-        if (asked.isEmpty() || now.busy || now.talk == null || (now.asking != null && now.askError == null)) return
-        _explanation.update { it.copy(asking = asked, askError = null) }
-        viewModelScope.launch {
-            val answer = try {
-                ExplainState(app.explainer.ask(line, asked))
-            } catch (e: OpenRouter.Failure) {
-                _explanation.value.copy(askError = e.message)
-            }
-            if (opened?.id == line.id) _explanation.value = answer
-        }
-    }
-
-    /**
-     * A line opened from over a game to have a question written about it: [lineId]'s page, or nothing
-     * when the line is gone.
-     */
-    fun askFromGame(lineId: String?, then: (Boolean) -> Unit) {
-        viewModelScope.launch {
-            val line = lineId?.let { id -> withContext(Dispatchers.IO) { app.database.lines().byId(id) } }
-            if (line != null) openLine(line)
-            then(line != null)
-        }
-    }
-
     /** What "Test the key" found: a translation of a sample line, or what went wrong. */
-    private val _keyTest = MutableStateFlow<Pair<Boolean, String>?>(null)
+    internal val _keyTest = MutableStateFlow<Pair<Boolean, String>?>(null)
     val keyTest: StateFlow<Pair<Boolean, String>?> = _keyTest
 
-    /** The key was changed: what was said of the old one is not true of it. */
-    fun forgetKeyTest() {
-        _keyTest.value = null
-    }
+    /** A game's questions, newest first, and the one being asked. */
+    data class AskState(
+        val gameId: String? = null,
+        val history: List<QuestionRow> = emptyList(),
+        val busy: Boolean = false,
+        val error: String? = null,
+    )
 
-    /** Settings › Translation's change: a new key or model forgets the test of the old one. */
-    fun updateTranslation(change: (Prefs) -> Prefs) {
-        val before = app.settings.prefs.value
-        updatePrefs(change)
-        val after = change(before)
-        if (after.openRouterKey != before.openRouterKey || after.model != before.model) forgetKeyTest()
-    }
+    internal val _asking = MutableStateFlow(AskState())
+    val asking: StateFlow<AskState> = _asking
 
-    fun testKey() {
-        _keyTest.value = true to "Testing OpenRouter…"
-        viewModelScope.launch {
-            val p = app.settings.prefs.value
-            val said = try {
-                val answer = OpenRouter.ask(p.openRouterKey, p.model, Translator.system(p.translateInto), Translator.prompt("", emptyList(), TEST_LINE))
-                true to "Works: 「$TEST_LINE」 → “$answer”"
-            } catch (e: OpenRouter.Failure) {
-                false to (e.message ?: "")
-            }
-            // The key or the model changed while it was asked: this is not what the new one would say.
-            val now = app.settings.prefs.value
-            _keyTest.value = if (now.openRouterKey == p.openRouterKey && now.model == p.model) said else null
-        }
-    }
+    /** A game's recap: the one kept, or being written, or what went wrong. */
+    data class RecapState(
+        val gameId: String? = null,
+        val recap: Recap? = null,
+        val lineCount: Int = 0,
+        val model: String = "",
+        val writtenAt: Long = 0,
+        val busy: Boolean = false,
+        val error: String? = null,
+    )
 
-    // ── the wheel ────────────────────────────────────────────────────────────
+    internal val _recap = MutableStateFlow(RecapState())
+    val recap: StateFlow<RecapState> = _recap
+
+    /** The recap being written for each game: the page opened again meanwhile waits for that one, and asks for no other. */
+    internal val recapsWriting = HashMap<String, Job>()
+
+    // ── wheel, backup & game names (methods in MainViewModelTools.kt) ───────
 
     /** Every wheel kept: the shared one under [io.github.beesan.lfg.Wheels.SHARED], and each game's own under its id. */
     val wheels = app.wheels.sets
 
     /** Whose wheel Settings › Wheel is about: a game's id, or [io.github.beesan.lfg.Wheels.SHARED]. */
-    private val _wheelGame = MutableStateFlow(io.github.beesan.lfg.Wheels.SHARED)
+    internal val _wheelGame = MutableStateFlow(io.github.beesan.lfg.Wheels.SHARED)
     val wheelGame: StateFlow<String> = _wheelGame
 
     /** What saving or loading a wheel's file did, or what went wrong. */
-    private val _wheelMessage = MutableStateFlow<String?>(null)
+    internal val _wheelMessage = MutableStateFlow<String?>(null)
     val wheelMessage: StateFlow<String?> = _wheelMessage
 
-    fun chooseWheel(gameId: String) {
-        _wheelGame.value = gameId
-        _wheelMessage.value = null
-    }
+    /** What the last backup, export or restore did, or what went wrong. */
+    internal val _backupMessage = MutableStateFlow<String?>(null)
+    val backupMessage: StateFlow<String?> = _backupMessage
 
-    /** The game whose own wheel is chosen, or the shared one's place while every game has the same wheel. */
-    private fun wheelOwner() = _wheelGame.value.takeIf { app.settings.prefs.value.wheelPerGame }.orEmpty()
+    /** A backup picked to restore from, waiting for "Restore" to be pressed. */
+    internal val _pendingRestore = MutableStateFlow<Uri?>(null)
+    val pendingRestore: StateFlow<Uri?> = _pendingRestore
 
-    /** The wheel chosen as it is now: the game's own, or the shared one it uses until its own is changed. */
-    private fun wheelNow() = app.wheels.of(wheelOwner(), perGame = true)
+    internal val _gameNameStatus = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** What each source's folder holds, in words, by source. */
+    val gameNameStatus: StateFlow<Map<String, String>> = _gameNameStatus
 
-    /** The wheel chosen is [set] from now on; a game that used the shared one has its own. */
-    fun setWheel(set: io.github.beesan.lfg.core.WheelSet) = app.wheels.set(wheelOwner(), set)
-
-    /** A game's wheel goes back to the shared one, and the shared one to the wheel LFG starts with. */
-    fun resetWheel() {
-        app.wheels.set(wheelOwner(), null)
-        _wheelMessage.value = null
-    }
-
-    fun saveWheelTo(uri: Uri?) {
-        uri ?: return
-        val text = wheelNow().encode()
-        viewModelScope.launch(Dispatchers.IO) {
-            _wheelMessage.value = try {
-                app.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(text) } ?: throw java.io.IOException()
-                "Saved."
-            } catch (_: Exception) {
-                "Couldn't save the wheel there. Try another folder."
-            }
-        }
-    }
-
-    fun loadWheelFrom(uri: Uri?) {
-        uri ?: return
-        val owner = wheelOwner()
-        viewModelScope.launch(Dispatchers.IO) {
-            val set = try {
-                // A wheel's file is a few kilobytes: anything much bigger is not one.
-                app.contentResolver.openInputStream(uri)?.use { it.readNBytes(WHEEL_FILE_BYTES).decodeToString() }?.let(io.github.beesan.lfg.core.WheelSet::decode)
-            } catch (_: Exception) {
-                null
-            }
-            if (set != null) app.wheels.set(owner, set)
-            _wheelMessage.value = if (set != null) "Loaded." else "That isn't a valid wheel file."
-        }
-    }
+    internal val _steamTest = MutableStateFlow<String?>(null)
+    val steamTest: StateFlow<String?> = _steamTest
 
     // ── search ───────────────────────────────────────────────────────────────
 
@@ -621,242 +527,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun searchLine(line: LookupLine): LookupLine = withContext(Dispatchers.IO) {
         val game = app.lines.gameFor("${app.packageName}.search", "Search", app = true)
         line.copy(lineId = app.lines.saveLine(game, line.text, LineStore.SOURCE_SELECTION).id, gameName = game.title, gameId = game.id)
-    }
-
-    // ── backup ───────────────────────────────────────────────────────────────
-
-    /** What the last backup, export or restore did, or what went wrong. */
-    private val _backupMessage = MutableStateFlow<String?>(null)
-    val backupMessage: StateFlow<String?> = _backupMessage
-
-    /** A backup picked to restore from, waiting for "Restore" to be pressed. */
-    private val _pendingRestore = MutableStateFlow<Uri?>(null)
-    val pendingRestore: StateFlow<Uri?> = _pendingRestore
-
-    fun backUpTo(uri: Uri?) {
-        uri ?: return
-        _backupMessage.value = "Backing up…"
-        viewModelScope.launch(Dispatchers.IO) {
-            _backupMessage.value = try {
-                app.contentResolver.openOutputStream(uri)?.use { Backup.write(app, app.database, it, app.settings.prefs.value.backupPictures) }
-                    ?: throw java.io.IOException()
-                "Backed up."
-            } catch (_: Exception) {
-                "Couldn't save the backup there. Try another folder."
-            }
-        }
-    }
-
-    fun exportLinesTo(uri: Uri?) {
-        uri ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            _backupMessage.value = try {
-                val all = app.database.lines().all()
-                app.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { Backup.linesCsv(all, it) } ?: throw java.io.IOException()
-                if (all.size == 1) "Exported 1 line." else "Exported %,d lines.".format(all.size)
-            } catch (_: Exception) {
-                "Couldn't save the lines there. Try another folder."
-            }
-        }
-    }
-
-    // ── game names ───────────────────────────────────────────────────────────
-
-    private val _gameNameStatus = MutableStateFlow<Map<String, String>>(emptyMap())
-    /** What each source's folder holds, in words, by source. */
-    val gameNameStatus: StateFlow<Map<String, String>> = _gameNameStatus
-
-    private val _steamTest = MutableStateFlow<String?>(null)
-    val steamTest: StateFlow<String?> = _steamTest
-
-    fun checkGameNames() = viewModelScope.launch {
-        _gameNameStatus.value = GameNameSources.ALL.associateWith { app.gameFinder.describe(it) }
-    }
-
-    fun testSteam() = viewModelScope.launch {
-        _steamTest.value = "Testing Steam…"
-        _steamTest.value = app.gameFinder.testSteam()
-    }
-
-    /** A source's folder, kept with Android's leave to read it after a restart. */
-    fun chooseGameFolder(source: String, uri: Uri?) {
-        uri ?: return
-        try {
-            app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        } catch (_: SecurityException) {
-            // Some folders can be read now but not kept; it is still worth trying this session.
-        }
-        updatePrefs { GameNameSources.withFolder(it, source, uri.toString()) }
-        checkGameNames()
-    }
-
-    fun forgetGameFolder(source: String) {
-        val old = GameNameSources.folder(app.settings.prefs.value, source)
-        if (old.isNotEmpty()) {
-            try {
-                app.contentResolver.releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: SecurityException) {
-            }
-        }
-        updatePrefs { GameNameSources.withFolder(it, source, "") }
-        checkGameNames()
-    }
-
-    /** "Change folder…": the folder is kept, with Android's leave to write to it after a restart. */
-    fun chooseBackupFolder(uri: Uri?) {
-        uri ?: return
-        app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        updatePrefs { it.copy(backupFolder = uri.toString()) }
-    }
-
-    fun askRestore(uri: Uri?) {
-        _pendingRestore.value = uri
-    }
-
-    fun cancelRestore() {
-        _pendingRestore.value = null
-    }
-
-    /** Backs up what is here first (into the backup folder, or the app's own files), then restores and starts again. */
-    fun restore() {
-        val uri = _pendingRestore.value ?: return
-        _pendingRestore.value = null
-        _backupMessage.value = "Restoring…"
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val prefs = app.settings.prefs.value
-                // A folder that can't be written to (its leave gone, the card out) keeps the copy in the app's own files instead.
-                val inFolder = prefs.backupFolder.isNotEmpty() && try {
-                    Backup.toFolder(app, app.database, prefs.copy(backupKeep = 0, gsmFile = false))
-                    true
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    android.util.Log.w("LfgBackup", "what is here could not go to the backup folder", e)
-                    false
-                }
-                if (!inFolder) {
-                    val dir = File(app.filesDir, "backups").apply { mkdirs() }
-                    File(dir, Backup.fileName()).outputStream().use { Backup.write(app, app.database, it, prefs.backupPictures) }
-                }
-                (app.contentResolver.openInputStream(uri) ?: throw java.io.IOException()).use { Backup.restore(app, app.database, it) }
-            } catch (e: Backup.PartlyRestored) {
-                // The database is closed: only a fresh start can go on, with what was put back.
-                android.util.Log.w("LfgBackup", "restore stopped partway", e)
-            } catch (e: Exception) {
-                _backupMessage.value = e.message?.takeIf { it.startsWith("This file") } ?: "Restore failed; nothing was changed. Try again."
-                return@launch
-            }
-            withContext(Dispatchers.Main) { app.restart() }
-        }
-    }
-
-    // ── ask ──────────────────────────────────────────────────────────────────
-
-    /** A game's questions, newest first, and the one being asked. */
-    data class AskState(
-        val gameId: String? = null,
-        val history: List<QuestionRow> = emptyList(),
-        val busy: Boolean = false,
-        val error: String? = null,
-    )
-
-    private val _asking = MutableStateFlow(AskState())
-    val asking: StateFlow<AskState> = _asking
-
-    /** Ask opens on the game read last. */
-    fun openAsk() = askGame(lines.value.firstOrNull()?.gameId ?: games.value.firstOrNull()?.id)
-
-    fun askGame(gameId: String?) {
-        _asking.value = AskState(gameId)
-        if (gameId == null) return
-        viewModelScope.launch {
-            val history = app.database.questions().recent(gameId)
-            _asking.update { if (it.gameId == gameId) it.copy(history = history) else it }
-        }
-    }
-
-    fun ask(question: String, withScreen: Boolean) {
-        val gameId = _asking.value.gameId ?: return
-        if (_asking.value.busy || question.isBlank()) return
-        val name = games.value.firstOrNull { it.id == gameId }?.title.orEmpty()
-        _asking.update { it.copy(busy = true, error = null) }
-        viewModelScope.launch {
-            val error = try {
-                app.asker.ask(gameId, name, question, withScreen)
-                null
-            } catch (e: OpenRouter.Failure) {
-                e.message
-            }
-            val history = app.database.questions().recent(gameId)
-            _asking.update { if (it.gameId == gameId) it.copy(history = history, busy = false, error = error) else it }
-        }
-    }
-
-    // ── recap ────────────────────────────────────────────────────────────────
-
-    /** A game's recap: the one kept, or being written, or what went wrong. */
-    data class RecapState(
-        val gameId: String? = null,
-        val recap: Recap? = null,
-        val lineCount: Int = 0,
-        val model: String = "",
-        val writtenAt: Long = 0,
-        val busy: Boolean = false,
-        val error: String? = null,
-    )
-
-    private val _recap = MutableStateFlow(RecapState())
-    val recap: StateFlow<RecapState> = _recap
-
-    /** Recap opens on the game read last, and writes the story on when something has been read since the kept recap. */
-    fun openRecap() = recapGame(lines.value.firstOrNull()?.gameId ?: games.value.firstOrNull()?.id)
-
-    /** The recap being written for each game: the page opened again meanwhile waits for that one, and asks for no other. */
-    private val recapsWriting = HashMap<String, Job>()
-
-    private fun writingRecap(gameId: String) = recapsWriting[gameId]?.isActive == true
-
-    fun recapGame(gameId: String?) {
-        // One still being written for the game shows as being written.
-        _recap.value = RecapState(gameId, busy = gameId != null && writingRecap(gameId))
-        if (gameId == null) return
-        viewModelScope.launch {
-            val row = app.database.recaps().latest(gameId)
-            show(gameId, row)
-            val newest = lines.value.firstOrNull { it.gameId == gameId }
-            if ((row == null || newest?.id != row.lastLineId) && app.settings.prefs.value.openRouterKey.isNotBlank()) writeRecap()
-        }
-    }
-
-    fun writeRecap() {
-        val gameId = _recap.value.gameId ?: return
-        if (_recap.value.busy || writingRecap(gameId)) return
-        val name = games.value.firstOrNull { it.id == gameId }?.title.orEmpty()
-        _recap.update { it.copy(busy = true, error = null) }
-        recapsWriting[gameId] = viewModelScope.launch {
-            val row = try {
-                app.recapper.write(gameId, name)
-            } catch (e: OpenRouter.Failure) {
-                recapsWriting.remove(gameId)
-                _recap.update { if (it.gameId == gameId) it.copy(busy = false, error = e.message) else it }
-                return@launch
-            }
-            // Done before it is shown, so the page no longer waits on it.
-            recapsWriting.remove(gameId)
-            show(gameId, row)
-        }
-    }
-
-    private fun show(gameId: String, row: RecapRow?) = _recap.update {
-        if (it.gameId != gameId) return@update it
-        // While one is being written for the game, the page still says so.
-        val busy = writingRecap(gameId)
-        if (row == null) return@update it.copy(busy = busy)
-        it.copy(
-            recap = Json.decodeFromString<Recap>(row.json), lineCount = row.lineCount, model = row.model,
-            writtenAt = row.createdAt, busy = busy,
-        )
     }
 
     // ── diary ────────────────────────────────────────────────────────────────
@@ -914,7 +584,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun mediaBlocking(dictionary: String, path: String): ByteArray? = app.dictionaries.mediaBlocking(dictionary, path)
 
-    // ── settings ─────────────────────────────────────────────────────────────
+    // ── settings, storage, dialogue, boxes & names (methods in MainViewModelTools.kt) ──
 
     /** Bumped each time Search is opened from the wheel, so the page starts empty even if it was left open. */
     val searchFresh = MutableStateFlow(0)
@@ -932,21 +602,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** What each kind of thing LFG keeps takes on this device, and the last clean-up's result. */
     data class StorageState(val usage: PictureKeeper.Usage? = null, val message: String? = null)
 
-    private val _storage = MutableStateFlow(StorageState())
+    internal val _storage = MutableStateFlow(StorageState())
     val storage: StateFlow<StorageState> = _storage
-
-    fun measureStorage() = viewModelScope.launch(Dispatchers.IO) {
-        _storage.value = _storage.value.copy(usage = app.pictures.usage(app.getDatabasePath("lfg.db")))
-    }
-
-    fun cleanUpStorage() = viewModelScope.launch(Dispatchers.IO) {
-        val before = _storage.value.usage?.screens
-        val gone = app.pictures.sweep(app.settings.prefs.value.keepScreensDays)
-        val usage = app.pictures.usage(app.getDatabasePath("lfg.db"))
-        val freed = before?.let { (it - usage.screens).coerceAtLeast(0) }
-        val size = freed?.let { if (it < 1_048_576) ", ${(it + 1023) / 1024} KB" else ", ${(it + 524_288) / 1_048_576} MB" } ?: ""
-        _storage.value = StorageState(usage, if (gone == 0) "Nothing to clear." else "Cleared $gone screenshot${if (gone == 1) "" else "s"}$size.")
-    }
 
     /** The dialogue kept for training a better reader: how much, and the zip made to send it. */
     data class DialogueState(
@@ -956,47 +613,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val message: String? = null,
     )
 
-    private val _dialogue = MutableStateFlow(DialogueState())
+    internal val _dialogue = MutableStateFlow(DialogueState())
     val dialogue: StateFlow<DialogueState> = _dialogue
 
-    fun measureDialogue() = viewModelScope.launch(Dispatchers.IO) {
-        _dialogue.update { it.copy(kept = DialogueSamples.kept(app.filesDir), zip = null) }
-    }
-
-    /** Zips every kept screen; the page hands [DialogueState.zip] to the mail app once it is made. */
-    fun zipDialogue() = viewModelScope.launch(Dispatchers.IO) {
-        _dialogue.update { it.copy(busy = true, message = null, zip = null) }
-        val zip = runCatching { DialogueSamples.zip(app.filesDir, File(app.cacheDir, DialogueSamples.DIR)) }
-        _dialogue.update {
-            it.copy(
-                busy = false, zip = zip.getOrNull(),
-                message = when {
-                    zip.isFailure -> zip.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }?.let { "Couldn't create the zip: $it" } ?: "Couldn't create the zip."
-                    zip.getOrNull() == null -> "No dialogue screenshots saved yet."
-                    else -> null
-                },
-            )
-        }
-    }
-
-    fun dialogueSent() = _dialogue.update { it.copy(zip = null) }
-
-    fun clearDialogue() = viewModelScope.launch(Dispatchers.IO) {
-        val gone = DialogueSamples.clear(app.filesDir)
-        File(app.cacheDir, DialogueSamples.DIR).listFiles()?.forEach { it.delete() }
-        _dialogue.value = DialogueState(
-            DialogueSamples.kept(app.filesDir),
-            message = if (gone == 0) "Nothing to delete." else "Deleted $gone screenshot${if (gone == 1) "" else "s"}.",
-        )
-    }
-
-    private val _diagnostics = MutableStateFlow<String?>(null)
+    internal val _diagnostics = MutableStateFlow<String?>(null)
     val diagnostics: StateFlow<String?> = _diagnostics
-
-    fun gatherDiagnostics() = viewModelScope.launch(Dispatchers.IO) {
-        _diagnostics.value = null
-        _diagnostics.value = Diagnostics.report(app)
-    }
 
     /** The dialogue box drawn for each game, by its id: box 1. */
     val dialogueBoxes = app.dialogueBoxes.boxes
@@ -1004,39 +625,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Each game's boxes after the dialogue box, by its id: box 2 onwards. */
     val extraBoxes = app.extraBoxes.boxes
 
-    /** The game's box [slot] is taken away; for box 1 the reading notices at its next look, and reads the whole screen. */
-    fun removeBox(game: Game, slot: Int) {
-        if (slot == 1) app.dialogueBoxes[game.id] = null else app.extraBoxes.set(game.id, slot, null)
-    }
-
-    /** The game's box [slot] is drawn in Settings, or added past the last: the reading notices at its next look. */
-    fun saveBox(game: Game, slot: Int, box: DialogueBox) {
-        // A box drawn again is read as it was: all the time, or when picked.
-        val always = app.extraBoxes[game.id].getOrNull(slot - 2)?.always == true
-        if (slot == 1) app.dialogueBoxes[game.id] = box else app.extraBoxes.set(game.id, slot, box.copy(always = always))
-    }
-
-    /** The game's box [slot] (2 onwards) is read all the time beside box 1, or only when picked on the wheel. */
-    fun setBoxAlways(game: Game, slot: Int, always: Boolean) = app.extraBoxes.setAlways(game.id, slot, always)
-
-    /** The newest picture kept of a game's screen, if its file is still there. */
-    suspend fun lastPicture(gameId: String): String? = withContext(Dispatchers.IO) {
-        app.database.lines().lastPicture(gameId)?.takeIf { java.io.File(it).isFile }
-    }
-
     /** A box being drawn in Settings: the game, which of its boxes, and the picture it is drawn on. */
     data class BoxDraw(val game: Game, val slot: Int, val path: String?)
 
-    private val _boxDraw = MutableStateFlow<BoxDraw?>(null)
+    internal val _boxDraw = MutableStateFlow<BoxDraw?>(null)
     val boxDraw: StateFlow<BoxDraw?> = _boxDraw
-
-    fun startBoxDraw(game: Game, slot: Int) {
-        // Nothing of the last box drawn shows while this game's picture is found.
-        _boxDraw.value = null
-        viewModelScope.launch { _boxDraw.value = BoxDraw(game, slot, lastPicture(game.id)) }
-    }
-
-    // ── character names ──────────────────────────────────────────────────
 
     /** Character-name builds under way or failed, by VNDB ID. */
     val nameBuilds: StateFlow<Map<String, io.github.beesan.lfg.names.CharacterNames.Build>> = app.characterNames.builds
@@ -1054,67 +647,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val namesGames: StateFlow<List<Game>> = recentGames.map { all -> all.filter { !it.app && it.packageName != app.packageName } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val _vnSearch = MutableStateFlow(VnSearch())
+    internal val _vnSearch = MutableStateFlow(VnSearch())
     val vnSearch: StateFlow<VnSearch> = _vnSearch
 
-    fun vnTitle(vnId: String): String? = app.characterNames.title(vnId)
-
-    fun startVnSearch(game: Game) {
-        _vnSearch.value = VnSearch(gameId = game.id)
-        searchVn(game.title)
-    }
-
     /** The VNDB search going on: a newer one, or another game's, replaces it, and its late answer is not shown. */
-    private var vnSearching: kotlinx.coroutines.Job? = null
-
-    fun searchVn(query: String) {
-        val gameId = _vnSearch.value.gameId
-        if (query.isBlank()) return
-        _vnSearch.update { it.copy(searching = true, error = null) }
-        vnSearching?.cancel()
-        vnSearching = viewModelScope.launch {
-            val game = gameId?.let { withContext(Dispatchers.IO) { app.database.games().byId(it) } }
-            val result = runCatching { app.characterNames.search(query, game) }
-            if (result.exceptionOrNull() is kotlinx.coroutines.CancellationException || _vnSearch.value.gameId != gameId) return@launch
-            _vnSearch.update {
-                it.copy(
-                    searching = false, searched = true, results = result.getOrDefault(emptyList()),
-                    error = result.exceptionOrNull()?.let { e -> e.message ?: "Couldn't search VNDB." },
-                )
-            }
-        }
-    }
-
-    /** Links the searched game to the visual novel picked, by hand: it is never changed by itself after. */
-    fun pickVn(result: io.github.beesan.lfg.names.VnResult) = viewModelScope.launch {
-        val game = _vnSearch.value.gameId?.let { withContext(Dispatchers.IO) { app.database.games().byId(it) } } ?: return@launch
-        app.characterNames.link(game, result.id, Game.HOW_HAND, result.alttitle ?: result.title)
-    }
-
-    fun acceptVn(game: Game) = viewModelScope.launch { app.characterNames.accept(game) }
-    fun declineVn(game: Game) = viewModelScope.launch { app.characterNames.decline(game) }
-    fun buildNames(vnId: String) = app.characterNames.build(vnId)
-    fun stopNames(vnId: String) = app.characterNames.stop(vnId)
-    fun removeNames(vnId: String) = viewModelScope.launch { app.characterNames.remove(vnId) }
-
-    fun updateGame(game: Game) = viewModelScope.launch {
-        withContext(Dispatchers.IO) {
-            val old = app.database.games().byId(game.id)
-            app.database.games().update(game)
-            if (old != null && old.title != game.title) {
-                app.database.games().renameLines(game.id, game.title)
-                app.database.games().renameNotes(game.id, game.title)
-            }
-        }
-        LfgAccessibilityService.gamesChanged = true
-    }
+    internal var vnSearching: Job? = null
 
     companion object {
-        private const val TEST_LINE = "新しい剣を手に入れた！"
-
-        /** The most of a file that is read as a wheel. */
-        private const val WHEEL_FILE_BYTES = 262_144
-
         fun dayLabel(day: LocalDate, today: LocalDate): String = when (day) {
             today -> "Today"
             today.minusDays(1) -> "Yesterday"
