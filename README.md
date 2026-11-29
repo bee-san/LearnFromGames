@@ -299,7 +299,21 @@ furigana, over a kanji, is taken for furigana.
 
 ## Install
 
-Releases are on GitHub, one APK for each kind of device (arm64 for handhelds, x86_64 for emulators), and [Obtainium](https://github.com/ImranR98/Obtainium) can follow them. To build it yourself:
+Releases are on GitHub, one APK for each kind of device (arm64 for handhelds, x86_64 for emulators), and [Obtainium](https://github.com/ImranR98/Obtainium) can follow them. Each release lists its APKs' SHA-256, to check a download against.
+
+### If Play Protect warns
+
+Play Protect warns about apps that are not from Google Play and ask for what LFG asks for. To install anyway, tap **More details › Install anyway**, or use `adb install`.
+
+What LFG asks for, and why:
+
+- **Accessibility service** (reads windows, takes screenshots): to see the game's text. Reading and lookup happen on the device.
+- **Microphone** (`RECORD_AUDIO`): Android needs it to record the game's sound for sentence audio. Only used once sentence audio is on; it never hears the microphone.
+- **Install apps** (`REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`): to install LFG's own updates from its GitHub releases, only when you tap to.
+
+Lines leave the device only for AI translation, explanations and diary summaries, and only once you add an OpenRouter key.
+
+To build it yourself:
 
 ## Build
 
