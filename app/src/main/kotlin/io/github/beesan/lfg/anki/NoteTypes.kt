@@ -42,6 +42,7 @@ enum class Slot(val label: String, val detail: String) {
     DEFINITION("Main definition", "Short definition"),
     GLOSSARY("Glossary", "Full definition list"),
     SENTENCE("Sentence", "Game line with word highlighted"),
+    TRANSLATION("Sentence translation", "The line in your language"),
     PICTURE("Picture", "Screenshot or animated AVIF"),
     AUDIO("Sentence audio", "Game voice or spoken line"),
     WORD_AUDIO("Word audio", "Pronunciation from word audio DB"),
@@ -75,6 +76,7 @@ object NoteTypes {
         "MainDefinition" to Slot.DEFINITION, "Glossary" to Slot.GLOSSARY, "Sentence" to Slot.SENTENCE,
         "Picture" to Slot.PICTURE, "SentenceAudio" to Slot.AUDIO, "ExpressionAudio" to Slot.WORD_AUDIO,
         "PitchPosition" to Slot.PITCH, "FreqSort" to Slot.FREQUENCY, "MiscInfo" to Slot.MISC,
+        "SentenceTranslation" to Slot.TRANSLATION,
     )
 
     // Senren's names are matched without case or punctuation, as Hachidori's fieldKey does.
@@ -82,6 +84,7 @@ object NoteTypes {
         "word" to Slot.EXPRESSION, "reading" to Slot.READING, "definition" to Slot.DEFINITION,
         "glossary" to Slot.GLOSSARY, "sentence" to Slot.SENTENCE, "picture" to Slot.PICTURE, "sentenceaudio" to Slot.AUDIO,
         "wordaudio" to Slot.WORD_AUDIO, "pitchpositions" to Slot.PITCH, "freqsort" to Slot.FREQUENCY, "miscinfo" to Slot.MISC,
+        "sentencetranslation" to Slot.TRANSLATION,
     )
 
     /** Common field names on custom note types, checked case-insensitively without punctuation. */
@@ -92,6 +95,7 @@ object NoteTypes {
         Slot.DEFINITION to listOf("maindefinition", "definition", "meaning", "primarydefinition", "back"),
         Slot.GLOSSARY to listOf("glossary", "fullglossary", "definitions"),
         Slot.SENTENCE to listOf("sentence", "example", "examplesentence", "context"),
+        Slot.TRANSLATION to listOf("sentencetranslation", "translation", "sentencemeaning", "sentenceenglish", "englishsentence"),
         Slot.PICTURE to listOf("picture", "image", "screenshot", "img", "snapshot"),
         Slot.AUDIO to listOf("sentenceaudio", "audio", "contextaudio", "voice"),
         Slot.WORD_AUDIO to listOf("expressionaudio", "wordaudio", "vocabAudio".lowercase(), "pronunciationaudio"),
@@ -192,6 +196,8 @@ object NoteTypes {
         family: Family, fields: List<String>, content: CardContent, pictureHtml: String = "", wordAudio: String = "",
         /** The line's explanation and what was asked about it, as HTML; empty for none. */
         explained: String = "",
+        /** The line's translation as plain text; empty while there is none yet. */
+        translation: String = "",
         /** Optional `Slot.name -> fieldName` override; when empty on a built-in family, uses that family's standard fields. */
         mapping: Map<String, String> = emptyMap(),
     ): Array<String> {
@@ -209,6 +215,7 @@ object NoteTypes {
             } else {
                 Sentence.mark(content.sentence, content.spanStart, content.spanEnd)
             }
+            Slot.TRANSLATION -> Sentence.escapeHtml(translation)
             Slot.PICTURE -> pictureHtml
             // Sound arrives after the card: it is cut when the next line appears.
             Slot.AUDIO -> ""
@@ -264,6 +271,10 @@ object NoteTypes {
     /** Which field of the note type takes the game's name and the explanation, if it has one. */
     fun miscField(family: Family, fields: List<String>, mapping: Map<String, String> = emptyMap()): Int? =
         slotIndex(family, fields, mapping, Slot.MISC)
+
+    /** Which field of the note type takes the line's translation, if it has one of its own. */
+    fun translationField(family: Family, fields: List<String>, mapping: Map<String, String> = emptyMap()): Int? =
+        slotIndex(family, fields, mapping, Slot.TRANSLATION)?.takeUnless { slotSharesField(family, fields, mapping, Slot.TRANSLATION) }
 
     /** Whether the note type has a field for the word's own sound. */
     fun hasWordAudioField(family: Family, fields: List<String>, mapping: Map<String, String> = emptyMap()): Boolean =

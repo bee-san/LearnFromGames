@@ -55,7 +55,9 @@ class App : Application() {
             }
         }
     }
-    val translator by lazy { Translator(database, io.github.beesan.lfg.ask.OfflineTranslator()) { settings.prefs.value } }
+    val translator: Translator by lazy {
+        Translator(database, io.github.beesan.lfg.ask.OfflineTranslator(), { settings.prefs.value }) { lineId, before -> cards.refreshTranslation(lineId, before) }
+    }
     val explainer by lazy {
         io.github.beesan.lfg.ask.Explainer(database, { settings.prefs.value }) { lineId -> cards.refreshExplained(lineId) }
             .also { made -> scope.launch(Dispatchers.IO) { made.load() } }
@@ -80,7 +82,7 @@ class App : Application() {
     val speech by lazy { Speech(this) { settings.prefs.value.learning } }
     val media by lazy { MediaAttacher(this, scope, anki, database, { settings.prefs.value }, speech) }
     val lineAsker by lazy { io.github.beesan.lfg.ask.LineAsker(database) { settings.prefs.value } }
-    val cards by lazy { CardMaker(anki, database, lines, { settings.prefs.value }, media, File(filesDir, "media"), wordAudio) { StatsWidgets.requestUpdate(this) } }
+    val cards: CardMaker by lazy { CardMaker(anki, database, lines, { settings.prefs.value }, media, File(filesDir, "media"), wordAudio, { translator }) { StatsWidgets.requestUpdate(this) } }
     val models by lazy { ModelStore(this) }
     val pictures by lazy { PictureKeeper(database, filesDir, diary) }
     val notes by lazy { Notes(database, File(filesDir, "notes")) }

@@ -157,4 +157,17 @@ class NoteTypesTest {
         assertEquals("", byName["MiscInfo"])
         assertEquals(4, NoteTypes.miscField(Family.LAPIS, fields, mapping))
     }
+
+    @Test
+    fun sentenceTranslationGoesWhereKikuAndSenrenKeepIt() {
+        val kiku = lapis + "SentenceTranslation"
+        val filled = NoteTypes.fill(Family.KIKU, kiku, content, translation = "I saw a <strange> light.")
+        assertEquals("I saw a &lt;strange&gt; light.", filled[kiku.indexOf("SentenceTranslation")])
+        assertEquals(kiku.indexOf("SentenceTranslation"), NoteTypes.translationField(Family.KIKU, kiku))
+        assertEquals(senren.indexOf("sentenceTranslation"), NoteTypes.translationField(Family.SENREN, senren))
+        assertEquals("I saw it.", NoteTypes.fill(Family.SENREN, senren, content, translation = "I saw it.")[senren.indexOf("sentenceTranslation")])
+        // Lapis before it had the field: nowhere to put it.
+        assertNull(NoteTypes.translationField(Family.LAPIS, lapis))
+        assertEquals("Translation", NoteTypes.defaultMapping(Family.CUSTOM, listOf("Front", "Back", "Translation"))[Slot.TRANSLATION.name])
+    }
 }

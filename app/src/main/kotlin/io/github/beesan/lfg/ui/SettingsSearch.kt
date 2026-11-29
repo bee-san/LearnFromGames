@@ -112,7 +112,7 @@ object SettingsIndex {
         },
         page(Page.ANKI, "Anki", "The note type and deck cards go to, and known words", "flashcards ankidroid srs mining") {
             setting("AnkiDroid", "Connect LFG to AnkiDroid, where cards go", "connect install permission flashcards")
-            setting("Note type", "Pick any AnkiDroid note type for your cards", "model template fields custom kiku lapis senren basic")
+            setting("Note type", "Pick any AnkiDroid note type for your cards", "model template fields custom kiku lapis senren basic sentence translation")
             setting("Deck", "Pick which AnkiDroid deck cards go to", "flashcards deck custom")
             setting("Field mapping", "Choose which field each part of a card goes into", "map fields custom expression sentence picture audio glossary")
             setting("Find automatically", "Looks for a Kiku, Lapis or Senren note type and the deck with most of its notes", "find again detect search refresh")

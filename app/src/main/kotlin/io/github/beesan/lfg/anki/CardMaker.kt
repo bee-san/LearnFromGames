@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.ask.Explainer
+import io.github.beesan.lfg.ask.Translator
 import io.github.beesan.lfg.core.BlackBars
 import io.github.beesan.lfg.core.Sentence
 import io.github.beesan.lfg.capture.FrameRing
@@ -12,7 +13,10 @@ import io.github.beesan.lfg.data.Card
 import io.github.beesan.lfg.data.LfgDatabase
 import io.github.beesan.lfg.data.LineStore
 import io.github.beesan.lfg.dict.WordAudio
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -42,6 +46,8 @@ class CardMaker(
     private val media: MediaAttacher,
     private val mediaDir: File,
     private val wordAudio: WordAudio? = null,
+    /** Fills a card's SentenceTranslation field; null leaves it as the line has it. */
+    private val translator: () -> Translator? = { null },
     /** A card was made: the Today widget counts them. */
     private val onCard: () -> Unit = {},
 ) {
@@ -81,6 +87,9 @@ class CardMaker(
     }
 
     private val flushing = Mutex()
+
+    /** Where a card's translation is made after the card, so the card does not wait for it. */
+    private val behind = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private suspend fun flushNow(): Int {
         if (anki.status() != AnkiStatus.READY) return 0
@@ -140,9 +149,11 @@ class CardMaker(
             made?.delete()
             sound?.delete()
         }
-        val fields = NoteTypes.fill(target.family, target.fields, content, pictureHtml, soundTag, explained(card.lineId), target.mapping)
+        val line = db.lines().byId(card.lineId)
+        val translation = line?.translation.orEmpty()
+        val fields = NoteTypes.fill(target.family, target.fields, content, pictureHtml, soundTag, explained(card.lineId), translation, target.mapping)
         // The game's name as it is now: a card that waited for AnkiDroid may have outlasted a rename.
-        val gameName = db.lines().byId(card.lineId)?.gameName ?: content.gameName
+        val gameName = line?.gameName ?: content.gameName
         val noteId = anki.addNote(target, fields, setOfNotNull("LFG", NoteTypes.gameTag(gameName), "Kanji".takeIf { content.kanji }))
         if (noteId == null) {
             db.cards().update(card.copy(state = Card.STATE_FAILED))
@@ -155,7 +166,34 @@ class CardMaker(
         db.cards().update(added)
         store.attachNote(card.lineId, noteId)
         media.audioFor(added, target, content.lineStartMs, content.fromApp)
+        // A line not yet translated is translated now, with no internet too; the field takes it when it comes (refreshTranslation).
+        if (line != null && translation.isBlank() && NoteTypes.translationField(target.family, target.fields, target.mapping) != null) {
+            translator()?.let { t -> behind.launch { runCatching { t.forCard(line) }.onFailure { android.util.Log.w("LfgCards", "a card's translation failed", it) } } }
+        }
         return CardResult.Added(noteId)
+    }
+
+    /**
+     * The line has a new translation: its cards take it, where their field is empty or still holds
+     * [before], the one this app put there, so nothing written by hand is lost.
+     */
+    suspend fun refreshTranslation(lineId: String, before: String?) = withContext(Dispatchers.IO) {
+        try {
+            if (anki.status() != AnkiStatus.READY) return@withContext
+            val cards = db.cards().addedFor(lineId)
+            if (cards.isEmpty()) return@withContext
+            val text = db.lines().byId(lineId)?.translation?.takeIf { it.isNotBlank() } ?: return@withContext
+            val now = anki.target ?: return@withContext
+            val old = before?.let(Sentence::escapeHtml)
+            for (card in cards) {
+                val noteId = card.noteId ?: continue
+                val target = sentTo(card) ?: now
+                val index = NoteTypes.translationField(target.family, target.fields, target.mapping) ?: continue
+                anki.setFieldIf(noteId, index, Sentence.escapeHtml(text)) { it.isBlank() || it == old }
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("LfgCards", "a card's translation was not updated", e)
+        }
     }
 
     /**

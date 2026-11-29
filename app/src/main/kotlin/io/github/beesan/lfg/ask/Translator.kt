@@ -21,7 +21,13 @@ import java.util.concurrent.ConcurrentHashMap
  * one and its models are here, and kept the same way. Each translation the model does make
  * is a sign there is internet, so the first between two languages fetches their models.
  */
-class Translator(private val db: LfgDatabase, private val offline: OfflineTranslator? = null, private val prefs: () -> Prefs) {
+class Translator(
+    private val db: LfgDatabase,
+    private val offline: OfflineTranslator? = null,
+    private val prefs: () -> Prefs,
+    /** A line has a new translation; it had [before] (null for none): its cards take the new one. */
+    private val onTranslated: suspend (lineId: String, before: String?) -> Unit = { _, _ -> },
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** The languages whose models have been asked for since the app started, as `ja>English`. */
@@ -42,7 +48,35 @@ class Translator(private val db: LfgDatabase, private val offline: OfflineTransl
             // It is marked as Google's, which its terms ask for, and which says it is not the model Settings picked.
             (if (e.offline) offline?.translate(line.lineText, language, p.translateInto) else null)?.let { "$it $OFFLINE_MARK" } ?: throw e
         }
+        keep(line, text)
+        return text
+    }
+
+    private suspend fun keep(line: GameLine, text: String) {
         db.lines().setTranslation(line.id, line.lineText, text)
+        onTranslated(line.id, line.translation)
+    }
+
+    /**
+     * The line's translation for a card's SentenceTranslation field, made now if it has none: by the model when
+     * there is a key, else on the device, fetching its models first when they are missing (which waits for a
+     * network, and for Wi-Fi when downloads are Wi-Fi only). Null only when the device has no model for the language.
+     */
+    suspend fun forCard(line: GameLine): String? {
+        line.translation?.takeIf { it.isNotBlank() }?.let { return it }
+        val p = prefs()
+        if (p.aiReady) {
+            try {
+                return translate(line)
+            } catch (e: OpenRouter.Failure) {
+                android.util.Log.w("LfgTranslator", "a card's translation fell back to the device: ${e.message}")
+            }
+        }
+        val offline = offline ?: return null
+        val language = Language.orJapanese(line.language)
+        if (!offline.ready(language, p.translateInto) && !offline.prepare(language, p.translateInto, p.wifiOnly)) return null
+        val text = offline.translate(line.lineText, language, p.translateInto)?.let { "$it $OFFLINE_MARK" } ?: return null
+        keep(line, text)
         return text
     }
 
