@@ -67,6 +67,21 @@ enum class Language(
         READER,
     }
 
+    /**
+     * ScreenAI's recogniser for its script, when it has one of its own: the generic one reads Latin, and
+     * Japanese and Chinese share theirs. Syriac (Assyrian Neo-Aramaic) has none, and is not read well.
+     */
+    val script: String?
+        get() = when (this) {
+            KOREAN -> "kore"
+            ARABIC -> "arab"
+            RUSSIAN, UKRAINIAN, SERBO_CROATIAN -> "cyrl"
+            GREEK, ANCIENT_GREEK -> "grek"
+            GEORGIAN -> "geor"
+            YIDDISH -> "hebr"
+            else -> null
+        }
+
     /** Kana repair, furigana, pitch accent, VNDB's character names and the text clean-up are Japanese's alone. */
     val japanese: Boolean get() = this == JAPANESE
 

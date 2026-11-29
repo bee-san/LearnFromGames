@@ -66,6 +66,32 @@ class EntryWebView(
     private var listed: List<Entry>? = null
     private var listedCurrent = 0
 
+    /**
+     * Hidden while a new word's entries are on their way, until they are drawn: a window shown
+     * again holds its last page, and after a change of dictionaries (another language) the new
+     * page takes a second or more to load, all that time under the new word. Counts each hiding,
+     * so only the last one's drawing shows the page again.
+     */
+    private var veils = 0L
+
+    private fun veil() {
+        alpha = 0f
+        val id = ++veils
+        // Whatever happens to the page, it is not left hidden.
+        postDelayed({ if (veils == id) alpha = 1f }, 2_000)
+    }
+
+    /** Shown again once what is on the page now has been drawn. */
+    private fun unveil() {
+        if (alpha == 1f) return
+        val id = veils
+        postVisualStateCallback(id, object : VisualStateCallback() {
+            override fun onComplete(requestId: Long) {
+                if (requestId == veils) alpha = 1f
+            }
+        })
+    }
+
     init {
         settings.javaScriptEnabled = onLink != null
         settings.blockNetworkLoads = true
@@ -116,7 +142,7 @@ class EntryWebView(
             override fun onPageFinished(view: WebView, url: String?) {
                 if (!loaded && loadStarted != 0L) Perf.add("entry.load", System.nanoTime() - loadStarted)
                 loaded = true
-                pending?.let { run(it) }
+                pending?.let { run(it) } ?: unveil()
                 pending = null
             }
         }
@@ -164,6 +190,7 @@ class EntryWebView(
             }
             // The page is already there: only the entries change.
             body != listBody -> {
+                veil()
                 listBody = body
                 swapStarted = System.nanoTime()
                 Perf.add("entry.kchars", body.length * 1000L)
@@ -214,7 +241,10 @@ class EntryWebView(
     private fun run(script: String) {
         val started = swapStarted
         swapStarted = 0L
-        evaluateJavascript(script) { if (started != 0L) Perf.add("entry.swap", System.nanoTime() - started) }
+        evaluateJavascript(script) {
+            if (started != 0L) Perf.add("entry.swap", System.nanoTime() - started)
+            unveil()
+        }
     }
 
     private var loadStarted = 0L
@@ -222,6 +252,7 @@ class EntryWebView(
     private fun load(html: String) {
         if (html == shown) return
         shown = html
+        veil()
         loaded = false
         pending = null
         loadStarted = System.nanoTime()

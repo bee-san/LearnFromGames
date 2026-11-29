@@ -31,6 +31,7 @@ import io.github.beesan.lfg.anki.CardResult
 import io.github.beesan.lfg.capture.LfgAccessibilityService
 import io.github.beesan.lfg.core.DialogueBox
 import io.github.beesan.lfg.core.GameStats
+import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.ReadingStats
 import io.github.beesan.lfg.data.Game
 import io.github.beesan.lfg.data.GameLine
@@ -348,7 +349,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Waits for Wi-Fi, or not, from now on; downloads still to do start again under the new rule. */
     fun setWifiOnly(on: Boolean) {
         app.settings.update { it.copy(wifiOnly = on) }
-        if (app.dictionaries.defaultsPending() || app.dictionaries.state.value !is DictState.Ready || app.models.screenAiDir() == null) {
+        if (app.dictionaries.defaultsPending() || app.dictionaries.state.value !is DictState.Ready || !app.models.screenAiReads(Language.of(app.settings.prefs.value.language))) {
             DictionaryWorker.start(app, replace = true, wifiOnly = on)
         }
     }

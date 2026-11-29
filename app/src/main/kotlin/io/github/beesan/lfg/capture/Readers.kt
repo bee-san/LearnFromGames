@@ -129,7 +129,8 @@ object Readers {
     @Synchronized
     fun refresh(context: Context, models: ModelStore, language: Language = Language.JAPANESE) {
         val dir = models.screenAiDir()
-        val wanted = if (dir != null && ScreenAi.available()) "screenai:${language.tag}" else ""
+        // The folder too: the files for another script arrive in a new one, and ScreenAI then starts afresh.
+        val wanted = if (dir != null && ScreenAi.available()) "screenai:${dir.path}:${language.tag}" else ""
         if (wanted != opened) {
             reader = try {
                 if (wanted.isEmpty()) null else ScreenAi.open(dir!!, language.tag)?.let(::ScreenAiReader)

@@ -4,6 +4,7 @@ package io.github.beesan.lfg.ocr
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.CharBox
 import io.github.beesan.lfg.core.GlyphBoxes
+import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.TextLine
 import io.github.beesan.lfg.core.mirrored
 import java.io.File
@@ -375,7 +376,8 @@ class ScreenAi private constructor(
 /**
  * The Screen AI component from Chromium's package store (CIPD). The package
  * is a zip that also holds Chrome's own library, which is not wanted: only
- * the model files the Japanese reader opens are kept, about 14 MB of 78.
+ * the model files the reader opens are kept: Japanese and Chinese, the
+ * Latin recogniser and those of the other scripts LFG offers, about 37 MB of 78.
  */
 object ScreenAiFiles {
     private const val API = "https://chrome-infra-packages.appspot.com/prpc/cipd.Repository/"
@@ -386,12 +388,22 @@ object ScreenAiFiles {
 
     private const val RECOGNISERS = "gocr/gocr_models/line_recognition_mobile_convnext320_omni/"
 
+    /** The recognisers kept: the multi-script one, Japanese and Chinese, the language finder and each [Language.script]. */
+    private val KEPT = listOf("gocr_mobile_und", "hanijpan", "jpan_", "hani_", "tflite_langid") +
+        Language.entries.mapNotNull { it.script }.distinct().flatMap { listOf("$it.", "${it}_") }
+
+    /** Whether [dir] holds the recogniser [language]'s script needs; true for a language read without one of its own. */
+    fun reads(dir: File, language: Language?): Boolean {
+        val script = language?.script ?: return true
+        return File(dir, "$RECOGNISERS$script.tflite").isFile
+    }
+
     /**
      * Whether a file of the package is one the reader needs. Everything under
-     * `resources/` is kept except the recognisers of other scripts, the
-     * main-content models and Chrome's library. Told the language is Japanese
-     * the reader opens only the Jpan recogniser; the multi-script and Hani
-     * ones stay for a library that cannot be told.
+     * `resources/` is kept except the recognisers of scripts LFG does not
+     * offer, the main-content models and Chrome's library. Told the language
+     * the reader opens only that script's recogniser; the multi-script and
+     * Hani ones stay for a library that cannot be told.
      */
     fun wanted(entry: String): String? {
         val path = entry.removePrefix("resources/")
@@ -399,7 +411,7 @@ object ScreenAiFiles {
         if (path.endsWith(".so") || path.endsWith(".dll") || path.endsWith(".dylib") || path.startsWith("screen2x")) return null
         if (path.startsWith(RECOGNISERS)) {
             val name = path.removePrefix(RECOGNISERS)
-            val keep = listOf("gocr_mobile_und", "hanijpan", "jpan_", "hani_", "tflite_langid").any { name.startsWith(it) }
+            val keep = KEPT.any { name.startsWith(it) }
             return if (keep) path else null
         }
         return if (path.startsWith("aksara/") || path.startsWith("gocr/")) path else null

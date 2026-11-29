@@ -56,6 +56,8 @@ class OcrBench : Instrumentation() {
         val models = ModelStore(context)
         val language = arguments?.getString("language") ?: ""
         val clean = arguments?.getString("clean") != "false"
+        // As the app: Japanese's clean-up, which drops a line with nothing Japanese in it, only when reading Japanese.
+        val japanese = language.isEmpty() || language == "ja"
         // `-e textscale 75`: the text's height given to ScreenAI as that share of what the probe saw (to try sizes).
         val textScale = arguments?.getString("textscale")?.toIntOrNull() ?: 100
         val engines = LinkedHashMap<String, (Frame) -> List<TextLine>>()
@@ -100,7 +102,7 @@ class OcrBench : Instrumentation() {
             for ((name, read) in engines) {
                 prepare[name]?.invoke(frame)
                 val start = System.nanoTime()
-                val lines = read(frame).let { rows -> if (clean) rows.mapNotNull(TextClean::line) else rows }
+                val lines = read(frame).let { rows -> if (clean) rows.mapNotNull { TextClean.line(it, japanese) } else rows }
                 val ms = (System.nanoTime() - start) / 1e6
                 out.write("{\"file\":${json(file.name)},\"engine\":\"$name\",\"ms\":${"%.2f".format(ms)},\"lines\":${dump(lines)}}\n")
             }

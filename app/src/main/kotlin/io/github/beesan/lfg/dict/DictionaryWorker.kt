@@ -11,6 +11,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.beesan.lfg.App
+import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.ocr.ScreenAi
 import java.util.concurrent.TimeUnit
 
@@ -20,7 +21,7 @@ class DictionaryWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val app = applicationContext as App
         // The dictionaries first: with Jitendex in, the practice lookup works while the reader's files arrive.
         val dictionaries = app.dictionaries.ensureDefaults()
-        val installed = (!ScreenAi.available() || app.models.ensureScreenAi()) and dictionaries
+        val installed = (!ScreenAi.available() || app.models.ensureScreenAi(Language.of(app.settings.prefs.value.language))) and dictionaries
         return when {
             installed -> Result.success()
             runAttemptCount < 5 -> Result.retry()

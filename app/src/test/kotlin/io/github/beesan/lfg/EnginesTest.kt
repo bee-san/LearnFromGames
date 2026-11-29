@@ -156,14 +156,18 @@ class EnginesTest {
     }
 
     @Test
-    fun onlyTheJapaneseReadersFilesAreKeptFromThePackage() {
+    fun onlyTheFilesOfScriptsLfgOffersAreKeptFromThePackage() {
         val r = "resources/gocr/gocr_models/line_recognition_mobile_convnext320_omni/"
         assertEquals("gocr/gocr_models/line_recognition_mobile_convnext320_omni/hanijpan.tflite", ScreenAiFiles.wanted(r + "hanijpan.tflite"))
         assertEquals("gocr/gocr_models/line_recognition_mobile_convnext320_omni/hani_lm.fst", ScreenAiFiles.wanted(r + "hani_lm.fst"))
         assertEquals("gocr/layout/cluster_sort/model_v2.tflite", ScreenAiFiles.wanted("resources/gocr/layout/cluster_sort/model_v2.tflite"))
         assertEquals("aksara/a.binarypb", ScreenAiFiles.wanted("resources/aksara/a.binarypb"))
-        assertNull(ScreenAiFiles.wanted(r + "cyrl_lm.fst"))
-        assertNull(ScreenAiFiles.wanted(r + "kore.tflite"))
+        // The scripts LFG offers are kept; the others are not.
+        assertEquals(r.removePrefix("resources/") + "cyrl_lm.fst", ScreenAiFiles.wanted(r + "cyrl_lm.fst"))
+        assertEquals(r.removePrefix("resources/") + "kore.tflite", ScreenAiFiles.wanted(r + "kore.tflite"))
+        assertEquals(r.removePrefix("resources/") + "arab.tflite", ScreenAiFiles.wanted(r + "arab.tflite"))
+        assertNull(ScreenAiFiles.wanted(r + "taml.tflite"))
+        assertNull(ScreenAiFiles.wanted(r + "beng_deva_gujr_guru.tflite"))
         assertNull(ScreenAiFiles.wanted("resources/libchromescreenai.so"))
         assertNull(ScreenAiFiles.wanted("resources/screen2x_model.tflite"))
         assertNull(ScreenAiFiles.wanted("resources/gocr/../../evil"))

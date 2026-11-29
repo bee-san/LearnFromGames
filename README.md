@@ -124,6 +124,10 @@ Reading and lookup run on the device. The network is used for the first-run down
   left on its whole screen.
 - Character names have not yet been measured on the Thor: build time,
   import time and disk size for a large cast, and how the card looks in the popup.
+- Assyrian Neo-Aramaic is offered but not read well: ScreenAI has no
+  recogniser for Syriac script.
+- Every other language was read and looked up on the emulator with one
+  screen (2026-11-29). Not yet on a real phone.
 - A text hook as a second source of lines (the plan's "after that, if wanted")
   is not built. The intent is for the app to be the texthooker itself, not to
   listen to another one.

@@ -90,7 +90,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         // The dictionaries are already downloading when the set-up screen first shows; any that failed are tried again.
-        val readerMissing = models.screenAiDir() == null && ScreenAi.available()
+        val readerMissing = !models.screenAiReads(Language.of(settings.prefs.value.language)) && ScreenAi.available()
         if (dictionaries.state.value is DictState.Missing || dictionaries.defaultsPending() || readerMissing) DictionaryWorker.start(this, wifiOnly = settings.prefs.value.wifiOnly)
         scope.launch(Dispatchers.IO) { models.forgetMeiki() }
         // Android is shown the quick settings tile of each profile there is.
@@ -99,7 +99,9 @@ class App : Application() {
         scope.launch {
             settings.prefs.map { it.language }.distinctUntilChanged().drop(1).collect {
                 dictionaries.onLanguage()
-                if (dictionaries.state.value is DictState.Missing) DictionaryWorker.start(this@App, replace = true, wifiOnly = settings.prefs.value.wifiOnly)
+                // A language in a script the reader's files do not hold yet has those fetched too.
+                val readerMissing = !models.screenAiReads(Language.of(it)) && ScreenAi.available()
+                if (dictionaries.state.value is DictState.Missing || readerMissing) DictionaryWorker.start(this@App, replace = true, wifiOnly = settings.prefs.value.wifiOnly)
             }
         }
         // With a key, lines get translated: what translating them with no internet needs is fetched while there is some.

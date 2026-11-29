@@ -46,6 +46,9 @@ import kotlin.math.sin
  *
  * Started with `--ei auto 8000`, it turns the page by itself every eight
  * seconds, as a game in auto mode does while a word is being looked up.
+ *
+ * Started with `--es lang ko` (zh, ko, en, es, de, fr, ru, ar, vi, el), its
+ * pages are in that language instead of Japanese, for testing other languages.
  */
 class GameActivity : Activity() {
     private lateinit var game: GameView
@@ -54,6 +57,7 @@ class GameActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         game = GameView(this)
+        intent.getStringExtra("lang")?.let { game.language(it) }
         if (intent.getBooleanExtra("scene", false)) {
             game.scene = assets.open("scene/classroom.jpg").use(BitmapFactory::decodeStream) to
                 assets.open("scene/yui.png").use(BitmapFactory::decodeStream)
@@ -100,7 +104,7 @@ class GameActivity : Activity() {
     }
 
     class GameView(context: Context) : View(context) {
-        private val pages = listOf(
+        private var pages = listOf(
             // A sentence that wraps in the middle of a word (景色), as text boxes do.
             listOf("そのとき彼女は静かに頷いて、窓の外の景", "色をしばらく眺めていた。"),
             // Furigana over two words; see [ruby].
@@ -111,7 +115,23 @@ class GameActivity : Activity() {
             listOf("彼女は静かに頷いて、窓の外を眺めた。"),
         )
         /** Readings drawn small above their words, on the page that has them. */
-        private val ruby = mapOf(1 to listOf("憂鬱" to "ゆううつ", "曖昧" to "あいまい"))
+        private var ruby = mapOf(1 to listOf("憂鬱" to "ゆううつ", "曖昧" to "あいまい"))
+        private var speaker = "ユイ"
+
+        /** Arabic is set from the right, as a game in it would be. */
+        private var rightToLeft = false
+
+        /** Pages in another language, from [OTHER]; Japanese for a tag it does not have. */
+        fun language(tag: String) {
+            val other = OTHER[tag] ?: return
+            pages = other
+            ruby = emptyMap()
+            speaker = "Yui"
+            rightToLeft = tag == "ar"
+            page = 0
+            shown = 0
+            invalidate()
+        }
         private var page = 0
         private var shown = 0
         private val handler = Handler(Looper.getMainLooper())
@@ -231,12 +251,17 @@ class GameActivity : Activity() {
                 postInvalidateOnAnimation()
             }
             canvas.drawRect(w * 0.04f, h * 0.70f, w * 0.96f, h * 0.95f, box)
-            canvas.drawText("ユイ", w * 0.07f, h * 0.745f, name)
+            canvas.drawText(speaker, w * 0.07f, h * 0.745f, name)
             var left = shown
             pages[page].forEachIndexed { i, line ->
                 val part = line.take(left.coerceAtLeast(0))
                 left -= line.length
-                canvas.drawText(part, w * 0.07f, h * 0.81f + i * size * 1.6f, text)
+                if (rightToLeft) {
+                    // Typed from the right: what is shown so far ends at the box's right edge.
+                    canvas.drawText(part, w * 0.93f - text.measureText(part), h * 0.81f + i * size * 1.6f, text)
+                } else {
+                    canvas.drawText(part, w * 0.07f, h * 0.81f + i * size * 1.6f, text)
+                }
                 if (i == 0) for ((word, reading) in ruby[page] ?: emptyList()) {
                     val at = line.indexOf(word)
                     if (at < 0 || part.length < at + word.length) continue
@@ -256,6 +281,60 @@ class GameActivity : Activity() {
 
     private companion object {
         const val TAG = "FakeVN"
+
+        /** Each language's pages: the first wraps mid-sentence, as a text box does. */
+        val OTHER = mapOf(
+            "zh" to listOf(
+                listOf("那天晚上，我在森林深处看见了一道", "奇怪的光。"),
+                listOf("我想先洗个澡，然后好好睡一觉。"),
+                listOf("明天我们再去看看吧。"),
+            ),
+            "ko" to listOf(
+                listOf("어젯밤 숲속 깊은 곳에서 이상한", "빛을 봤어요."),
+                listOf("어제 친구와 같이 영화를 봤어요."),
+                listOf("내일 다시 확인하러 가자."),
+            ),
+            "en" to listOf(
+                listOf("Last night I saw a strange light", "deep in the forest."),
+                listOf("The children were running across the playground."),
+                listOf("Let's go and look again tomorrow."),
+            ),
+            "es" to listOf(
+                listOf("Anoche vi una luz extraña en lo", "más profundo del bosque."),
+                listOf("Ayer comimos en un restaurante pequeño."),
+                listOf("Mañana volveremos a mirar."),
+            ),
+            "de" to listOf(
+                listOf("Gestern Nacht sah ich ein seltsames", "Licht tief im Wald."),
+                listOf("Sie ist heute früh aufgestanden."),
+                listOf("Morgen schauen wir noch einmal nach."),
+            ),
+            "fr" to listOf(
+                listOf("Hier soir, j'ai vu une lumière étrange", "au fond de la forêt."),
+                listOf("Elles finissaient leurs devoirs avant le dîner."),
+                listOf("Demain, nous irons voir encore."),
+            ),
+            "ru" to listOf(
+                listOf("Вчера ночью я увидел странный свет", "в глубине леса."),
+                listOf("Вчера мы долго гуляли по старому городу."),
+                listOf("Завтра пойдём посмотреть ещё раз."),
+            ),
+            "ar" to listOf(
+                listOf("رأيتُ البارحة ضوءًا غريبًا في", "أعماق الغابة."),
+                listOf("ذهبتُ إلى المكتبة واستعرتُ كتابين."),
+                listOf("سنذهب غدًا لنرى مرة أخرى."),
+            ),
+            "vi" to listOf(
+                listOf("Tối qua tôi thấy một ánh sáng lạ", "ở sâu trong rừng."),
+                listOf("Chiếc áo màu đỏ treo trên tường."),
+                listOf("Ngày mai chúng ta sẽ đi xem lại."),
+            ),
+            "el" to listOf(
+                listOf("Χθες το βράδυ είδα ένα παράξενο φως", "βαθιά μέσα στο δάσος."),
+                listOf("Χθες γράψαμε ένα μεγάλο γράμμα."),
+                listOf("Αύριο θα πάμε να δούμε ξανά."),
+            ),
+        )
         val ADVANCE = setOf(
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_SPACE,
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_LEFT,
