@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -20,11 +21,14 @@ import java.util.concurrent.ConcurrentHashMap
  * With no internet the line is translated on the device instead, by [offline] where there is
  * one and its models are here, and kept the same way. Each translation the model does make
  * is a sign there is internet, so the first between two languages fetches their models.
+ * With no key at all, every line is translated on the device ([Prefs.translateReady]).
  */
 class Translator(
     private val db: LfgDatabase,
     private val offline: OfflineTranslator? = null,
     private val prefs: () -> Prefs,
+    /** The characters the lines name, for the prompt. */
+    private val extra: PromptContext = PromptContext.None,
     /** A line has a new translation; it had [before] (null for none): its cards take the new one. */
     private val onTranslated: suspend (lineId: String, before: String?) -> Unit = { _, _ -> },
 ) {
@@ -33,15 +37,21 @@ class Translator(
     /** The languages whose models have been asked for since the app started, as `ja>English`. */
     private val prepared: MutableSet<String> = ConcurrentHashMap.newKeySet<String>()
 
-    /** Throws [OpenRouter.Failure] with a message to show. */
-    suspend fun translate(line: GameLine): String {
+    /**
+     * The line's translation, by the model, or on the device with no key. [onText] has the model's as it is written;
+     * the device's comes whole. Throws [OpenRouter.Failure] with a message to show.
+     */
+    suspend fun translate(line: GameLine, onText: ((String) -> Unit)? = null): String {
         val p = prefs()
         // The language the line was read as, which the one being learnt now may not be.
         val language = Language.orJapanese(line.language)
+        if (!p.aiReady) return onDevice(line, language, p).also { keep(line, it) }
         val before = if (p.translateContext > 0) db.lines().before(line.gameId, line.timestamp, p.translateContext, line.id).reversed() else emptyList()
         val text = try {
             OpenRouter.ask(
-                p.openRouterKey, p.model, system(p.translateInto, language), prompt(line.gameName, before.map { it.lineText }, line.lineText, language),
+                p.openRouterKey, p.model, system(p.translateInto, language), prompt(line.gameName, before.map { it.lineText }, line.lineText, language) +
+                    extra.cast(line.gameId, before.map { it.lineText } + line.lineText),
+                onText,
             ).also { prepareOffline(language, p) }
         } catch (e: OpenRouter.Failure) {
             // Only for want of internet: a refused key or an empty account is said as it is.
@@ -50,6 +60,27 @@ class Translator(
         }
         keep(line, text)
         return text
+    }
+
+    /**
+     * [line] translated on the device, for want of a key. Its models are fetched first when they are missing, waiting
+     * [WAIT_MS] at most; they go on arriving after. Throws [OpenRouter.Failure] when it cannot be done.
+     */
+    private suspend fun onDevice(line: GameLine, language: Language, p: Prefs): String {
+        val offline = offline ?: throw OpenRouter.Failure(NEEDS_KEY)
+        if (offline.code(language) == null || offline.code(p.translateInto) == null) {
+            throw OpenRouter.Failure("${language.title} can't be translated on this device. Add an OpenRouter key in Settings › Translation.")
+        }
+        if (!offline.ready(language, p.translateInto)) {
+            val came = withTimeoutOrNull(WAIT_MS) { offline.prepare(language, p.translateInto, p.wifiOnly) }
+            if (came != true) {
+                throw OpenRouter.Failure(
+                    "Getting Google Translate's offline files for ${language.title}" + (if (p.wifiOnly) " (on Wi-Fi only)" else "") + ". Try again in a minute.",
+                )
+            }
+        }
+        val text = offline.translate(line.lineText, language, p.translateInto) ?: throw OpenRouter.Failure("Google Translate couldn't translate this line. Try again.")
+        return "$text $OFFLINE_MARK"
     }
 
     private suspend fun keep(line: GameLine, text: String) {
@@ -72,6 +103,7 @@ class Translator(
                 android.util.Log.w("LfgTranslator", "a card's translation fell back to the device: ${e.message}")
             }
         }
+        // Waits for the models as long as it takes: nobody is looking at a spinner.
         val offline = offline ?: return null
         val language = Language.orJapanese(line.language)
         if (!offline.ready(language, p.translateInto) && !offline.prepare(language, p.translateInto, p.wifiOnly)) return null
@@ -84,7 +116,10 @@ class Translator(
      * The language being learnt has its models for translating with no internet fetched now, while there is some:
      * asked as the app starts and when the language or the key changes, so the first line read offline can be translated.
      */
-    fun prepareOffline() = prefs().let { p -> if (p.aiReady && p.language.isNotEmpty()) prepareOffline(p.learning, p) }
+    fun prepareOffline() = prefs().let { p ->
+        // Without a key only for "Every line": others fetch them at their first translation, 30 to 50 MB not everyone wants.
+        if ((p.aiReady || p.translate == Prefs.TRANSLATE_EVERY) && p.language.isNotEmpty()) prepareOffline(p.learning, p)
+    }
 
     /** Fetches the models for translating [language] with no internet, behind the reading, once for each two languages. */
     private fun prepareOffline(language: Language, p: Prefs) {
@@ -100,6 +135,11 @@ class Translator(
     companion object {
         /** After a translation made on the device. */
         const val OFFLINE_MARK = "(Google Translate, offline)"
+
+        const val NEEDS_KEY = "Add an OpenRouter key in Settings › Translation."
+
+        /** Longest a translation asked for by hand waits for the device's models to arrive. */
+        const val WAIT_MS = 45_000L
 
         fun system(into: String, language: Language = Language.JAPANESE) =
             "You translate lines of ${language.games} into $into for someone learning ${language.title}. Keep the tone and who is " +

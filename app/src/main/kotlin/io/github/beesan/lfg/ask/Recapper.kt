@@ -49,6 +49,8 @@ class Recapper(
     private val zone: ZoneId = ZoneId.systemDefault(),
     /** Where each day's title and sentences go: the same answer tells them, so the diary costs no request of its own. */
     private val diary: Diary? = null,
+    /** The characters the lines name, for the prompt. */
+    private val extra: PromptContext = PromptContext.None,
 ) {
 
     /** The recaps being written, one at a time for each game: one asked for meanwhile waits, then finds nothing new to send. */
@@ -96,22 +98,22 @@ class Recapper(
     }
 
     /** What is happening in the scene being read now, from the [SCENE] lines read last. It is not kept: the scene moves on. */
-    suspend fun scene(gameId: String, gameName: String): String {
+    suspend fun scene(gameId: String, gameName: String, onText: ((String) -> Unit)? = null): String {
         val p = prefs()
-        val lines = db.lines().ofGame(gameId).takeLast(SCENE)
+        val lines = db.lines().ofGame(gameId).takeLast(SCENE).map { it.lineText }
         if (lines.isEmpty()) throw OpenRouter.Failure("Nothing has been read in this game yet.")
         return OpenRouter.ask(
-            p.openRouterKey, p.model, sceneSystem(p.learning), scenePrompt(gameName, lines.map { it.lineText }, p.translateInto, p.learning),
+            p.openRouterKey, p.model, sceneSystem(p.learning), scenePrompt(gameName, lines, p.translateInto, p.learning) + extra.cast(gameId, lines), onText,
         ).trim()
     }
 
     /** What the player is meant to do now to move the story on, from the [NEXT] lines read last. Not kept: it changes as they play. */
-    suspend fun next(gameId: String, gameName: String): String {
+    suspend fun next(gameId: String, gameName: String, onText: ((String) -> Unit)? = null): String {
         val p = prefs()
-        val lines = db.lines().ofGame(gameId).takeLast(NEXT)
+        val lines = db.lines().ofGame(gameId).takeLast(NEXT).map { it.lineText }
         if (lines.isEmpty()) throw OpenRouter.Failure("Nothing has been read in this game yet.")
         return OpenRouter.ask(
-            p.openRouterKey, p.model, nextSystem(p.learning), nextPrompt(gameName, lines.map { it.lineText }, p.translateInto, p.learning),
+            p.openRouterKey, p.model, nextSystem(p.learning), nextPrompt(gameName, lines, p.translateInto, p.learning) + extra.cast(gameId, lines), onText,
         ).trim()
     }
 

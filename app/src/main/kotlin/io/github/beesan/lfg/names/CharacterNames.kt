@@ -256,6 +256,7 @@ class CharacterNames(
             rememberTitle(vnId, shown)
             val characters = vndb.fetchCharacters(vnId, info.voiceActors)
             if (characters.isEmpty()) return fail("VNDB doesn't list any characters for this visual novel yet.")
+            saveCast(vnId, characters)
             val settings = settings()
             val withPortraits = if (!settings.showImage) characters else characters.mapIndexed { i, c ->
                 running("Downloading portraits…", i, characters.size)
@@ -282,6 +283,32 @@ class CharacterNames(
         } finally {
             withContext(NonCancellable + Dispatchers.IO) { zip.delete() }
         }
+    }
+
+    private val castDir get() = File(context.filesDir, "cast")
+
+    /** Visual novels whose cast was fetched since the app started, for one built before casts were kept: each once. */
+    private val castAsked = ConcurrentHashMap.newKeySet<String>()
+
+    /** The cast of the visual novel the game of [gameId] is linked to, as the AI prompts name it; empty for none. */
+    suspend fun cast(gameId: String?): List<CastMember> {
+        val vn = vnFor(gameId) ?: return emptyList()
+        val file = File(castDir, "$vn.json")
+        val kept = withContext(Dispatchers.IO) { runCatching { Cast.read(file.readText()) }.getOrNull() }
+        if (kept != null) return kept
+        // Built before casts were kept: fetched now, behind, for the next question.
+        if (castAsked.add(vn) && networkAllowed()) {
+            scope.launch(Dispatchers.IO) {
+                runCatching { saveCast(vn, vndb.fetchCharacters(vn)) }.onFailure { castAsked.remove(vn) }
+            }
+        }
+        return emptyList()
+    }
+
+    private fun saveCast(vnId: String, characters: List<Character>) {
+        if (characters.isEmpty()) return
+        castDir.mkdirs()
+        File(castDir, "$vnId.json").writeText(Cast.write(Cast.of(characters)))
     }
 
     private fun networkAllowed(): Boolean {

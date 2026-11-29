@@ -257,7 +257,9 @@ class LfgAccessibilityService : AccessibilityService() {
                     val result = withContext(Dispatchers.IO) {
                         runCatching {
                             val line = app.database.lines().byId(id) ?: error("That line isn't saved.")
-                            if (what == OverlayHost.Ask.TRANSLATE) app.translator.translate(line) else app.explainer.explain(line).explanation
+                            // The answer shows as it is written; each piece is drawn on the main thread.
+                            val shows: (String) -> Unit = { text -> scope.launch { overlays.onAnswerText(id, what, text) } }
+                            if (what == OverlayHost.Ask.TRANSLATE) app.translator.translate(line, shows) else app.explainer.explain(line, shows).explanation
                         }
                     }
                     overlays.onAnswer(id, what, result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." })
@@ -267,7 +269,11 @@ class LfgAccessibilityService : AccessibilityService() {
             onAskMore = { id, question ->
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {
-                        runCatching { app.explainer.ask(app.database.lines().byId(id) ?: error("That line isn't saved."), question) }
+                        runCatching {
+                            app.explainer.ask(app.database.lines().byId(id) ?: error("That line isn't saved."), question) { text ->
+                                scope.launch { overlays.onMoreText(id, text) }
+                            }
+                        }
                     }
                     overlays.onMore(id, result.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." })
                 }
@@ -277,8 +283,8 @@ class LfgAccessibilityService : AccessibilityService() {
                     val result = withContext(Dispatchers.IO) {
                         runCatching {
                             when (what) {
-                                OverlayHost.RecapOf.SCENE -> app.recapper.scene(gameId, name)
-                                OverlayHost.RecapOf.NEXT -> app.recapper.next(gameId, name)
+                                OverlayHost.RecapOf.SCENE -> app.recapper.scene(gameId, name) { text -> scope.launch { overlays.onRecapText(what, text) } }
+                                OverlayHost.RecapOf.NEXT -> app.recapper.next(gameId, name) { text -> scope.launch { overlays.onRecapText(what, text) } }
                                 else -> {
                                     val recap = Json.decodeFromString<Recap>(app.recapper.write(gameId, name).json)
                                     if (what == OverlayHost.RecapOf.LAST) recap.last else Recapper.storyText(recap)
@@ -314,7 +320,9 @@ class LfgAccessibilityService : AccessibilityService() {
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {
                         runCatching {
-                            app.lineAsker.ask(app.database.lines().byId(id) ?: error("That line isn't saved."), slice.action, slice.prompt)
+                            app.lineAsker.ask(app.database.lines().byId(id) ?: error("That line isn't saved."), slice.action, slice.prompt) { text ->
+                                scope.launch { overlays.onLineText(id, slice, text) }
+                            }
                         }
                     }
                     overlays.onLineAnswer(id, slice, result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." })

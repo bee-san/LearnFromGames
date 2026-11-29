@@ -200,7 +200,10 @@ class OverlayHost(
     internal var noting: Noting? = null
 
     /** What was asked about a line on the lines' screen: the answer, that it is being asked for, or what went wrong. */
-    internal class Answer(val text: String? = null, val busy: Boolean = false, val error: String? = null)
+    internal class Answer(val text: String? = null, val busy: Boolean = false, val error: String? = null, val partial: String? = null) {
+        /** What has been written of the answer being asked for; null when none is being written. */
+        val writing: String? get() = partial?.takeIf { busy && it.isNotBlank() }
+    }
 
     internal val translations = HashMap<String, Answer>()
 
@@ -208,7 +211,7 @@ class OverlayHost(
     internal val explanations = HashMap<String, Answer>()
 
     /** A question asked about an explained line that has no answer yet: being answered, or what went wrong. */
-    internal class More(val question: String, val busy: Boolean, val error: String? = null)
+    internal class More(val question: String, val busy: Boolean, val error: String? = null, val partial: String? = null)
 
     internal val moreAsked = HashMap<String, More>()
 
@@ -1008,6 +1011,45 @@ class OverlayHost(
             nextWaiting = null
             askRecapOf(it, RecapOf.NEXT)
         }
+    }
+
+    /** What has been written so far of the answer to Translate or Explain, from the service; too late, it is let go. */
+    fun onAnswerText(lineId: String, what: Ask, text: String) {
+        val asked = answers(what)
+        val now = asked[lineId]?.takeIf { it.busy } ?: return
+        asked[lineId] = Answer(now.text, busy = true, partial = text)
+        panelView?.refresh()
+        if (cardFor == WheelAction.TRANSLATE || cardFor == WheelAction.EXPLAIN) render()
+    }
+
+    /** What has been written so far of the answer to a question about a line. */
+    fun onMoreText(lineId: String, text: String) {
+        val now = moreAsked[lineId]?.takeIf { it.busy } ?: return
+        moreAsked[lineId] = More(now.question, busy = true, partial = text)
+        talkChanged()
+    }
+
+    /** What has been written so far of a recap. */
+    fun onRecapText(what: RecapOf, text: String) {
+        val now = recaps[what]?.takeIf { it.busy } ?: return
+        recaps[what] = Answer(now.text, busy = true, partial = text)
+        panelView?.refresh()
+        if (cardFor == WheelAction.RECAP || cardFor == WheelAction.NEXT) render()
+    }
+
+    /** What has been written so far of a wheel tile's answer about a line. */
+    fun onLineText(lineId: String, slice: WheelSlice, text: String) {
+        val key = lineId to lineKey(slice)
+        val now = lineAnswers[key]?.takeIf { it.busy } ?: return
+        lineAnswers[key] = Answer(now.text, busy = true, partial = text)
+        if (cardFor?.asksOfLine == true) render()
+    }
+
+    /** What has been written so far of the answer to a question about the game. */
+    fun onGameText(text: String) {
+        val now = gameAnswer?.takeIf { it.busy } ?: return
+        gameAnswer = Answer(now.text, busy = true, partial = text)
+        if (cardFor == WheelAction.ASK) render()
     }
 
     /** The answer to Translate or Explain, from the service. */

@@ -367,11 +367,13 @@ private fun Explanation(state: MainViewModel.ExplainState, onExplain: () -> Unit
             )
         }
     }
+    val writing = state.writing?.takeIf { state.busy }
     when {
+        writing != null -> Text(writing, color = Lfg.Text, fontSize = 15.sp, lineHeight = 23.sp, modifier = Modifier.padding(top = 8.dp))
         state.busy && talk == null -> Text("Explaining…", color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
         talk != null -> Text(talk.explanation, color = Lfg.Text, fontSize = 15.sp, lineHeight = 23.sp, modifier = Modifier.padding(top = 8.dp))
     }
-    if (state.busy && talk != null) Text("Explaining…", color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
+    if (state.busy && talk != null && writing == null) Text("Explaining…", color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
     state.error?.let { Text(it, color = Lfg.Warn, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp)) }
     if (talk != null && !state.busy) Talk(talk, state, onAsk, askNow)
 }
@@ -380,7 +382,9 @@ private fun Explanation(state: MainViewModel.ExplainState, onExplain: () -> Unit
 @Composable
 private fun Talk(talk: Explainer.Conversation, state: MainViewModel.ExplainState, onAsk: (String) -> Unit, askNow: Boolean) {
     val waiting = state.asking != null && state.askError == null
-    val ui = TalkUi(talk.turns, state.asking, state.askError, if (waiting || talk.full) emptyList() else talk.suggestions, talk.full)
+    val ui = TalkUi(
+        talk.turns, state.asking, state.askError, state.answering?.takeIf { waiting }, if (waiting || talk.full) emptyList() else talk.suggestions, talk.full,
+    )
     if (ui.turns.isNotEmpty() || ui.asking != null || ui.full) TalkTurns(ui, Modifier.padding(top = 12.dp))
     if (!talk.full) {
         TalkChips(ui.suggestions, !waiting, onAsk, Modifier.padding(top = 12.dp))
@@ -464,8 +468,10 @@ fun LineLookupScreen(
     onLink: (EntryLink, Int) -> Unit,
     translation: MainViewModel.TranslationState,
     explanation: MainViewModel.ExplainState,
-    /** There is an OpenRouter key: Translate and Explain show. Without one nothing is offered. */
+    /** There is an OpenRouter key: Explain shows. */
     ai: Boolean,
+    /** Lines can be translated: with a key, or on the device without one. */
+    canTranslate: Boolean,
     translateContext: Int,
     onTranslate: () -> Unit,
     onExplain: () -> Unit,
@@ -516,25 +522,30 @@ fun LineLookupScreen(
                     onFocused = { pad?.onFocused?.invoke() },
                 )
                 if (!state.selected) Text("Tap a word to look it up", color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.padding(top = 10.dp))
-                if (ai) {
+                if (canTranslate) {
                     HorizontalDivider(color = Lfg.Border, modifier = Modifier.padding(top = 18.dp))
                     Text("Translation", color = Lfg.Dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
                     when {
+                        translation.busy && translation.writing != null -> Text(translation.writing, color = Lfg.Text, fontSize = 17.sp, lineHeight = 25.sp)
                         translation.text != null -> Text(translation.text, color = Lfg.Text, fontSize = 17.sp, lineHeight = 25.sp)
                         translation.busy -> Text("Translating…", color = Lfg.Dim, fontSize = 15.sp)
                     }
                     translation.error?.let { Text(it, color = Lfg.Warn, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp)) }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
                         Text(
-                            when (translateContext) {
-                                0 -> "Without earlier lines"
-                                1 -> "With the previous line"
+                            when {
+                                // Google Translate on the device is given the line alone.
+                                !ai -> "On this device, by Google Translate"
+                                translateContext == 0 -> "Without earlier lines"
+                                translateContext == 1 -> "With the previous line"
                                 else -> "With the previous $translateContext lines"
                             },
                             color = Lfg.Dim, fontSize = 13.sp, modifier = Modifier.weight(1f),
                         )
                         LfgButton(if (translation.text == null) "Translate" else "Translate again", onTranslate, enabled = !translation.busy)
                     }
+                }
+                if (ai) {
                     HorizontalDivider(color = Lfg.Border, modifier = Modifier.padding(top = 14.dp))
                     Explanation(explanation, onExplain, onAsk, askNow)
                 }

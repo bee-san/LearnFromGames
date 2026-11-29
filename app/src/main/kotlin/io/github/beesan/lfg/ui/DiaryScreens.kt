@@ -632,7 +632,7 @@ fun DiaryShareScreen(
             val hasLine = (sharing.line?.lineText ?: entry.lineText).isNotBlank()
             if (hasLine) Tick("Dialogue line", line) { line = it }
             // Only when there is one to write, or a model to ask for it.
-            if (hasLine && sharing.line != null && (sharing.line.translation != null || prefs.aiReady)) {
+            if (hasLine && sharing.line != null && (sharing.line.translation != null || prefs.translateReady)) {
                 Tick("Translation", translation) {
                     translation = it
                     if (it) onTranslate()

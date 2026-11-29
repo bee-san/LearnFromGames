@@ -127,13 +127,27 @@ fun AskScreen(
                         colors = CheckboxDefaults.colors(checkedColor = Lfg.Accent, uncheckedColor = Lfg.Dim, checkmarkColor = Lfg.OnFill),
                     )
                     Text(
-                        "Include screenshot (needs a vision-capable model)", color = Lfg.Text, fontSize = 15.sp,
+                        "Include screenshot (needs a model that reads pictures)", color = Lfg.Text, fontSize = 15.sp,
                         modifier = Modifier.weight(1f).clickable { withScreen = !withScreen },
                     )
                     LfgButton("Ask", send, primary = true, enabled = !state.busy && question.isNotBlank())
                 }
             }
-            if (state.busy) Text("Searching and answering…", color = Lfg.Dim, fontSize = 15.sp)
+            if (state.busy) {
+                // The answer shows as it is written, over the questions answered before.
+                val shape = RoundedCornerShape(8.dp)
+                if (state.writing != null && state.question != null) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(shape).background(Lfg.Surface).border(1.dp, Lfg.Border, shape).padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(state.question, color = Lfg.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(state.writing, color = Lfg.Text, fontSize = 15.sp, lineHeight = 22.sp)
+                    }
+                } else {
+                    Text("Searching and answering…", color = Lfg.Dim, fontSize = 15.sp)
+                }
+            }
             state.error?.let { Text(it, color = Lfg.Warn, fontSize = 14.sp) }
 
             for (row in state.history) {

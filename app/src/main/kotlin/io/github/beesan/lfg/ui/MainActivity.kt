@@ -507,6 +507,7 @@ class MainActivity : ComponentActivity() {
                             translation = translation,
                             explanation = explanation,
                             ai = prefs.aiReady,
+                            canTranslate = prefs.translateReady,
                             translateContext = prefs.translateContext,
                             onTranslate = model::translateLine,
                             onExplain = model::explainLine,

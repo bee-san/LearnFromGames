@@ -36,6 +36,8 @@ data class TalkUi(
     /** The question with no answer yet: being answered, or with [error] not answered. */
     val asking: String? = null,
     val error: String? = null,
+    /** The answer to [asking] so far, as it is written. */
+    val answering: String? = null,
     /** Questions offered to ask next. */
     val suggestions: List<String> = emptyList(),
     /** No more can be asked of this line. */
@@ -53,6 +55,7 @@ fun TalkTurns(talk: TalkUi, modifier: Modifier = Modifier) {
         talk.asking?.let {
             Question(it)
             if (talk.error != null) Text(talk.error, color = Lfg.Warn, fontSize = 14.sp, lineHeight = 20.sp)
+            else if (talk.answering != null) Text(talk.answering, color = Lfg.Text, fontSize = 15.sp, lineHeight = 22.sp)
             else Text("Asking…", color = Lfg.Dim, fontSize = 15.sp)
         }
         if (talk.full) {

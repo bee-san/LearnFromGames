@@ -108,7 +108,7 @@ internal fun OverlayHost.wheelWhyNot(slice: WheelSlice): String? {
         WheelAction.BACK -> null
         WheelAction.RECENT -> "Nothing read in this game yet".takeIf { recentLines().isEmpty() }
         WheelAction.TRANSLATE, WheelAction.EXPLAIN -> when {
-            !p.aiReady -> setUp
+            !(if (slice.action == WheelAction.TRANSLATE) p.translateReady else p.aiReady) -> setUp
             wheelLine == null -> "Nothing read on this screen yet"
             wheelLine?.lineId == null -> "This text isn't saved to your history"
             else -> null

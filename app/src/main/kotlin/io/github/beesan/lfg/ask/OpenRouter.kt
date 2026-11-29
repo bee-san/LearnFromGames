@@ -19,14 +19,17 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * OpenRouter (https://openrouter.ai), with the key from Settings: its
- * gpt-oss translates lines and writes recaps. Asked as Telly asks it
+ * OpenRouter (https://openrouter.ai), with the key from Settings: the model
+ * Settings names translates lines and writes recaps. Asked as Telly asks it
  * (bee-san/Telly, src-tauri/src/openrouter.rs): one chat completion, its
  * reasoning kept low and left out of the answer.
  *
  *     POST https://openrouter.ai/api/v1/chat/completions   Authorization: Bearer <key>
- *     {"model": "openai/gpt-oss-120b", "messages": [{"role", "content"}], "reasoning": {"effort": "low", "exclude": true}}
+ *     {"model": "~deepseek/deepseek-flash-latest", "messages": [{"role", "content"}], "reasoning": {"effort": "low", "exclude": true}}
  *     →  {"choices": [{"message": {"content": "…"}}]}
+ *
+ * Asked with an `onText`, the answer is streamed (`"stream": true`, server-sent events of `choices[0].delta`) and shown
+ * as it is written; the deltas are put back together into the response above, so the rest reads it as before.
  *
  * Ask also turns on OpenRouter's web search server tool for its request alone
  * (`"tools": [{"type": "openrouter:web_search"}]`, which replaces the
@@ -131,11 +134,19 @@ object OpenRouter {
         return text
     }
 
-    /** Asks [model] with [system] as its instructions. Throws [Failure] with a message to show. */
-    suspend fun ask(key: String, model: String, system: String, prompt: String): String = answer(request(key, body(model, system, prompt)))
+    /**
+     * Asks [model] with [system] as its instructions. With [onText], the answer so far is handed to it as it is
+     * written, from the thread that reads it. Throws [Failure] with a message to show.
+     */
+    suspend fun ask(key: String, model: String, system: String, prompt: String, onText: ((String) -> Unit)? = null): String =
+        answer(request(key, body(model, system, prompt), onText))
 
-    /** Sends [body] and gives back the response's body. Throws [Failure] with a message to show. */
-    suspend fun request(key: String, body: String): String = withContext(Dispatchers.IO) {
+    /**
+     * Sends [body] and gives back the response's body. With [onText] the answer is streamed: the text so far goes to it as
+     * it comes, and what is given back is the response as an unstreamed one would have been. Throws [Failure] with a message to show.
+     */
+    suspend fun request(key: String, body: String, onText: ((String) -> Unit)? = null): String = withContext(Dispatchers.IO) {
+        val sent = if (onText == null) body else JsonObject(Json.parseToJsonElement(body).jsonObject + ("stream" to JsonPrimitive(true))).toString()
         if (key.isBlank()) throw Failure("Add an OpenRouter key in Settings › Translation.")
         val connection = try {
             (URL("$API/chat/completions").openConnection() as HttpURLConnection).apply {
@@ -145,7 +156,7 @@ object OpenRouter {
                 readTimeout = 120_000
                 setRequestProperty("Authorization", "Bearer ${key.trim()}")
                 setRequestProperty("Content-Type", "application/json")
-                outputStream.use { it.write(body.toByteArray()) }
+                outputStream.use { it.write(sent.toByteArray()) }
             }
         } catch (_: IOException) {
             throw Failure("Can't reach OpenRouter. Check your connection and try again.", offline = true)
@@ -157,12 +168,63 @@ object OpenRouter {
                 val said = runCatching { connection.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull()
                 throw Failure(failure(code, said?.let(::errorMessage).orEmpty()))
             }
-            connection.inputStream.bufferedReader().use { it.readText() }
+            connection.inputStream.bufferedReader().use { reader ->
+                if (onText == null) reader.readText() else streamed(reader.lineSequence(), onText)
+            }
         } catch (_: IOException) {
             throw Failure("Can't reach OpenRouter. Check your connection and try again.", offline = true)
         } finally {
             connection.disconnect()
         }
+    }
+
+    /** Least time between two showings of a streamed answer: a token at a time would redraw the card for nothing. */
+    private const val SHOW_EVERY_MS = 80L
+
+    /**
+     * A streamed answer's events ([lines], `data: {…}` each, ending with `data: [DONE]`) put back together as one
+     * response, `{"choices": [{"message": {"content", "annotations"}}]}`; the text so far goes to [onText] as it grows.
+     * An error sent mid-answer throws [Failure].
+     */
+    internal fun streamed(lines: Sequence<String>, onText: (String) -> Unit, now: () -> Long = System::currentTimeMillis): String {
+        val text = StringBuilder()
+        val annotations = ArrayList<kotlinx.serialization.json.JsonElement>()
+        var shown = 0L
+        var shownLength = 0
+        for (line in lines) {
+            // Blank lines end events; ": OPENROUTER PROCESSING" and the like keep the connection open.
+            if (!line.startsWith("data:")) continue
+            val data = line.removePrefix("data:").trim()
+            if (data == "[DONE]") break
+            val event = runCatching { Json.parseToJsonElement(data).jsonObject }.getOrNull() ?: continue
+            (event["error"] as? JsonObject)?.let { throw Failure(midway(it.text("message"))) }
+            val delta = (event["choices"] as? JsonArray)?.firstOrNull()?.jsonObject?.get("delta") as? JsonObject ?: continue
+            (delta["content"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(text::append)
+            (delta["annotations"] as? JsonArray)?.let(annotations::addAll)
+            if (text.length > shownLength && now() - shown >= SHOW_EVERY_MS) {
+                shown = now()
+                shownLength = text.length
+                onText(text.toString().trim())
+            }
+        }
+        if (text.length > shownLength) onText(text.toString().trim())
+        return buildJsonObject {
+            putJsonArray("choices") {
+                addJsonObject {
+                    putJsonObject("message") {
+                        put("content", text.toString())
+                        put("annotations", JsonArray(annotations))
+                    }
+                }
+            }
+        }.toString()
+    }
+
+    /** What an error sent partway through an answer says. */
+    fun midway(said: String): String = when {
+        said.contains("image", ignoreCase = true) || said.contains("tool", ignoreCase = true) -> failure(400, said)
+        said.isBlank() -> "OpenRouter stopped partway through the answer. Try again."
+        else -> "OpenRouter stopped partway: ${said.take(160)}"
     }
 
     /** What went wrong, by the response's status, and what to do. */

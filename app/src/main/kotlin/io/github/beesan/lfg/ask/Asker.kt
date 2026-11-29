@@ -26,18 +26,21 @@ class Asker(
     private val prefs: () -> Prefs,
     /** A picture file as a `data:` URL, small enough to send; null when it can't be read. */
     private val encode: (String) -> String? = ::dataUrl,
+    /** The characters the lines name, for the prompt. */
+    private val extra: PromptContext = PromptContext.None,
 ) {
     /** Asks [question] about [gameId], keeps the answer, and gives it back. Throws [OpenRouter.Failure] with a message to show. */
-    suspend fun ask(gameId: String, gameName: String, question: String, withScreen: Boolean): QuestionRow {
+    suspend fun ask(gameId: String, gameName: String, question: String, withScreen: Boolean, onText: ((String) -> Unit)? = null): QuestionRow {
         val p = prefs()
         if (!p.ask) throw OpenRouter.Failure("Turn on Ask in Settings › Translation.")
         val lines = db.lines().before(gameId, Double.MAX_VALUE, LINES).reversed()
         val earlier = db.questions().recent(gameId, EARLIER).reversed()
         val image = if (withScreen) screen(lines)?.let(encode) else null
         if (withScreen && image == null) throw OpenRouter.Failure("There's no screenshot to send yet. Read a line first.")
-        val prompt = prompt(gameName, lines.map { it.lineText }, earlier, question, image != null, p.learning)
+        val prompt = prompt(gameName, lines.map { it.lineText }, earlier, question, image != null, p.learning) +
+            extra.cast(gameId, lines.map { it.lineText })
         val response = OpenRouter.request(
-            p.openRouterKey, OpenRouter.body(p.model, system(p.translateInto, p.learning), prompt, webSearch = true, image = image),
+            p.openRouterKey, OpenRouter.body(p.model, system(p.translateInto, p.learning), prompt, webSearch = true, image = image), onText,
         )
         val row = QuestionRow(
             gameId = gameId, question = question.trim(), answer = OpenRouter.answer(response),

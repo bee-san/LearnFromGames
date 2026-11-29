@@ -26,6 +26,8 @@ import kotlinx.serialization.json.Json
 class Explainer(
     private val db: LfgDatabase,
     private val prefs: () -> Prefs,
+    /** The characters the lines name and the line's words with their readings, for the prompt. */
+    private val extra: PromptContext = PromptContext.None,
     /** A line's conversation was written or added to. */
     private val onChanged: suspend (lineId: String) -> Unit = {},
 ) {
@@ -58,20 +60,26 @@ class Explainer(
     suspend fun conversation(lineId: String): Conversation? =
         kept(lineId) ?: db.explanations().of(lineId)?.let(::conversation)?.also { found -> _kept.update { it + (lineId to found) } }
 
-    /** Asks for [line]'s explanation, in place of any it has. Throws [OpenRouter.Failure] with a message to show. */
-    suspend fun explain(line: GameLine): Conversation {
+    /**
+     * Asks for [line]'s explanation, in place of any it has. [onText] has it as it is written, without the questions
+     * offered after it. Throws [OpenRouter.Failure] with a message to show.
+     */
+    suspend fun explain(line: GameLine, onText: ((String) -> Unit)? = null): Conversation {
         val p = prefs()
         // The language the line was read as, which the one being learnt now may not be.
         val language = Language.orJapanese(line.language)
         val answer = OpenRouter.ask(
-            p.openRouterKey, p.model, system(p.translateInto, language), prompt(line.gameName, before(line, p), line.lineText, language),
+            p.openRouterKey, p.model, system(p.translateInto, language), fullPrompt(line, p, language), onText?.let { show -> { show(shown(it)) } },
         )
         val (text, next) = split(answer)
         return save(line.id, Conversation(text, suggestions = next), p.model)
     }
 
-    /** Asks [question] about [line], after its explanation and what was asked before. Throws [OpenRouter.Failure] with a message to show. */
-    suspend fun ask(line: GameLine, question: String): Conversation {
+    /**
+     * Asks [question] about [line], after its explanation and what was asked before. [onText] has the answer as it is
+     * written. Throws [OpenRouter.Failure] with a message to show.
+     */
+    suspend fun ask(line: GameLine, question: String, onText: ((String) -> Unit)? = null): Conversation {
         val p = prefs()
         val asked = question.trim().take(QUESTION_LENGTH)
         val so = conversation(line.id) ?: throw OpenRouter.Failure("Explain the line first.")
@@ -79,14 +87,20 @@ class Explainer(
         if (so.full) throw OpenRouter.Failure("You've reached the $MAX_QUESTIONS-question limit for this line. Use \"Explain again\" to start over.")
         val language = Language.orJapanese(line.language)
         val body = OpenRouter.body(
-            p.model, followUp(p.translateInto, language), prompt(line.gameName, before(line, p), line.lineText, language), talk = talk(so, asked),
+            p.model, followUp(p.translateInto, language), fullPrompt(line, p, language), talk = talk(so, asked),
         )
-        val (text, next) = split(OpenRouter.answer(OpenRouter.request(p.openRouterKey, body)))
+        val (text, next) = split(OpenRouter.answer(OpenRouter.request(p.openRouterKey, body, onText?.let { show -> { show(shown(it)) } })))
         // "Explain again" may have run meanwhile: the answer belongs to the conversation it was asked in, which
         // is gone. The new explanation is kept as it is, not written over with the old one and this answer.
         val now = conversation(line.id) ?: so
         if (now.explanation != so.explanation) return now
         return save(line.id, now.copy(turns = now.turns + Turn(asked, text), suggestions = next), p.model)
+    }
+
+    /** The line to explain after the lines before it, then the characters they name and the line's words with their readings. */
+    private suspend fun fullPrompt(line: GameLine, p: Prefs, language: Language): String {
+        val before = before(line, p)
+        return prompt(line.gameName, before, line.lineText, language) + extra.cast(line.gameId, before + line.lineText) + extra.words(line)
     }
 
     private suspend fun before(line: GameLine, p: Prefs): List<String> =
@@ -168,6 +182,17 @@ class Explainer(
         /** What was said after the request to explain: the explanation, each question and its answer, then [question]. */
         fun talk(so: Conversation, question: String): List<String> =
             listOf(so.explanation) + so.turns.flatMap { listOf(it.question, it.answer) } + question
+
+        /**
+         * An answer still being written, as it is shown: without the questions to ask next, nor the start of
+         * [MARKER] on its last line, which would show for a moment before they are cut off.
+         */
+        fun shown(partial: String): String {
+            val (text, _) = split(partial)
+            val lines = text.lines()
+            val last = lines.last().trim().trimStart('*', '#', '_', '-', ' ').uppercase()
+            return if (last.isNotEmpty() && MARKER.startsWith(last) && last.all { it.isLetter() }) lines.dropLast(1).joinToString("\n").trim() else text
+        }
 
         /**
          * An answer and the questions to ask next, which come under the last line that says [MARKER].

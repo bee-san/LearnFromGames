@@ -79,8 +79,11 @@ data class Prefs(
     val translate: String = TRANSLATE_OFF,
     /** The OpenRouter key translations and recaps use. Kept apart from the rest, so a backup never carries it. */
     val openRouterKey: String = "",
-    /** The OpenRouter model that translates and writes recaps. */
-    val model: String = "openai/gpt-oss-120b",
+    /**
+     * The OpenRouter model that translates and writes recaps: DeepSeek's newest Flash, chosen 2026-11-29 for being among
+     * the cheapest that reads pictures (Ask with the screen) and searches the web. Replaced gpt-oss-120b, which reads no pictures.
+     */
+    val model: String = DEFAULT_MODEL,
     /** The language translations and recaps are written in. */
     val translateInto: String = "English",
     /** How many lines before a line are sent with it, so its translation knows who is speaking. */
@@ -196,6 +199,15 @@ data class Prefs(
     /** Translate and Explain are offered wherever a line shows, once there is a key to ask with. */
     val aiReady: Boolean get() = openRouterKey.isNotBlank()
 
+    /**
+     * Lines can be translated: by the model with a key, else on the device by Google Translate's offline models,
+     * which have most languages but not all.
+     */
+    val translateReady: Boolean get() = aiReady || io.github.beesan.lfg.ask.OfflineLanguages.let { o ->
+        val from = o.tag(learning)
+        from != null && o.tag(translateInto).let { it != null && it != from }
+    }
+
     /** The language being learnt; Japanese until the question is answered. */
     val learning: Language get() = Language.orJapanese(language)
 
@@ -240,6 +252,8 @@ data class Prefs(
         const val SELECT_WORD = "word"
         const val SELECT_CHARACTER = "character"
         val SEE_THROUGH_STEPS = listOf(0, 6, 12, 20, 30, 40)
+        const val DEFAULT_MODEL = "~deepseek/deepseek-flash-latest"
+        const val OLD_DEFAULT_MODEL = "openai/gpt-oss-120b"
         const val TRANSLATE_OFF = "off"
         const val TRANSLATE_ASK = "ask"
         const val TRANSLATE_EVERY = "every"
@@ -298,7 +312,8 @@ class Settings(context: Context) {
             theme = store.getString("theme", d.theme) ?: d.theme,
             translate = store.getString("translate", d.translate) ?: d.translate,
             openRouterKey = secrets.getString("openRouterKey", d.openRouterKey) ?: d.openRouterKey,
-            model = store.getString("model", d.model) ?: d.model,
+            // The old default is the new one: it was kept for everyone who changed any setting, not chosen.
+            model = (store.getString("model", d.model) ?: d.model).let { if (it == Prefs.OLD_DEFAULT_MODEL) Prefs.DEFAULT_MODEL else it },
             translateInto = store.getString("translateInto", d.translateInto) ?: d.translateInto,
             translateContext = store.getInt("translateContext", d.translateContext),
             ask = store.getBoolean("ask", d.ask),

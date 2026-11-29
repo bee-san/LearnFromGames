@@ -13,15 +13,24 @@ import io.github.beesan.lfg.data.LfgDatabase
  * (Prompt). The line goes with the lines before it, as a translation's does.
  * An answer is shown and not kept: asked again, it is written again.
  */
-class LineAsker(private val db: LfgDatabase, private val prefs: () -> Prefs) {
-    /** Asks what [action] asks of [line]; for a Prompt tile, [question] is its question. Throws [OpenRouter.Failure] with a message to show. */
-    suspend fun ask(line: GameLine, action: WheelAction, question: String = ""): String {
+class LineAsker(
+    private val db: LfgDatabase,
+    /** The characters the lines name and the line's words with their readings, for the prompt. */
+    private val extra: PromptContext = PromptContext.None,
+    private val prefs: () -> Prefs,
+) {
+    /**
+     * Asks what [action] asks of [line]; for a Prompt tile, [question] is its question. [onText] has the answer as it
+     * is written. Throws [OpenRouter.Failure] with a message to show.
+     */
+    suspend fun ask(line: GameLine, action: WheelAction, question: String = "", onText: ((String) -> Unit)? = null): String {
         val p = prefs()
         // The language the line was read as, which the one being learnt now may not be.
         val language = Language.orJapanese(line.language)
         val task = task(action, p.translateInto, question, language) ?: throw OpenRouter.Failure("This slice doesn't ask a question about a line.")
         val before = if (p.translateContext > 0) db.lines().before(line.gameId, line.timestamp, p.translateContext, line.id).reversed().map { it.lineText } else emptyList()
-        return OpenRouter.ask(p.openRouterKey, p.model, system(p.translateInto, task, language), prompt(line.gameName, before, line.lineText, language)).trim()
+        val told = extra.cast(line.gameId, before + line.lineText) + extra.words(line)
+        return OpenRouter.ask(p.openRouterKey, p.model, system(p.translateInto, task, language), prompt(line.gameName, before, line.lineText, language) + told, onText).trim()
             .ifBlank { throw OpenRouter.Failure("OpenRouter sent no answer. Try again.") }
     }
 

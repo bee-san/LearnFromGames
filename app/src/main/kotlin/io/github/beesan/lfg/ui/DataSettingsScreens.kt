@@ -122,18 +122,22 @@ fun TranslationScreen(
     }
     Group("Use") {
         val ready = prefs.aiReady
+        // Without a key, Google Translate translates on the device: the line alone, but free and with no internet.
+        val translates = prefs.translateReady
         Card(
             "Translate",
             when {
-                !ready -> "Needs an OpenRouter key"
+                !translates -> "Needs an OpenRouter key for ${prefs.learning.title}"
+                !ready && every -> "Each new line, on this device"
+                !ready -> "On this device, by Google Translate"
                 every -> "Each new line, as it is read"
                 else -> "A button on each line"
             },
         ) {
             Choice(
                 listOf(Prefs.TRANSLATE_ASK to "When asked", Prefs.TRANSLATE_EVERY to "Every line"),
-                if (!ready) "" else if (every) Prefs.TRANSLATE_EVERY else Prefs.TRANSLATE_ASK,
-                enabled = ready,
+                if (!translates) "" else if (every) Prefs.TRANSLATE_EVERY else Prefs.TRANSLATE_ASK,
+                enabled = translates,
             ) { v -> onChange { it.copy(translate = v) } }
         }
         Card("Ask", if (!ready) "Needs an OpenRouter key" else if (prefs.ask) "Questions go to OpenRouter, with web search" else "Off · nothing is sent") {

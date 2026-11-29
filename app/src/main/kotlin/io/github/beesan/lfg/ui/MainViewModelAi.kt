@@ -18,10 +18,12 @@ import kotlinx.serialization.json.Json
 fun MainViewModel.translateLine() {
     val line = opened ?: return
     if (_translation.value.busy) return
-    _translation.update { it.copy(busy = true, error = null) }
+    _translation.update { it.copy(busy = true, error = null, writing = null) }
     viewModelScope.launch {
         val answer = try {
-            MainViewModel.TranslationState(app.translator.translate(line))
+            MainViewModel.TranslationState(
+                app.translator.translate(line) { text -> _translation.update { if (it.busy && opened?.id == line.id) it.copy(writing = text) else it } },
+            )
         } catch (e: OpenRouter.Failure) {
             MainViewModel.TranslationState(_translation.value.text, error = e.message)
         }
@@ -34,10 +36,12 @@ fun MainViewModel.translateLine() {
 fun MainViewModel.explainLine() {
     val line = opened ?: return
     if (_explanation.value.busy) return
-    _explanation.update { it.copy(busy = true, error = null, asking = null, askError = null) }
+    _explanation.update { it.copy(busy = true, error = null, asking = null, askError = null, writing = null) }
     viewModelScope.launch {
         val answer = try {
-            MainViewModel.ExplainState(app.explainer.explain(line))
+            MainViewModel.ExplainState(
+                app.explainer.explain(line) { text -> _explanation.update { if (it.busy && opened?.id == line.id) it.copy(writing = text) else it } },
+            )
         } catch (e: OpenRouter.Failure) {
             MainViewModel.ExplainState(_explanation.value.talk, error = e.message)
         }
@@ -52,12 +56,16 @@ fun MainViewModel.askLine(question: String) {
     val asked = question.trim()
     val now = _explanation.value
     if (asked.isEmpty() || now.busy || now.talk == null || (now.asking != null && now.askError == null)) return
-    _explanation.update { it.copy(asking = asked, askError = null) }
+    _explanation.update { it.copy(asking = asked, askError = null, answering = null) }
     viewModelScope.launch {
         val answer = try {
-            MainViewModel.ExplainState(app.explainer.ask(line, asked))
+            MainViewModel.ExplainState(
+                app.explainer.ask(line, asked) { text ->
+                    _explanation.update { if (it.asking == asked && it.askError == null && opened?.id == line.id) it.copy(answering = text) else it }
+                },
+            )
         } catch (e: OpenRouter.Failure) {
-            _explanation.value.copy(askError = e.message)
+            _explanation.value.copy(askError = e.message, answering = null)
         }
         if (opened?.id == line.id) _explanation.value = answer
     }
@@ -120,16 +128,16 @@ fun MainViewModel.ask(question: String, withScreen: Boolean) {
     val gameId = _asking.value.gameId ?: return
     if (_asking.value.busy || question.isBlank()) return
     val name = games.value.firstOrNull { it.id == gameId }?.title.orEmpty()
-    _asking.update { it.copy(busy = true, error = null) }
+    _asking.update { it.copy(busy = true, error = null, question = question.trim(), writing = null) }
     viewModelScope.launch {
         val error = try {
-            app.asker.ask(gameId, name, question, withScreen)
+            app.asker.ask(gameId, name, question, withScreen) { text -> _asking.update { if (it.busy && it.gameId == gameId) it.copy(writing = text) else it } }
             null
         } catch (e: OpenRouter.Failure) {
             e.message
         }
         val history = app.database.questions().recent(gameId)
-        _asking.update { if (it.gameId == gameId) it.copy(history = history, busy = false, error = error) else it }
+        _asking.update { if (it.gameId == gameId) it.copy(history = history, busy = false, error = error, question = null, writing = null) else it }
     }
 }
 

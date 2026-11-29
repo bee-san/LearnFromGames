@@ -33,6 +33,9 @@ import io.github.beesan.lfg.backup.BackupWorker
 import io.github.beesan.lfg.ask.Asker
 import io.github.beesan.lfg.ask.Recapper
 import io.github.beesan.lfg.ask.Translator
+import io.github.beesan.lfg.ask.PromptContext
+import io.github.beesan.lfg.dict.LineWords
+import io.github.beesan.lfg.names.Cast
 import java.io.File
 
 /** The app's few long-lived parts, shared by the screens and the accessibility service. */
@@ -44,7 +47,7 @@ class App : Application() {
             StatsWidgets.requestUpdate(this)
             // "Every line": each new line is translated as it is read, behind the reading. A menu label is not a line.
             val prefs = settings.prefs.value
-            if (!line.interfaceText && prefs.translate == Prefs.TRANSLATE_EVERY && prefs.openRouterKey.isNotBlank()) {
+            if (!line.interfaceText && prefs.translate == Prefs.TRANSLATE_EVERY && prefs.translateReady) {
                 scope.launch {
                     try {
                         translator.translate(line)
@@ -56,15 +59,42 @@ class App : Application() {
         }
     }
     val translator: Translator by lazy {
-        Translator(database, io.github.beesan.lfg.ask.OfflineTranslator(), { settings.prefs.value }) { lineId, before -> cards.refreshTranslation(lineId, before) }
+        Translator(database, io.github.beesan.lfg.ask.OfflineTranslator(), { settings.prefs.value }, promptContext) { lineId, before -> cards.refreshTranslation(lineId, before) }
     }
     val explainer by lazy {
-        io.github.beesan.lfg.ask.Explainer(database, { settings.prefs.value }) { lineId -> cards.refreshExplained(lineId) }
+        io.github.beesan.lfg.ask.Explainer(database, { settings.prefs.value }, promptContext) { lineId -> cards.refreshExplained(lineId) }
             .also { made -> scope.launch(Dispatchers.IO) { made.load() } }
     }
     val diary by lazy { io.github.beesan.lfg.data.Diary(database) }
-    val recapper by lazy { Recapper(database, { settings.prefs.value }, diary = diary) }
-    val asker by lazy { Asker(database, { settings.prefs.value }) }
+    val recapper by lazy { Recapper(database, { settings.prefs.value }, diary = diary, extra = promptContext) }
+    val asker by lazy { Asker(database, { settings.prefs.value }, extra = promptContext) }
+
+    /** The characters lines name, and a line's words with their readings, for the AI prompts. */
+    val promptContext: PromptContext by lazy {
+        object : PromptContext {
+            override suspend fun cast(gameId: String, lines: List<String>): String = told("cast") {
+                Cast.block(Cast.named(characterNames.cast(gameId), lines.joinToString("\n")))
+            }
+
+            override suspend fun words(line: io.github.beesan.lfg.data.GameLine): String = told("words") {
+                val language = Language.orJapanese(line.language)
+                // The dictionaries are only the language being learnt's.
+                if (!LineWords.readable(language) || language != settings.prefs.value.learning) return@told ""
+                val vn = characterNames.vnFor(line.gameId)
+                LineWords.block(line.lineText, LineWords.split(line.lineText, language) { dictionaries.lookup(it, vn, maxResults = 1).firstOrNull() }, language)
+            }
+
+            /** A block that could not be made is left out: the question is still worth asking without it. */
+            private suspend fun told(what: String, make: suspend () -> String): String = try {
+                make()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("LfgPrompts", "the prompt's $what were left out", e)
+                ""
+            }
+        }
+    }
     val dictionaries by lazy {
         DictionaryRepository(this, { Language.of(settings.prefs.value.language) }) { old, new ->
             // The kanji dictionary picked by hand is the same one after its update.
@@ -81,7 +111,7 @@ class App : Application() {
     val profiles by lazy { Profiles(this, settings, anki, scope) }
     val speech by lazy { Speech(this) { settings.prefs.value.learning } }
     val media by lazy { MediaAttacher(this, scope, anki, database, { settings.prefs.value }, speech) }
-    val lineAsker by lazy { io.github.beesan.lfg.ask.LineAsker(database) { settings.prefs.value } }
+    val lineAsker by lazy { io.github.beesan.lfg.ask.LineAsker(database, promptContext) { settings.prefs.value } }
     val cards: CardMaker by lazy { CardMaker(anki, database, lines, { settings.prefs.value }, media, File(filesDir, "media"), wordAudio, { translator }) { StatsWidgets.requestUpdate(this) } }
     val models by lazy { ModelStore(this) }
     val pictures by lazy { PictureKeeper(database, filesDir, diary) }
@@ -108,7 +138,7 @@ class App : Application() {
         }
         // With a key, lines get translated: what translating them with no internet needs is fetched while there is some.
         scope.launch {
-            settings.prefs.map { listOf(it.aiReady, it.language, it.translateInto, it.wifiOnly) }.distinctUntilChanged().collect { translator.prepareOffline() }
+            settings.prefs.map { listOf(it.aiReady, it.language, it.translateInto, it.wifiOnly, it.translate) }.distinctUntilChanged().collect { translator.prepareOffline() }
         }
         // The app's own sounds: read once, and as loud as Settings › Appearance says.
         scope.launch(Dispatchers.IO) { io.github.beesan.lfg.ui.GameSounds.load(this@App) }

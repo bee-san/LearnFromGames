@@ -147,17 +147,20 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
 
     /** The line's translation or explanation: the answer, that it is being written, or what went wrong. */
     private fun answerSheet(tab: OverlayHost.SheetTab): PanelSheet.Answer {
-        val ai = host.prefs().aiReady
         val line = sheetLine()
         val translating = tab == OverlayHost.SheetTab.TRANSLATE
+        // Translate needs no key: without one, lines are translated on the device.
+        val ai = if (translating) host.prefs().translateReady else host.prefs().aiReady
         val asked = line?.let { (if (translating) host.translations else host.explanations)[it.id] }
         val talk = line?.takeIf { !translating }?.let { host.conversation(it.id) }
         val known = if (translating) asked?.text ?: line?.translation?.ifBlank { null } else talk?.explanation
         val confirm = talk != null && host.confirmAgain == line?.id
         val name = tab.label
+        val writing = asked?.writing
         val text = when {
             line == null -> "This text wasn't saved to your history, so it can't be asked about."
             asked?.error != null -> asked.error
+            writing != null -> writing
             asked?.busy == true && known == null -> if (translating) "Translating…" else "Explaining…"
             known != null -> known
             !ai -> "$name uses the model in Settings › Translation, with your OpenRouter key. Tap LFG to add one."
@@ -165,7 +168,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
         }
         return PanelSheet.Answer(
             tab, text,
-            tone = if (asked?.error != null) Tone.ACCENT else if (known == null) Tone.DIM else Tone.TEXT,
+            tone = if (asked?.error != null) Tone.ACCENT else if (known == null && writing == null) Tone.DIM else Tone.TEXT,
             again = if (!ai || line == null) null else if (asked?.busy == true) "$name…" else if (known != null) "$name again" else name,
             againEnabled = asked?.busy != true,
             key = "$tab:${line?.id}",
@@ -187,6 +190,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
             chosen == null -> "Which recap? The current scene, the last session, or the story so far. " +
                 "Each uses only what you've read, so nothing ahead is spoiled."
             answer?.error != null -> answer.error
+            answer?.writing != null -> answer.writing!!
             answer?.text != null -> answer.text
             else -> "Writing…"
         }
@@ -195,7 +199,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
                 RecapChoice(what, if (host.recaps[what]?.busy == true) what.label + "…" else what.label, chosen = what == chosen, enabled = !busy)
             },
             text = text,
-            tone = if (answer?.error != null && ai) Tone.ACCENT else if (answer?.text == null || !ai) Tone.DIM else Tone.TEXT,
+            tone = if (answer?.error != null && ai) Tone.ACCENT else if ((answer?.text == null && answer?.writing == null) || !ai) Tone.DIM else Tone.TEXT,
         )
     }
 
@@ -204,7 +208,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
         host.confirmAgain = null
         host.openSheet(tab)
         val line = sheetLine() ?: return
-        if (!host.prefs().aiReady) return
+        if (!(if (tab == OverlayHost.SheetTab.TRANSLATE) host.prefs().translateReady else host.prefs().aiReady)) return
         when (tab) {
             OverlayHost.SheetTab.TRANSLATE -> if (host.translations[line.id]?.let { it.text ?: it.error } == null && line.translation.isNullOrBlank()) host.ask(line.id, OverlayHost.Ask.TRANSLATE)
             OverlayHost.SheetTab.EXPLAIN -> if (host.conversation(line.id) == null && host.explanations[line.id]?.error == null) host.ask(line.id, OverlayHost.Ask.EXPLAIN)
@@ -372,7 +376,7 @@ internal fun OverlayHost.openApp(asking: Intent? = null) {
 internal fun OverlayHost.talkUi(lineId: String, talk: Explainer.Conversation): TalkUi {
     val more = moreAsked[lineId]
     return TalkUi(
-        turns = talk.turns, asking = more?.question, error = more?.error,
+        turns = talk.turns, asking = more?.question, error = more?.error, answering = more?.partial?.takeIf { more.busy },
         suggestions = if (more?.busy == true || talk.full) emptyList() else talk.suggestions, full = talk.full,
     )
 }

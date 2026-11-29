@@ -428,7 +428,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ── translation, explain, ask & recap (methods in MainViewModelAi.kt) ───
 
     /** The open line's translation: kept, being asked for, or what went wrong. */
-    data class TranslationState(val text: String? = null, val busy: Boolean = false, val error: String? = null)
+    /** [writing]: what the model has written so far, while [busy]. */
+    data class TranslationState(val text: String? = null, val busy: Boolean = false, val error: String? = null, val writing: String? = null)
 
     internal val _translation = MutableStateFlow(TranslationState())
     val translation: StateFlow<TranslationState> = _translation
@@ -443,6 +444,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val error: String? = null,
         val asking: String? = null,
         val askError: String? = null,
+        /** What has been written so far of the explanation, while [busy]. */
+        val writing: String? = null,
+        /** What has been written so far of the answer to [asking]. */
+        val answering: String? = null,
     )
 
     /** The lines explained, as far as memory holds them: marked in the list of lines. */
@@ -461,6 +466,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val history: List<QuestionRow> = emptyList(),
         val busy: Boolean = false,
         val error: String? = null,
+        /** The question being answered, and what has been written of its answer so far. */
+        val question: String? = null,
+        val writing: String? = null,
     )
 
     internal val _asking = MutableStateFlow(AskState())

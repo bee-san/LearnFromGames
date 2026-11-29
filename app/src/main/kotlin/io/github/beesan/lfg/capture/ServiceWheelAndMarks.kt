@@ -22,6 +22,7 @@ import io.github.beesan.lfg.anki.CardContent
 import io.github.beesan.lfg.anki.CardResult
 import io.github.beesan.lfg.ask.Asker
 import io.github.beesan.lfg.core.Furigana
+import io.github.beesan.lfg.dict.LineWords
 import io.github.beesan.lfg.core.Knowing
 import io.github.beesan.lfg.core.KnownWordList
 import io.github.beesan.lfg.core.LineMarks
@@ -311,26 +312,8 @@ internal suspend fun LfgAccessibilityService.words(line: LookupLine): List<LfgAc
     // The same text splits otherwise in another language, or with another game's character names first.
     val key = "${language.tag}\u0000$vn\u0000${line.text}"
     synchronized(wordsOf) { wordsOf[key] }?.let { return it }
-    val text = line.text
-    val found = ArrayList<LfgAccessibilityService.Word>()
-    // Japanese is looked up from any kana or kanji; another language from a letter, or, where spaces or the pack mark words, only from a word's start.
-    fun starts(at: Int) = if (language.japanese) Furigana.japanese(text[at]) else
-        Character.isLetter(text[at]) && (!(language.wordStart || language.spaced) || at == 0 || !Character.isLetterOrDigit(text[at - 1]))
-    var i = 0
-    while (i < text.length) {
-        if (!starts(i)) {
-            i++
-            continue
-        }
-        val entry = app.dictionaries.lookup(text.substring(i), vn, maxResults = 1).firstOrNull()
-        val length = entry?.matched?.length ?: 0
-        if (entry == null || length == 0 || !text.startsWith(entry.matched, i)) {
-            i++
-            continue
-        }
-        found += LfgAccessibilityService.Word(i, i + length, entry.expression, entry.reading)
-        i += length
-    }
+    val found = LineWords.split(line.text, language) { app.dictionaries.lookup(it, vn, maxResults = 1).firstOrNull() }
+        .map { LfgAccessibilityService.Word(it.start, it.end, it.expression, it.reading) }
     synchronized(wordsOf) { wordsOf[key] = found }
     return found
 }
@@ -385,7 +368,9 @@ internal fun LfgAccessibilityService.askAboutGame(question: String) {
         return
     }
     scope.launch {
-        val result = withContext(Dispatchers.IO) { runCatching { app.asker.ask(game.id, game.title, question, withScreen = false) } }
+        val result = withContext(Dispatchers.IO) {
+            runCatching { app.asker.ask(game.id, game.title, question, withScreen = false) { text -> scope.launch { overlays.onGameText(text) } } }
+        }
         val row = result.getOrNull()
         val sources = row?.let(Asker::sources).orEmpty().map { it.title.ifBlank { Uri.parse(it.url).host ?: it.url } }
         overlays.onGameAnswer(
