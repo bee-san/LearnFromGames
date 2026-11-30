@@ -43,7 +43,12 @@ data class Reading(
     val atMs: Long,
     /** When each line began to appear on screen, which is before it settled and was read. */
     val appearedAtMs: List<Long> = emptyList(),
-)
+) {
+    /** Whether [other] has the same story text, give or take how it was read: a menu's text does not count. */
+    fun sameStory(other: Reading?): Boolean = other != null && game.id == other.game.id && sameLetters(story(), other.story())
+
+    private fun story() = lines.filterIndexed { i, _ -> saved.getOrNull(i)?.interfaceText != true }.joinToString("\n") { it.text }
+}
 
 /**
  * Frame in, lines out. Every picture goes through the cheap probe; only a
@@ -218,8 +223,18 @@ class ReadingPipeline(
     /** Whether the last look was the one ours moved at, whose picture may have them in two places. */
     private var watchMoved = false
 
+    /** Where the probe found text on the picture [watchFirst] is of, and at the last look. */
+    private var watchFirstFound: List<Box>? = null
+    private var watchLastFound: List<Box>? = null
+
+    /** What the probe took for a change while ours stayed where they are, and the reader read as the same text. */
+    private val watchAlike = ArrayDeque<String>()
+
     /** The pictures watched are copied here: [buffer] keeps the last clean one, which they are held against. */
     private var watchBuffer: IntArray? = null
+
+    /** The picture the lines of [latest] were read from, which [buffer] may be past: newer text, or noise, was still settling on it. */
+    private var readBuffer: IntArray? = null
 
     /**
      * A look at a picture that has our own mark and entry on it ([ours], display pixels), which cannot
@@ -236,23 +251,26 @@ class ReadingPipeline(
      * Only the story's text is watched ([telling]): what the probe makes of a picture that moves (a
      * floor of water, people walking by) is a few characters, other ones at each look, and taken for
      * a change it had the entry blink away and back every few seconds.
+     *
+     * The probe reads the story itself a little differently too, over a picture that moves behind a
+     * see-through box or with a cursor blinking at its end, and one character is a change to it. So
+     * what it takes for a change is read by the reader on both pictures ([readsAlike]), and ours
+     * only go from the screen when that differs as well.
      */
     suspend fun watch(
         hash: Long, picture: () -> Bitmap?, offsetX: Int = 0, offsetY: Int = 0, areas: List<Box> = emptyList(), ours: List<Box>,
     ): Boolean {
-        if (reader() == null) return false
+        val engine = reader() ?: return false
         val moved = ours != watchOurs
-        if (!moved && hash != 0L && hash == watchHash) {
+        val again = !moved && hash != 0L && hash == watchHash
+        if (again) {
             // The same picture again: the text on it has held still. After the look ours moved at, the first such
             // picture only shows that look was not taken as they moved, and the next one is waited for.
             if (watchMoved) {
                 watchMoved = false
                 return false
             }
-            val last = watchLast ?: return false
-            if (SettleDetector.same(last, watchFirst ?: "")) return false
-            endWatch()
-            return true
+            if (!watchChanged(watchLast ?: return false)) return false
         }
         val bitmap = picture() ?: return false
         val size = bitmap.width * bitmap.height
@@ -263,26 +281,61 @@ class ReadingPipeline(
         val story = _latest.value?.let { reading ->
             reading.lines.filterIndexed { i, _ -> reading.saved.getOrNull(i)?.interfaceText != true }
         }.orEmpty()
-        suspend fun signature(): String {
+        val dx = offsetX + (cut?.box?.left ?: 0)
+        val dy = offsetY + (cut?.box?.top ?: 0)
+        fun withoutOurs(): Frame {
             for (box in ours) blank(whole, box.moved(-offsetX, -offsetY))
-            val frame = if (cut == null) whole else cut.of(whole, cutBuffer).also { cutBuffer = it.argb }
-            val look = Perf.measure("watch") { probe().look(frame) }
-            return telling(look, story, offsetX + (cut?.box?.left ?: 0), offsetY + (cut?.box?.top ?: 0))
+            return if (cut == null) whole else cut.of(whole, cutBuffer).also { cutBuffer = it.argb }
         }
+        // Text seen since the last reading and not yet read may be new, or only the probe's noise: what the lines
+        // shown were read from tells which. Without it, it has changed.
+        val clean = (if (detector.pending) readBuffer.takeIf { story.isNotEmpty() } else buffer)?.takeIf { it.size == size }
+        suspend fun readsAlike(): Boolean {
+            if (clean == null) return false
+            // The same rows at the same scale on both, so that nothing but the pictures can differ.
+            val first = watchFirstFound
+            val last = watchLastFound
+            val found = if (first == null || last == null) null else first + last
+            suspend fun text(): String {
+                // Furigana is no text here either, and the entry's edge may run through it.
+                val rows = cleaned(readRows(engine, withoutOurs(), found)).let { all -> all.filter { row -> all.none { Blocks.isFuriganaOf(row, it) } } }
+                return telling(Look(rows.joinToString("\n") { it.text }, null, rows.map { Seen(it.text, it.box) }), story, dx, dy)
+            }
+            return Perf.measure("watch.read") {
+                pixelsOf(bitmap, pixels)
+                val now = text()
+                System.arraycopy(clean, 0, pixels, 0, size)
+                sameLetters(now, text())
+            }
+        }
+        suspend fun differs(now: String): Boolean {
+            if (readsAlike()) {
+                watchAlike.addLast(now)
+                while (watchAlike.size > WATCH_ALIKE) watchAlike.removeFirst()
+                return false
+            }
+            endWatch()
+            return true
+        }
+        if (again) return differs(watchLast ?: return false)
         if (moved || watchFirst == null) {
             watchOurs = ours
             watchLast = null
-            // Text seen since the last reading and not yet read (it was still being typed) has changed already.
-            val clean = buffer?.takeIf { it.size == size && !detector.pending }
+            watchAlike.clear()
+            watchFirstFound = null
             watchFirst = if (clean == null) "" else {
                 System.arraycopy(clean, 0, pixels, 0, size)
-                signature()
+                val look = Perf.measure("watch") { probe().look(withoutOurs()) }
+                watchFirstFound = look.found
+                telling(look, story, dx, dy)
             }
         }
         pixelsOf(bitmap, pixels)
-        val now = signature()
+        val look = Perf.measure("watch") { probe().look(withoutOurs()) }
+        val now = telling(look, story, dx, dy)
+        watchLastFound = look.found
         watchHash = hash
-        val changed = !SettleDetector.same(now, watchFirst ?: "")
+        val changed = watchChanged(now)
         val last = watchLast
         val held = last?.let { SettleDetector.same(now, it) } == true
         // Text that came whole and ends where a sentence does is not waited on for a second look, as in
@@ -292,10 +345,12 @@ class ReadingPipeline(
         val atOnce = !moved && last != null && !growing && SettleDetector.ended(now, watchFirst ?: "")
         watchLast = now
         watchMoved = moved
-        if (!(changed && (held || atOnce))) return false
-        endWatch()
-        return true
+        return changed && (held || atOnce) && differs(now)
     }
+
+    /** Whether [now] is neither what the clean picture was seen as nor anything the reader has read as the same. */
+    private fun watchChanged(now: String): Boolean =
+        !SettleDetector.same(now, watchFirst ?: "") && watchAlike.none { SettleDetector.same(now, it) }
 
     /** Ours are off the screen: the next watch starts from what it sees. */
     fun endWatch() {
@@ -303,6 +358,9 @@ class ReadingPipeline(
         watchOurs = emptyList()
         watchFirst = null
         watchLast = null
+        watchFirstFound = null
+        watchLastFound = null
+        watchAlike.clear()
         watchMoved = false
     }
 
@@ -432,8 +490,22 @@ class ReadingPipeline(
             engine, frame, lastFound, bitmap, game, displayId, nowMs, appearedNow, offsetX, offsetY, covered, cut, areas, ours,
             detector.confirming, publish = true,
         )
+        val read = readBuffer?.takeIf { it.size == size } ?: IntArray(size).also { readBuffer = it }
+        System.arraycopy(pixels, 0, read, 0, size)
         return still
     }
+
+    /** The rows of [frame] as the reader gives them, only those around what the probe [found] ([Bands]); all of them for null. */
+    private suspend fun readRows(engine: TextReader, frame: Frame, found: List<Box>?): List<TextLine> {
+        val bands = found?.let { Bands.around(it, frame.width, frame.height) }
+        val textHeight = found?.let(Bands::textHeight) ?: 0
+        return if (bands == null) engine.read(frame, textHeight)
+        else bands.unstack(engine.read(bands.stack(frame, bandBuffer).also { bandBuffer = it.argb }, textHeight))
+    }
+
+    /** [rows] with the reader's forms made the game's own, and what is not the game's text dropped ([TextClean]). */
+    private fun cleaned(rows: List<TextLine>): List<TextLine> =
+        japanese().let { ja -> rows.mapNotNull { TextClean.line(it, ja) } }.filter { it.text.isNotBlank() }
 
     /**
      * The picture before this one, read for its text: text that ended a sentence went from the
@@ -472,14 +544,7 @@ class ReadingPipeline(
         engine: TextReader, frame: Frame, found: List<Box>?, bitmap: Bitmap, game: Game, displayId: Int, nowMs: Long, appearedNow: Long,
         offsetX: Int, offsetY: Int, covered: List<Box>, cut: Cut?, areas: List<Box>, ours: List<Box>, recheck: Boolean, publish: Boolean,
     ) {
-        val bands = found?.let { Bands.around(it, frame.width, frame.height) }
-        val textHeight = found?.let(Bands::textHeight) ?: 0
-        val rows = Perf.measure("read") {
-            if (bands == null) engine.read(frame, textHeight)
-            else bands.unstack(engine.read(bands.stack(frame, bandBuffer).also { bandBuffer = it.argb }, textHeight))
-        }
-            // The reader's forms made the game's own (TextClean), and what is not the game's text dropped.
-            .let { rows -> japanese().let { ja -> rows.mapNotNull { TextClean.line(it, ja) } } }.filter { it.text.isNotBlank() }
+        val rows = cleaned(Perf.measure("read") { readRows(engine, frame, found) })
             // A kana read as its lookalike put right by the dictionary (KanaRepair).
             .let { rows -> if (japanese()) Perf.measure("repair") { rows.map { KanaRepair.line(it, matchLength) } } else rows }
             .map { it.moved(offsetX + (cut?.box?.left ?: 0), offsetY + (cut?.box?.top ?: 0)) }
@@ -722,8 +787,25 @@ internal fun telling(look: Look, story: List<TextLine>, dx: Int, dy: Int): Strin
     }.joinToString("\n") { it.text }
 }
 
+/**
+ * Whether [now] is the same text as [before], both as the reader has them. Only letters and digits count: a cursor,
+ * the edge of a text box or the grain of the picture is read as marks, when it is read as anything. A letter in six
+ * may differ, four at most, one read as another counting as two (or what [SettleDetector.same] allows a long page):
+ * the reader may slip on a moving picture, and the next line differs by far more. More than one letter
+ * after all of [before] is more text, however long the page is.
+ */
+internal fun sameLetters(now: String, before: String): Boolean {
+    val a = now.filter(Char::isLetterOrDigit)
+    val b = before.filter(Char::isLetterOrDigit)
+    if (b.isNotEmpty() && a.length > b.length + 1 && a.startsWith(b)) return false
+    return SettleDetector.same(a, b) || SettleDetector.same(a, b, oneIn = 6, most = 4)
+}
+
 /** Whether a line is long enough to be told from a label by its length alone. */
 private fun long(line: TextLine) = line.text.codePointCount(0, line.text.length) >= LineSorter.LONG
+
+/** How many looks the reader found to be the same text are remembered, so that it is not asked of them again. */
+private const val WATCH_ALIKE = 8
 
 /** How many long lines must have been kept before the story's type size is known, and how many it is taken from. */
 private const val STORY_LINES = 3

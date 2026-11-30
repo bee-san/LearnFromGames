@@ -114,7 +114,7 @@ object ButtonSounds {
     private fun play(sample: Int) {
         val pool = pool ?: return
         if (sample !in ready) return
-        val volume = (VOLUME * level).coerceAtMost(1f)
+        val volume = (VOLUME * level * Headphones.volume).coerceAtMost(1f)
         runCatching { pool.play(sample, volume, volume, 1, 0, rate) }
     }
 }

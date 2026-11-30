@@ -361,9 +361,13 @@ class OverlayHost(
     var oursGoneAt = 0L
         private set
 
-    /** Where the mark and the entry are on the game's screen, in display pixels: what a picture of it shows of ours. */
+    /**
+     * Where the mark and the entry are on the game's screen, in display pixels: what a picture of it shows of ours.
+     * Not the entry's shadow: it falls on the row of the word, which reads well through it. Painted out of the
+     * picture with the entry, it took the top half of that row, and what was left read as other text at each look.
+     */
     fun drawnOn(displayId: Int): List<Box> = if (displayId != gameDisplay) emptyList() else
-        (marks + listOfNotNull(shade, popup)).filter { it.shown }.map { Box(it.x, it.y, it.x + it.width, it.y + it.height) } +
+        (marks + listOfNotNull(popup)).filter { it.shown }.map { Box(it.x, it.y, it.x + it.width, it.y + it.height) } +
             if (textLayer?.shown == true) textDrawn else emptyList()
 
     /**

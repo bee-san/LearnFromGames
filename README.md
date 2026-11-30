@@ -92,7 +92,7 @@ Everything LFG has, area by area. All of it works on the Android 13 emulator; wh
 | Profiles | A language and settings for each, switched from a quick settings tile, the wheel or by game. Keys, backups and game folders shared. |
 | Backup and export | Lines, stats, the diary, recaps, waiting cards and settings in one file, with or without screenshots; automatic daily or weekly into a folder of your choice, keeping the last few. Lines as a spreadsheet, and a file GameSentenceMiner can import kept up to date. Keys never go in a backup. |
 | Updates | LFG fetches its new releases by itself and installs them after a tap. Dictionaries with a known next release (Jitendex, JMdict, JMnedict, Jiten) updated daily, keeping their place. Downloads can wait for Wi-Fi. |
-| Look and sound | Light, dark or the system's; pink, mono, amber, teal or purple. Buttons that click; a wheel and lookup you hear; a volume for both, never on a card's audio. |
+| Look and sound | Light, dark or the system's; pink, mono, amber, teal or purple. Buttons that click; a wheel and lookup you hear; a volume for both, quieter in headphones, never on a card's audio. |
 | Help | Settings › search finds any setting by name or what you would call it. A diagnostics report to copy or share. Dialogue screenshots saved and sent, to train a better reader. Full screenshots kept for as long as you choose, and cleaned up on request. |
 
 ### Against real apps

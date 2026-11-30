@@ -385,9 +385,13 @@ class LfgAccessibilityService : AccessibilityService() {
                 // A new line on screen ends the sound of the one before it; a menu's or a label's text does not.
                 reading.appearedAtMs.filterIndexed { i, _ -> reading.saved.getOrNull(i)?.interfaceText != true }.maxOrNull()
                     ?.let { app.media.onNextLine(it) }
-                if (asideSince != 0L) Log.i(TAG, "read behind the entry in ${SystemClock.uptimeMillis() - asideSince} ms")
-                // The clean picture the mark and the entry stood aside for has been read.
-                endAside(read = true)
+                if (asideSince != 0L) {
+                    Log.i(TAG, "read behind the entry in ${SystemClock.uptimeMillis() - asideSince} ms")
+                    // The entry of the text that has gone is not put back for the moment before the new text's.
+                    overlays.onState(controller.state.value)
+                    // The clean picture the mark and the entry stood aside for has been read: for nothing, if it says the same.
+                    endAside(read = !reading.sameStory(asideFrom))
+                }
                 overlays.onScreen(reading.displayId, true, front != null)
                 // The box was drawn from lookup: lookup comes back on the first lines read in it.
                 if (reading.lines.isNotEmpty() && afterBox?.isActive == true) {
@@ -625,13 +629,16 @@ class LfgAccessibilityService : AccessibilityService() {
             field = value
         }
 
+    /** The reading shown when they last stood aside. */
+    private var asideFrom: Reading? = null
+
     /** How long after standing aside for nothing they do not again. */
     private var asideWait = ASIDE_AGAIN_MS
 
     /** The reading the readings over the text were over when they last stood aside. */
     private var marksAsideFrom: Reading? = null
 
-    /** [read]: a clean picture was read and gave the lines now shown. */
+    /** [read]: a clean picture was read and gave new text. */
     private fun endAside(read: Boolean = false) {
         if (asideSince == 0L) return
         asideForNothing = if (read) 0L else SystemClock.uptimeMillis()
@@ -739,22 +746,23 @@ class LfgAccessibilityService : AccessibilityService() {
             if (drawn.isNotEmpty()) {
                 stillLooks = 0
                 try {
-                    val changed = withContext(Dispatchers.Default) {
+                    // A game whose picture never matches its last clean one would have them blink for ever.
+                    val lately = asideForNothing != 0L && SystemClock.uptimeMillis() - asideForNothing < asideWait
+                    val changed = !lately && withContext(Dispatchers.Default) {
                         pipeline.watch(
                             frame.hash, frame::bitmap, 0, 0, areas,
                             drawn + listOfNotNull(overlays.noticeOn(now.displayId)),
                         )
                     }
-                    // A game whose picture never matches its last clean one would have them blink for ever.
-                    val lately = asideForNothing != 0L && SystemClock.uptimeMillis() - asideForNothing < asideWait
-                    if (changed && !lately && overlays.onlyTextMarks) {
+                    if (changed && overlays.onlyTextMarks) {
                         // Furigana and the known words' strokes alone: they go until the new text is read,
                         // however long it takes to hold still, and are worked out again for it.
                         marksAsideFrom = pipeline.latest.value
                         overlays.textMarksAside = true
-                    } else if (changed && !lately) {
+                    } else if (changed) {
                         Log.i(TAG, "the text changed behind the entry: reading it")
                         asideSince = SystemClock.uptimeMillis()
+                        asideFrom = pipeline.latest.value
                         overlays.aside = true
                         // It has held still already: read on the first clean picture.
                         pipeline.readNext()
@@ -783,11 +791,13 @@ class LfgAccessibilityService : AccessibilityService() {
                 }
                 stillLooks = if (still) stillLooks + 1 else 0
                 // The clean picture showed nothing new to wait for: the mark and the entry come back as they were.
-                if (asideSince != 0L && !pipeline.settling) endAside()
+                // When it was read, they come back with its lines, where those are taken up.
+                if (asideSince != 0L && !pipeline.settling && pipeline.latest.value === asideFrom) endAside()
                 // The same for the readings over the text, which wait as long as the text takes to hold still.
                 if (overlays.textMarksAside && !pipeline.settling) {
                     // Nothing new was read after all: the picture differs for another reason, and is left alone a while.
-                    asideForNothing = if (pipeline.latest.value === marksAsideFrom) SystemClock.uptimeMillis() else 0L
+                    val latest = pipeline.latest.value
+                    asideForNothing = if (latest === marksAsideFrom || latest?.sameStory(marksAsideFrom) == true) SystemClock.uptimeMillis() else 0L
                     marksAsideFrom = null
                     overlays.textMarksAside = false
                 }

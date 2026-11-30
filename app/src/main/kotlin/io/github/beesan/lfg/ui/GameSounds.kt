@@ -91,7 +91,7 @@ object GameSounds {
         val pool = pool ?: return
         val sample = samples[sound.ordinal]
         if (sample !in ready) return
-        val volume = (sound.volume * level * if (quieter) 0.35f else 1f).coerceIn(0f, 1f)
+        val volume = (sound.volume * level * Headphones.volume * if (quieter) 0.6f else 1f).coerceIn(0f, 1f)
         runCatching { pool.play(sample, volume, volume, 1, 0, 1f) }
     }
 }

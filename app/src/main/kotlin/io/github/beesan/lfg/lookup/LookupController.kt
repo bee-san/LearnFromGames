@@ -213,6 +213,19 @@ class LookupController(
                 asked?.let { follow(it, next) }
                 return
             }
+            // The same line read a little differently before the word's end: the word is kept where it is now.
+            val reread = lines.indexOfFirst { it.lineId != null && it.lineId == picked.lineId }
+            val from = if (reread < 0) -1 else Reread.at(lines[reread].text, picked.text, before.spanStart, before.spanEnd)
+            if (from >= 0) {
+                val next = lines + listOfNotNull(away)
+                val by = from - before.spanStart
+                _state.update {
+                    it.copy(lines = next, line = reread, spanStart = from, spanEnd = it.spanEnd + by, markEnd = it.markEnd + by)
+                }
+                if (cursor != null) cursor = cursorOver(next)
+                asked?.let { follow(it, next) }
+                return
+            }
         }
         selecting?.cancel()
         resting?.cancel()

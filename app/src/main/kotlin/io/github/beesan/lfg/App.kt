@@ -142,6 +142,7 @@ class App : Application() {
         }
         // The app's own sounds: read once, and as loud as Settings › Appearance says.
         scope.launch(Dispatchers.IO) { io.github.beesan.lfg.ui.GameSounds.load(this@App) }
+        io.github.beesan.lfg.ui.Headphones.follow(this)
         scope.launch {
             settings.prefs.map { it.gameSounds to it.soundVolume }.distinctUntilChanged().collect { (on, volume) ->
                 io.github.beesan.lfg.ui.GameSounds.enabled = on

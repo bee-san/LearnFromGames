@@ -2,10 +2,13 @@ package io.github.beesan.lfg
 
 import io.github.beesan.lfg.capture.Look
 import io.github.beesan.lfg.capture.Seen
+import io.github.beesan.lfg.capture.sameLetters
 import io.github.beesan.lfg.capture.telling
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.SettleDetector
 import io.github.beesan.lfg.core.TextLine
+import io.github.beesan.lfg.lookup.Reread
+import io.github.beesan.lfg.ui.Headphones
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,5 +62,57 @@ class WatchTest {
         assertEquals("ニビジムはいつでも", telling(cut, story, 350, 850))
         assertEquals(cut.signature, telling(cut, emptyList(), 350, 850))
         assertEquals("ab", telling(Look("ab", null), story, 0, 0))
+    }
+
+    @Test
+    fun theReadersSlipsAreNotANewLine() {
+        val line = "彼は憂鬱な表情で曖昧に答えた。"
+        assertTrue(sameLetters(line, line))
+        // A cursor at its end, a full stop lost, rows split elsewhere.
+        assertTrue(sameLetters("彼は憂鬱な表情で\n曖昧に答えた ▼", line))
+        // One character read as another, where the probe allows none; and one more at the end.
+        assertTrue(sameLetters("彼は憂鬱な表清で曖昧に答えた。", line))
+        assertTrue(sameLetters("彼は憂鬱な表情で曖昧に答えた。マ", line))
+        assertTrue(sameLetters("", "……。"))
+    }
+
+    @Test
+    fun newTextIsAChangeToTheReader() {
+        assertFalse(sameLetters("昨日の夜、森の奥で不思議な光を見たんだ。", "彼は憂鬱な表情で曖昧に答えた。"))
+        assertFalse(sameLetters("", "彼は憂鬱な表情で曖昧に答えた。"))
+        assertFalse(sameLetters("うん", "はい"))
+        assertFalse(sameLetters("HPが20回復した！", "HPが10回復した！"))
+        // Lines that begin alike.
+        assertFalse(sameLetters("彼女は静かに頷いて、窓の外を眺めた。", "彼女は静かに頷いて、窓の外の景色をしばらく眺めていた。"))
+        // A short sentence more on a page of many.
+        val page = "昨日の夜、森の奥で不思議な光を見たんだ。でも、近づいたら消えてしまった。あれは一体何だったんだろう。明日、もう一度確かめに行こう。"
+        assertFalse(sameLetters(page + "うん。", page))
+    }
+
+    @Test
+    fun aWordKeepsItsPlaceWhenItsLineIsReadAgain() {
+        val before = "でも、近づいたら消えてしまった。"
+        val at = before.indexOf("消えて")
+        fun again(now: String) = Reread.at(now, before, at, at + 3)
+        // A mark lost before it, one character before it read as another, one found.
+        assertEquals(at - 1, again("でも近づいたら消えてしまった。"))
+        assertEquals(at, again("でも、近ついたら消えてしまった。"))
+        assertEquals(at + 1, again("「でも、近づいたら消えてしまった。"))
+        // The word itself is read differently, or is too far off to be the same one.
+        assertEquals(-1, again("でも、近づいたら滑えてしまった。"))
+        assertEquals(-1, again("ユイ「でも、ね、近づいたら消えてしまった。"))
+        // Of two alike, the nearer; and nothing for a word that is not there.
+        assertEquals(2, Reread.at("ああああ", "ああああ", 2, 3))
+        assertEquals(-1, Reread.at("ああ", "ああ", 1, 5))
+    }
+
+    @Test
+    fun theAppsSoundsAreQuieterOnlyInHeadphones() {
+        // AudioDeviceInfo's types: wired headset and headphones, Bluetooth, USB, hearing aid, LE Audio headset.
+        for (type in listOf(3, 4, 8, 11, 22, 23, 26)) assertTrue("type $type", Headphones.worn(type))
+        // Earpiece, speaker, HDMI, the safe speaker, an LE Audio speaker.
+        for (type in listOf(1, 2, 9, 24, 27)) assertFalse("type $type", Headphones.worn(type))
+        // None until Android has said there are some.
+        assertEquals(1f, Headphones.volume)
     }
 }

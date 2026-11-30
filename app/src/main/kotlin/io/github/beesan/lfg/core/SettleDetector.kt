@@ -188,11 +188,12 @@ class SettleDetector(private val stillMs: Long = 300, private val restlessMs: Lo
          * character in twenty added or lost, a character changed counting as two. Short text allows
          * none, so a one-word change counts. The characters must be in the same order, so one name
          * for another of the same letters is a change; and so is any digit, as 10 for 20.
+         * [oneIn] and [most]: one character in so many instead of in twenty, and never more than so many.
          */
-        fun same(a: String, b: String): Boolean {
+        fun same(a: String, b: String, oneIn: Int = 20, most: Int = 16): Boolean {
             if (a == b) return true
             if (a.isEmpty() || b.isEmpty()) return false
-            val allowed = minOf(16, maxOf(a.length, b.length) / 20)
+            val allowed = minOf(most, maxOf(a.length, b.length) / oneIn)
             if (allowed == 0 || kotlin.math.abs(a.length - b.length) > allowed) return false
             if (a.filter(::digit) != b.filter(::digit)) return false
             // The same letters moved about is a new name, not noise.
