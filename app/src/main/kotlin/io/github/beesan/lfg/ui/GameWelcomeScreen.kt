@@ -95,7 +95,6 @@ fun GameWelcomeScreen(
     onConfirm: () -> Unit,
 ) {
     val cardShape = RoundedCornerShape(22.dp)
-    val scroll = rememberScrollState()
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -127,9 +126,9 @@ fun GameWelcomeScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (ui.step == 1) {
-                StepOne(ui, onUseLfg, onDeclineLfg, scroll)
+                StepOne(ui, onUseLfg, onDeclineLfg)
             } else {
-                StepTwo(ui, onBack, onTitleChange, onSearchVn, onSelectVn, onConfirm, scroll)
+                StepTwo(ui, onBack, onTitleChange, onSearchVn, onSelectVn, onConfirm)
             }
         }
     }
@@ -140,8 +139,8 @@ private fun StepOne(
     ui: GameWelcomeUi,
     onUseLfg: () -> Unit,
     onDeclineLfg: () -> Unit,
-    scroll: androidx.compose.foundation.ScrollState,
 ) {
+    val scroll = rememberScrollState()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -160,15 +159,19 @@ private fun StepOne(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val subtitle = when {
-                    ui.game.detected.isNotEmpty() -> {
-                        val inHost = ui.hostLabel ?: ui.game.packageName
-                        if (ui.game.namedBy.isNotEmpty()) "In $inHost · via ${ui.game.namedBy}" else "In $inHost"
+                val subtitle = if (ui.game.detected.isNotEmpty()) {
+                    val inHost = ui.hostLabel ?: ui.game.packageName
+                    if (ui.game.namedBy.isNotEmpty() && !ui.game.namedBy.equals(inHost, ignoreCase = true)) {
+                        "In $inHost · via ${ui.game.namedBy}"
+                    } else {
+                        "In $inHost"
                     }
-                    ui.game.packageName != ui.game.title -> ui.game.packageName
-                    else -> "First time opening"
+                } else {
+                    null
                 }
-                Text(subtitle, color = Lfg.Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) {
+                    Text(subtitle, color = Lfg.Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             StepDots(current = 0, total = 2)
         }
@@ -191,7 +194,7 @@ private fun StepOne(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             WelcomeChoice(
                 title = "Yes, use LFG",
-                detail = if (ui.japanese) "Confirm the game name and check VNDB for character names" else "Confirm the game name and start reading",
+                detail = if (ui.japanese) "Confirm the name and check VNDB for character names" else "Confirm the name and start reading",
                 primary = true,
                 enabled = !ui.saving,
                 modifier = Modifier.firstFocus(),
@@ -199,7 +202,7 @@ private fun StepOne(
             )
             WelcomeChoice(
                 title = "No, just play normally",
-                detail = "LFG will leave this alone — you can turn it on later in Settings",
+                detail = "LFG will leave this alone. You can change this later in Settings.",
                 primary = false,
                 enabled = !ui.saving,
                 onClick = onDeclineLfg,
@@ -216,8 +219,8 @@ private fun ColumnScope.StepTwo(
     onSearchVn: (String) -> Unit,
     onSelectVn: (String?) -> Unit,
     onConfirm: () -> Unit,
-    scroll: androidx.compose.foundation.ScrollState,
 ) {
+    val scroll = rememberScrollState()
     var altOpen by remember { mutableStateOf(false) }
     var altQuery by remember { mutableStateOf("") }
     val showAltSearch = altOpen || (ui.searched && ui.results.isEmpty() && ui.error == null)
@@ -243,7 +246,7 @@ private fun ColumnScope.StepTwo(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            "Confirm game details",
+            if (ui.japanese) "Confirm game details" else "Confirm the game's name",
             color = Lfg.Text,
             fontSize = 22.sp,
             lineHeight = 28.sp,
@@ -273,7 +276,7 @@ private fun ColumnScope.StepTwo(
                     ),
                     decorationBox = { inner ->
                         Box {
-                            if (ui.title.isEmpty()) Text("Enter game name", color = Lfg.Dim, fontSize = 16.sp)
+                            if (ui.title.isEmpty()) Text("Game name", color = Lfg.Dim, fontSize = 16.sp)
                             inner()
                         }
                     },
@@ -287,7 +290,7 @@ private fun ColumnScope.StepTwo(
                 )
                 if (ui.japanese) {
                     LfgButton(
-                        if (ui.searching) "Checking…" else "Check",
+                        "Search",
                         { onSearchVn(ui.title) },
                         compact = true,
                         enabled = !ui.searching && ui.title.isNotBlank(),
@@ -302,21 +305,21 @@ private fun ColumnScope.StepTwo(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Character names (VNDB)",
+                        "Character names",
                         color = Lfg.Text,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
                     )
                     when {
-                        ui.searching -> Pill("Checking…", Lfg.Accent, Lfg.Soft)
+                        ui.searching -> Pill("Searching…", Lfg.Accent, Lfg.Soft)
                         ui.selectedVnId != null && ui.selectedVnId in ui.builtIds -> Pill("Ready", Lfg.Ok, Lfg.OkSoft)
                         ui.selectedVnId != null -> Pill("Selected", Lfg.Accent, Lfg.Soft)
                         else -> Pill("Optional", Lfg.Dim, Lfg.Soft)
                     }
                 }
                 Text(
-                    "Link this game on VNDB to get character names for dictionary lookups and AI prompts.",
+                    "Match this game on VNDB so character names appear in lookups.",
                     color = Lfg.Dim,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
@@ -328,7 +331,8 @@ private fun ColumnScope.StepTwo(
                         color = Lfg.Fill,
                         trackColor = Lfg.Sunken,
                     )
-                    Text("Checking VNDB for \"${ui.lastQuery.ifBlank { ui.title }}\"…", color = Lfg.Dim, fontSize = 13.sp)
+                    val queryShown = ui.lastQuery.ifBlank { ui.title }
+                    Text("Searching VNDB for \"$queryShown\"…", color = Lfg.Dim, fontSize = 13.sp)
                 }
 
                 ui.error?.let { err ->
@@ -381,7 +385,7 @@ private fun ColumnScope.StepTwo(
                 // Separate VNDB query box so users can search by Japanese title or v17 without renaming the game.
                 if (!showAltSearch) {
                     Text(
-                        "Search VNDB with another title or ID…",
+                        "Search by another title or VNDB ID…",
                         color = Lfg.Accent,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
@@ -427,11 +431,11 @@ private fun ColumnScope.StepTwo(
     HorizontalDivider(color = Lfg.Border)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val footer = when {
-            !ui.japanese -> "Ready to read this game."
-            ui.selectedVnId != null && ui.selectedVnId in ui.builtIds -> "Character dictionary is ready."
-            ui.selectedVnId != null -> "Builds character dictionary in the background."
+            !ui.japanese -> "Ready to start reading."
+            ui.selectedVnId != null && ui.selectedVnId in ui.builtIds -> "Character names are ready."
+            ui.selectedVnId != null -> "Character names will build in the background."
             ui.searching -> "You can start now or wait for VNDB."
-            else -> "No character dictionary linked."
+            else -> "No character names linked."
         }
         Text(footer, color = Lfg.Dim, fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f))
         LfgButton(
@@ -586,7 +590,8 @@ private fun VnChoiceCard(
                         ground = when {
                             isReady -> Lfg.OkSoft
                             isBest -> Lfg.Fill
-                            else -> Lfg.Bg
+                            selected -> Lfg.Bg
+                            else -> Lfg.Soft
                         },
                     )
                 }
@@ -627,8 +632,8 @@ private fun SkipVnCard(selected: Boolean, onClick: () -> Unit) {
     ) {
         RadioDot(selected)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Not on VNDB / Skip", color = Lfg.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text("Play without a character name dictionary", color = Lfg.Dim, fontSize = 12.sp)
+            Text("Skip character names", color = Lfg.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Not on VNDB — you can link one later in Settings", color = Lfg.Dim, fontSize = 12.sp)
         }
     }
 }
