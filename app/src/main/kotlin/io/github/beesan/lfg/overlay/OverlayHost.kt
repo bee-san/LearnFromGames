@@ -89,6 +89,12 @@ class OverlayHost(
     internal val onAskGame: (question: String) -> Unit,
     /** A recap chosen on the lines' screen for the game being read; it comes back through [onRecap]. */
     internal val onRecapAsked: (gameId: String, gameName: String, what: RecapOf) -> Unit,
+    /** Follow-up questions asked about a game's recap, from [io.github.beesan.lfg.ask.Recapper]. */
+    internal val recapTalk: (gameId: String) -> io.github.beesan.lfg.ask.Recapper.Talk = { io.github.beesan.lfg.ask.Recapper.Talk() },
+    /** A follow-up question asked about a game's recap; [onRecapTalk] hears when it finishes. */
+    internal val onAskRecapMore: (gameId: String, gameName: String, question: String, recapText: String?) -> Unit = { _, _, _, _ -> },
+    /** Clears the follow-up chat about a game's recap. */
+    internal val onClearRecapTalk: (gameId: String) -> Unit = {},
     /** Taps a point of a screen, as a finger would, once a window of ours is on top there: only ever our own focus window. */
     private val tapOn: (displayId: Int, x: Int, y: Int) -> Unit,
     internal val styles: () -> List<EntryHtml.Style>,
@@ -234,6 +240,8 @@ class OverlayHost(
     internal var recapGame: String? = null
     internal var recapGameName: String? = null
     internal val recaps = HashMap<RecapOf, Answer>()
+    /** A question asked about a game's recap that has no answer yet: being answered, or what went wrong. */
+    internal val recapMoreAsked = HashMap<String, More>()
 
     /** What am I meant to do? asked while a recap was being written: asked as soon as that is done. */
     internal var nextWaiting: GameLine? = null
@@ -1039,6 +1047,27 @@ class OverlayHost(
         recaps[what] = Answer(now.text, busy = true, partial = text)
         panelView?.refresh()
         if (cardFor == WheelAction.RECAP || cardFor == WheelAction.NEXT) render()
+    }
+
+    /** A game's recap conversation changed (here or on the app's Recap screen). */
+    fun onRecapTalkChanged() {
+        panelView?.refresh()
+        if (cardFor == WheelAction.RECAP) render()
+    }
+
+    /** A follow-up question about a recap was answered, or failed with [error]. */
+    fun onRecapTalk(gameId: String, error: String?) {
+        val asked = recapMoreAsked[gameId]
+        if (error == null || asked == null) recapMoreAsked.remove(gameId)
+        else recapMoreAsked[gameId] = More(asked.question, busy = false, error = error)
+        onRecapTalkChanged()
+    }
+
+    /** What has been written so far of the answer to a follow-up question about a recap. */
+    fun onRecapTalkText(gameId: String, text: String) {
+        val now = recapMoreAsked[gameId]?.takeIf { it.busy } ?: return
+        recapMoreAsked[gameId] = More(now.question, busy = true, partial = text)
+        onRecapTalkChanged()
     }
 
     /** What has been written so far of a wheel tile's answer about a line. */

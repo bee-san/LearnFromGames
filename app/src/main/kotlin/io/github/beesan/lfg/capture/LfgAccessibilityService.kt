@@ -295,6 +295,20 @@ class LfgAccessibilityService : AccessibilityService() {
                     overlays.onRecap(what, result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." })
                 }
             },
+            recapTalk = { app.recapper.talk(it) },
+            onAskRecapMore = { gameId, name, question, recapText ->
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            app.recapper.ask(gameId, name, question, recapText) { text ->
+                                scope.launch { overlays.onRecapTalkText(gameId, text) }
+                            }
+                        }
+                    }
+                    overlays.onRecapTalk(gameId, result.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." })
+                }
+            },
+            onClearRecapTalk = { app.recapper.clearTalk(it) },
             styles = { styles },
             media = { dictionary, path -> app.dictionaries.mediaBlocking(dictionary, path) },
             onSaveNote = { line, entry, text, keepPicture ->
@@ -346,6 +360,7 @@ class LfgAccessibilityService : AccessibilityService() {
         scope.launch { app.dictionaries.state.collect { styles = app.dictionaries.styles() } }
         // Conversations read in as the app starts, or added to on the app's own page, show over the game too.
         scope.launch { app.explainer.conversations.collect { overlays.onExplained() } }
+        scope.launch { app.recapper.talks.collect { overlays.onRecapTalkChanged() } }
         ignored = ignoredPackages()
         instance = this
         _running.value = true

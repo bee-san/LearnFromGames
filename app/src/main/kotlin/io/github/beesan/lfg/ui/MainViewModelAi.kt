@@ -146,16 +146,60 @@ fun MainViewModel.openRecap() = recapGame(lines.value.firstOrNull()?.gameId ?: g
 
 private fun MainViewModel.writingRecap(gameId: String) = recapsWriting[gameId]?.isActive == true
 
-fun MainViewModel.recapGame(gameId: String?) {
+fun MainViewModel.recapGame(gameId: String?, currentRecap: String? = null) {
     // One still being written for the game shows as being written.
-    _recap.value = MainViewModel.RecapState(gameId, busy = gameId != null && writingRecap(gameId))
+    _recap.value = MainViewModel.RecapState(
+        gameId,
+        busy = gameId != null && writingRecap(gameId),
+        talk = gameId?.let { app.recapper.talk(it) } ?: io.github.beesan.lfg.ask.Recapper.Talk(),
+        currentRecap = currentRecap?.takeIf { it.isNotBlank() },
+    )
     if (gameId == null) return
     viewModelScope.launch {
         val row = app.database.recaps().latest(gameId)
         showRecap(gameId, row)
         val newest = lines.value.firstOrNull { it.gameId == gameId }
-        if ((row == null || newest?.id != row.lastLineId) && app.settings.prefs.value.openRouterKey.isNotBlank()) writeRecap()
+        if (currentRecap.isNullOrBlank() && (row == null || newest?.id != row.lastLineId) && app.settings.prefs.value.openRouterKey.isNotBlank()) writeRecap()
     }
+}
+
+/** Opens Recap from over a game to write a follow-up question about it. */
+fun MainViewModel.askRecapFromGame(gameId: String?, currentRecap: String?) {
+    val target = gameId?.takeIf { it.isNotBlank() } ?: lines.value.firstOrNull()?.gameId ?: games.value.firstOrNull()?.id
+    recapGame(target, currentRecap = currentRecap)
+}
+
+/** Asks a follow-up [question] about the current game's recap, spoiler-free from only what has been read. */
+fun MainViewModel.askRecap(question: String) {
+    val now = _recap.value
+    val gameId = now.gameId ?: return
+    val asked = question.trim()
+    val talk = app.recapper.talk(gameId)
+    if (asked.isEmpty() || talk.full || (now.asking != null && now.askError == null)) return
+    val name = games.value.firstOrNull { it.id == gameId }?.title.orEmpty()
+    _recap.update { it.copy(asking = asked, askError = null, answering = null) }
+    viewModelScope.launch {
+        val error = try {
+            app.recapper.ask(gameId, name, asked, now.currentRecap) { text ->
+                _recap.update { if (it.gameId == gameId && it.asking == asked && it.askError == null) it.copy(answering = text) else it }
+            }
+            null
+        } catch (e: OpenRouter.Failure) {
+            e.message
+        }
+        _recap.update {
+            if (it.gameId != gameId) it
+            else if (error != null) it.copy(askError = error, answering = null)
+            else it.copy(asking = null, askError = null, answering = null)
+        }
+    }
+}
+
+/** Clears the follow-up chat on the current game's recap. */
+fun MainViewModel.clearRecapTalk() {
+    val gameId = _recap.value.gameId ?: return
+    app.recapper.clearTalk(gameId)
+    _recap.update { if (it.gameId == gameId) it.copy(asking = null, askError = null, answering = null) else it }
 }
 
 fun MainViewModel.writeRecap() {

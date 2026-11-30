@@ -108,11 +108,17 @@ internal fun MainActivity.take(intent: Intent?) {
         }
     }
     askFromGame = false
+    recapFromGame = false
     if (intent?.action == MainActivity.ACTION_ASK_LINE) {
         model.askFromGame(intent.getStringExtra(MainActivity.EXTRA_LINE)) { found ->
             askFromGame = found
             if (found) requested.value = Page.LINE
         }
+    }
+    if (intent?.action == MainActivity.ACTION_ASK_RECAP) {
+        model.askRecapFromGame(intent.getStringExtra(MainActivity.EXTRA_GAME), intent.getStringExtra(MainActivity.EXTRA_RECAP_TEXT))
+        recapFromGame = true
+        requested.value = Page.RECAP
     }
     noteFromGame = intent?.action == MainActivity.ACTION_NOTE
     if (noteFromGame) {

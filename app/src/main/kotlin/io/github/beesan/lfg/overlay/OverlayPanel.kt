@@ -178,6 +178,12 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
         )
     }
 
+    /** The newest kept line of the game the panel is showing, if any. */
+    private fun recapGameLine(): GameLine? {
+        val name = title()
+        return host.history.firstOrNull { it.gameName == name } ?: host.frontLine?.takeIf { it.gameName == name }
+    }
+
     /** The recap's three choices, and the one chosen: its text, that it is being written, or what went wrong. */
     private fun recapSheet(): PanelSheet.Recap {
         val ai = host.prefs().aiReady
@@ -185,6 +191,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
         // Only this game's recap: another's stays with it.
         val chosen = host.recapOf?.takeIf { host.recapGameName == title() }
         val answer = chosen?.let { host.recaps[it] }
+        val gameId = recapGameLine()?.gameId ?: host.recapGame?.takeIf { host.recapGameName == title() }
         val text = when {
             !ai -> "Recaps use the model in Settings › Translation, with your OpenRouter key. Tap LFG to add one."
             chosen == null -> "Which recap? The current scene, the last session, or the story so far. " +
@@ -194,12 +201,17 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
             answer?.text != null -> answer.text
             else -> "Writing…"
         }
+        val talk = if (ai && gameId != null) host.recapTalkUi(gameId) else null
         return PanelSheet.Recap(
             choices = if (!ai) emptyList() else OverlayHost.RecapOf.recaps.map { what ->
                 RecapChoice(what, if (host.recaps[what]?.busy == true) what.label + "…" else what.label, chosen = what == chosen, enabled = !busy)
             },
             text = text,
             tone = if (answer?.error != null && ai) Tone.ACCENT else if ((answer?.text == null && answer?.writing == null) || !ai) Tone.DIM else Tone.TEXT,
+            key = "recap:$gameId:$chosen",
+            talk = talk,
+            canAsk = ai && gameId != null && !busy && talk?.full != true && host.recapMoreAsked[gameId]?.busy != true,
+            canClear = talk?.turns?.isNotEmpty() == true,
         )
     }
 
@@ -311,8 +323,31 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
 
         /** Asks for a recap of the game being read, which its newest kept line names. */
         override fun recap(what: OverlayHost.RecapOf) {
-            val name = title()
-            host.askRecapOf(host.history.firstOrNull { it.gameName == name } ?: host.frontLine?.takeIf { it.gameName == name }, what)
+            host.askRecapOf(recapGameLine(), what)
+        }
+
+        private fun currentRecapText(): String? {
+            val chosen = host.recapOf?.takeIf { host.recapGameName == title() } ?: return null
+            return host.recaps[chosen]?.text
+        }
+
+        override fun askRecapMore(question: String) {
+            val gameId = recapGameLine()?.gameId ?: host.recapGame?.takeIf { host.recapGameName == title() } ?: return
+            host.askRecapMore(gameId, title(), question, currentRecapText())
+        }
+
+        override fun typeRecapMore() {
+            val gameId = recapGameLine()?.gameId ?: host.recapGame?.takeIf { host.recapGameName == title() } ?: return
+            host.openApp(
+                Intent(MainActivity.ACTION_ASK_RECAP)
+                    .putExtra(MainActivity.EXTRA_GAME, gameId)
+                    .putExtra(MainActivity.EXTRA_RECAP_TEXT, currentRecapText()),
+            )
+        }
+
+        override fun clearRecapTalk() {
+            val gameId = recapGameLine()?.gameId ?: host.recapGame?.takeIf { host.recapGameName == title() } ?: return
+            host.clearRecapTalk(gameId)
         }
 
         override fun crop() {
@@ -413,6 +448,37 @@ internal fun OverlayHost.askMore(lineId: String, question: String) {
     askCursor = 0
     talkChanged()
     onAskMore(lineId, asked)
+}
+
+/** What was asked about [gameId]'s recap, with any question still waiting for its answer. */
+internal fun OverlayHost.recapTalkUi(gameId: String): TalkUi {
+    val talk = recapTalk(gameId)
+    val more = recapMoreAsked[gameId]
+    return TalkUi(
+        turns = talk.turns,
+        asking = more?.question,
+        error = more?.error,
+        answering = more?.partial?.takeIf { more.busy },
+        suggestions = if (more?.busy == true || talk.full) emptyList() else talk.suggestions,
+        full = talk.full,
+        fullMessage = "You've reached the ${io.github.beesan.lfg.ask.Recapper.MAX_QUESTIONS}-question limit for this recap. Clear the chat to start over.",
+    )
+}
+
+internal fun OverlayHost.askRecapMore(gameId: String, gameName: String, question: String, recapText: String?) {
+    val asked = question.trim()
+    val talk = recapTalk(gameId)
+    if (asked.isEmpty() || talk.full || recapMoreAsked[gameId]?.busy == true || recaps.values.any { it.busy }) return
+    recapMoreAsked[gameId] = OverlayHost.More(asked, busy = true)
+    askCursor = 0
+    onRecapTalkChanged()
+    onAskRecapMore(gameId, gameName, asked, recapText)
+}
+
+internal fun OverlayHost.clearRecapTalk(gameId: String) {
+    recapMoreAsked.remove(gameId)
+    onClearRecapTalk(gameId)
+    onRecapTalkChanged()
 }
 
 internal fun OverlayHost.answers(what: OverlayHost.Ask) = if (what == OverlayHost.Ask.TRANSLATE) translations else explanations

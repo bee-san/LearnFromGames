@@ -88,7 +88,18 @@ sealed interface PanelSheet {
         val confirm: String? = null,
     ) : PanelSheet
 
-    data class Recap(val choices: List<RecapChoice>, val text: String, val tone: Tone) : PanelSheet
+    data class Recap(
+        val choices: List<RecapChoice>,
+        val text: String,
+        val tone: Tone,
+        val key: String = "",
+        /** Follow-up questions asked about this game's recap; null when no key or no game yet. */
+        val talk: TalkUi? = null,
+        /** Another question can be asked about this recap now. */
+        val canAsk: Boolean = false,
+        /** There are turns in the recap chat that can be cleared. */
+        val canClear: Boolean = false,
+    ) : PanelSheet
 }
 
 data class RecapChoice(val what: RecapOf, val label: String, val chosen: Boolean, val enabled: Boolean)
@@ -134,6 +145,15 @@ interface PanelActions {
     /** The box to write a question of one's own in was tapped. */
     fun typeMore()
     fun recap(what: RecapOf)
+
+    /** A follow-up question chip under the recap was tapped. */
+    fun askRecapMore(question: String)
+
+    /** The box to write a question about the recap was tapped. */
+    fun typeRecapMore()
+
+    /** Clears the follow-up chat under the recap. */
+    fun clearRecapTalk()
     fun crop()
     fun recapButton()
     fun note()
@@ -197,10 +217,10 @@ fun LinesPanel(
                     Modifier.fillMaxWidth().background(Lfg.Surface).padding(start = 16.dp, top = 6.dp, end = 12.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (sheet is PanelSheet.Entry) {
-                        Text(sheet.heading, color = Lfg.Dim, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-                    } else {
-                        Tabs((sheet as? PanelSheet.Answer)?.tab ?: SheetTab.RECAP, actions, Modifier.weight(1f).padding(end = 8.dp))
+                    when (sheet) {
+                        is PanelSheet.Entry -> Text(sheet.heading, color = Lfg.Dim, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                        is PanelSheet.Recap -> Text("RECAP", color = Lfg.Dim, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                        is PanelSheet.Answer -> Tabs(sheet.tab, actions, Modifier.weight(1f).padding(end = 8.dp))
                     }
                     LfgButton("Close", actions::closeSheet, compact = true)
                 }
@@ -214,14 +234,7 @@ fun LinesPanel(
                         AnswerSheet(sheet, actions)
                     }
                     is PanelSheet.Recap -> {
-                        if (sheet.choices.isNotEmpty()) {
-                            Row(Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (choice in sheet.choices) {
-                                    LfgButton(choice.label, { actions.recap(choice.what) }, primary = choice.chosen, enabled = choice.enabled || choice.chosen, compact = true)
-                                }
-                            }
-                        }
-                        Answer(sheet.text, sheet.tone, Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp))
+                        RecapSheet(sheet, actions)
                     }
                 }
             }
@@ -333,6 +346,50 @@ private fun ColumnScope.AnswerSheet(sheet: PanelSheet.Answer, actions: PanelActi
                     )
                 }
                 sheet.again?.let { LfgButton(it, actions::again, enabled = sheet.againEnabled, compact = true) }
+            }
+        }
+    }
+}
+
+/** The recap choices, the recap text, and any follow-up conversation about what happened so far. */
+@Composable
+private fun ColumnScope.RecapSheet(sheet: PanelSheet.Recap, actions: PanelActions) {
+    val scroll = key(sheet.key) { rememberScrollState() }
+    val talk = sheet.talk
+    val said = (talk?.turns?.size ?: 0) + if (talk?.asking != null) 1 else 0
+    if (sheet.choices.isNotEmpty()) {
+        Row(Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (choice in sheet.choices) {
+                LfgButton(choice.label, { actions.recap(choice.what) }, primary = choice.chosen, enabled = choice.enabled || choice.chosen, compact = true)
+            }
+        }
+    }
+    Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 12.dp)) {
+        Answer(sheet.text, sheet.tone, Modifier)
+        if (talk != null && (said > 0 || talk.full)) TalkTurns(talk, Modifier.padding(top = 12.dp))
+    }
+    var seen by remember(sheet.key) { mutableStateOf(said) }
+    LaunchedEffect(sheet.key, said, talk?.turns?.size) {
+        if (said > seen || (said == seen && talk?.asking == null && said > 0 && scroll.value > 0)) {
+            withFrameNanos { }
+            scroll.animateScrollTo(scroll.maxValue)
+        }
+        seen = said
+    }
+    if (talk != null && (sheet.canAsk || sheet.canClear || talk.suggestions.isNotEmpty())) {
+        val edges = Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, bottom = 10.dp)
+        Column(Modifier.fillMaxWidth()) {
+            TalkChips(talk.suggestions, sheet.canAsk, actions::askRecapMore, Modifier.padding(start = 16.dp, end = 12.dp, bottom = 8.dp))
+            Row(edges, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (sheet.canAsk) {
+                    val shape = RoundedCornerShape(6.dp)
+                    Text(
+                        "Ask about this recap…", color = Lfg.Dim, fontSize = 15.sp, maxLines = 1,
+                        modifier = Modifier.weight(1f).background(Lfg.Sunken, shape).border(1.dp, Lfg.BorderStrong, shape).clickable(onClick = actions::typeRecapMore)
+                            .defaultMinSize(minHeight = 40.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                }
+                if (sheet.canClear) LfgButton("Clear chat", actions::clearRecapTalk, enabled = talk.asking == null || talk.error != null, compact = true)
             }
         }
     }

@@ -6,9 +6,13 @@ import io.github.beesan.lfg.ask.OpenRouter.text
 import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.ReadingStats
 import io.github.beesan.lfg.data.Diary
+import io.github.beesan.lfg.data.DiaryDay
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.data.LfgDatabase
 import io.github.beesan.lfg.data.RecapRow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -95,6 +99,66 @@ class Recapper(
         val kept = db.diary().of(gameId, first.toEpochDay()) ?: return emptyList()
         if (kept.title.isBlank() && kept.summary.isBlank()) return emptyList()
         return listOf(DayText(first, kept.title, kept.summary))
+    }
+
+    /** Questions asked about a game's recap, their answers, and the questions offered next. */
+    data class Talk(val turns: List<Explainer.Turn> = emptyList(), val suggestions: List<String> = emptyList()) {
+        /** No more can be asked until the chat is cleared. */
+        val full: Boolean get() = turns.size >= MAX_QUESTIONS
+    }
+
+    private val _talks = MutableStateFlow<Map<String, Talk>>(emptyMap())
+
+    /** Follow-up conversations about each game's recap, shared between the app and the overlay. */
+    val talks: StateFlow<Map<String, Talk>> = _talks
+
+    /** What has been asked about [gameId]'s recap so far. */
+    fun talk(gameId: String): Talk = _talks.value[gameId] ?: Talk()
+
+    /** Clears the follow-up conversation about [gameId]'s recap so the player can start over. */
+    fun clearTalk(gameId: String) {
+        _talks.update { it - gameId }
+    }
+
+    /**
+     * Answers [question] about [gameId]'s recap or story so far, using only the recap, diary notes,
+     * and lines the player has read (never spoiling past them). [recapText] is any recap text currently
+     * shown (such as the current scene); [onText] receives the streamed answer without follow-up chips.
+     */
+    suspend fun ask(
+        gameId: String,
+        gameName: String,
+        question: String,
+        recapText: String? = null,
+        onText: ((String) -> Unit)? = null,
+    ): Talk {
+        val p = prefs()
+        val asked = question.trim().take(QUESTION_LENGTH)
+        val so = talk(gameId)
+        if (asked.isEmpty()) return so
+        if (so.full) throw OpenRouter.Failure("You've reached the $MAX_QUESTIONS-question limit for this recap. Clear the chat to start over.")
+        val all = db.lines().ofGame(gameId)
+        val saved = db.recaps().latest(gameId)?.let { runCatching { Json.decodeFromString<Recap>(it.json) }.getOrNull() }
+        if (all.isEmpty() && saved == null && recapText.isNullOrBlank()) {
+            throw OpenRouter.Failure("Nothing has been read in this game yet.")
+        }
+        val diaryDays = db.diary().all().filter { it.gameId == gameId && (it.title.isNotBlank() || it.summary.isNotBlank()) }.sortedBy { it.day }
+        val language = all.lastOrNull()?.language?.let(Language::orJapanese) ?: p.learning
+        val lines = askLines(all, asked, so.turns)
+        val firstQuestion = so.turns.firstOrNull()?.question ?: asked
+        val prompt = askPrompt(
+            gameName, saved, recapText, diaryDays, lines, firstQuestion, p.translateInto, language, extra.cast(gameId, lines),
+        )
+        val body = OpenRouter.body(p.model, askSystem(p.translateInto, language), prompt, talk = askTalk(so, asked))
+        val (text, next) = Explainer.split(
+            OpenRouter.answer(OpenRouter.request(p.openRouterKey, body, onText?.let { show -> { show(Explainer.shown(it)) } })),
+        )
+        // Clear chat may have run meanwhile: don't write an old answer back over a cleared conversation.
+        val now = talk(gameId)
+        if (now.turns.size < so.turns.size) return now
+        val updated = now.copy(turns = now.turns + Explainer.Turn(asked, text), suggestions = next)
+        _talks.update { it + (gameId to updated) }
+        return updated
     }
 
     /** What is happening in the scene being read now, from the [SCENE] lines read last. It is not kept: the scene moves on. */
@@ -281,5 +345,109 @@ class Recapper(
         fun sceneSystem(language: Language = Language.JAPANESE) =
             "You tell someone learning ${language.title} what is happening in the scene of ${language.aGame} they are reading, from only " +
                 "what they have read. You answer with the telling alone, in plain text."
+
+        /** Follow-up questions one recap chat can hold before asking the player to clear it. */
+        const val MAX_QUESTIONS = 12
+
+        const val QUESTION_LENGTH = 300
+
+        /** Most recent read lines sent when answering a question about a recap. */
+        const val ASK_LINES = 600
+
+        /** Maximum earlier lines pulled in when a question mentions a term from before the last [ASK_LINES]. */
+        private const val ASK_EARLIER_LINES = 60
+
+        private val SPLIT_TERM = Regex("[\\s、。,.!?！？「」『』()（）\"']+")
+        private val SCRIPT_TERM = Regex("[\\u4E00-\\u9FFF\\u3400-\\u4DBF]{2,}|[\\u30A0-\\u30FFー]{2,}")
+
+        /**
+         * Lines sent to answer a recap question: the newest [ASK_LINES], plus small snippets around any earlier
+         * lines that directly contain a term from the question or prior turns (for long games).
+         */
+        fun askLines(all: List<GameLine>, question: String, turns: List<Explainer.Turn> = emptyList()): List<String> {
+            if (all.size <= ASK_LINES) return all.map { it.lineText }
+            val split = all.size - ASK_LINES
+            val recent = all.subList(split, all.size).map { it.lineText }
+            val asked = listOf(question) + turns.map { it.question }
+            val terms = (
+                asked.flatMap { it.split(SPLIT_TERM) } +
+                    asked.flatMap { SCRIPT_TERM.findAll(it).map { m -> m.value }.toList() }
+                ).map { it.trim() }.filter { it.length >= 2 }.distinct()
+            if (terms.isEmpty()) return recent
+            val picked = LinkedHashSet<Int>()
+            for (i in 0 until split) {
+                val text = all[i].lineText
+                if (terms.any { text.contains(it, ignoreCase = true) }) {
+                    for (j in (i - 2).coerceAtLeast(0)..(i + 2).coerceAtMost(split - 1)) {
+                        picked.add(j)
+                        if (picked.size >= ASK_EARLIER_LINES) break
+                    }
+                    if (picked.size >= ASK_EARLIER_LINES) break
+                }
+            }
+            if (picked.isEmpty()) return recent
+            return picked.sorted().map { all[it].lineText } + recent
+        }
+
+        /** Follow-up turns for [OpenRouter.body]: empty on the first question, else assistant/user pairs ending on [question]. */
+        fun askTalk(so: Talk, question: String): List<String> =
+            if (so.turns.isEmpty()) emptyList()
+            else listOf(so.turns.first().answer) + so.turns.drop(1).flatMap { listOf(it.question, it.answer) } + question
+
+        fun askSystem(into: String, language: Language = Language.JAPANESE) =
+            "You are helping someone playing ${language.aGame}, and learning ${language.title}, understand what has happened " +
+                "so far, in $into. Answer their question about the recap, plot, characters or events in plain text, no Markdown, " +
+                "using only the recap, diary notes and lines they have read: never spoil anything past those lines or use outside " +
+                "knowledge of the game. When the lines show the answer, explain clearly in a few sentences and briefly quote the " +
+                "relevant ${language.title} line with its meaning if it helps. If what they ask about hasn't been explained yet " +
+                "in the lines provided, say plainly that it hasn't been revealed yet rather than guessing. No greeting, and do not " +
+                "repeat the question. After that, on a line of its own, write ${Explainer.MARKER}, and under it ${Explainer.SUGGESTIONS} " +
+                "short follow-up questions in $into, one a line with no numbering, that the player might ask next about the story " +
+                "so far, none of them asked already. Each under eight words."
+
+        /** The recap, any earlier diary summaries, the lines read, any cast, and the player's question. */
+        fun askPrompt(
+            game: String,
+            saved: Recap?,
+            recapText: String?,
+            diaryDays: List<DiaryDay>,
+            lines: List<String>,
+            question: String,
+            into: String,
+            language: Language = Language.JAPANESE,
+            cast: String = "",
+        ): String = buildString {
+            append("I'm playing ").append(game.ifBlank { "a game" }).append(", ").append(language.aGame).append('.')
+            if (saved != null) {
+                val story = storyText(saved)
+                if (story.isNotBlank() || saved.last.isNotBlank()) {
+                    append("\n\nThe recap of the story so far:\n<recap>\n")
+                    if (story.isNotBlank()) append(story).append('\n')
+                    if (saved.last.isNotBlank()) append("Last session: ").append(saved.last).append('\n')
+                    append("</recap>")
+                }
+            }
+            val shown = recapText?.trim().orEmpty()
+            if (shown.isNotBlank() && (saved == null || (shown != saved.last.trim() && shown != storyText(saved).trim()))) {
+                append("\n\nThe recap I'm looking at right now:\n<current_recap>\n").append(shown).append("\n</current_recap>")
+            }
+            if (diaryDays.isNotEmpty()) {
+                append("\n\nEarlier diary summaries by day:\n<diary>\n")
+                for (d in diaryDays) {
+                    val date = java.time.LocalDate.ofEpochDay(d.day).format(DAY)
+                    append(date).append(" — ")
+                    if (d.title.isNotBlank()) append(d.title).append(": ")
+                    append(d.summary.replace('\n', ' ')).append('\n')
+                }
+                append("</diary>")
+            }
+            if (lines.isNotEmpty()) {
+                append("\n\nLines I have read in the game, oldest first (do not spoil past these):\n<lines>\n")
+                lines.forEach { append(it.replace('\n', ' ')).append('\n') }
+                append("</lines>")
+            }
+            if (cast.isNotBlank()) append(cast)
+            append("\n\nAnswer in ").append(into).append(":\n<question>\n").append(question.trim()).append("\n</question>")
+        }
     }
 }

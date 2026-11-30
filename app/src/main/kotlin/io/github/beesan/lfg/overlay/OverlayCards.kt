@@ -14,7 +14,7 @@ import io.github.beesan.lfg.names.VnQuestion
 
 /** A note or a question is being written in the card: it has the focus, for the keyboard. */
 internal fun OverlayHost.cardTyping() = cardFor == WheelAction.NOTE || (cardFor == WheelAction.ASK && prefs().aiReady && prefs().ask) ||
-    (cardFor == WheelAction.EXPLAIN && explainTyping)
+    ((cardFor == WheelAction.EXPLAIN || cardFor == WheelAction.RECAP) && explainTyping)
 
 internal fun OverlayHost.closeCard() {
     if (cardFor == null) return
@@ -108,9 +108,9 @@ internal fun OverlayHost.renderCard(other: Int) {
     val screen = bounds(displayId) ?: return
     val view = cardView ?: AnswerCard(
         context,
-        // From a question being written about a line, back to the line's card.
+        // From a question being written about a line or recap, back to its card.
         onClose = {
-            if (cardFor == WheelAction.EXPLAIN && explainTyping) {
+            if ((cardFor == WheelAction.EXPLAIN || cardFor == WheelAction.RECAP) && explainTyping) {
                 explainTyping = false
                 render()
             } else {
@@ -118,12 +118,21 @@ internal fun OverlayHost.renderCard(other: Int) {
             }
         },
         onAsk = { text ->
-            if (cardFor == WheelAction.EXPLAIN) {
-                explainTyping = false
-                wheelLine?.lineId?.let { askMore(it, text) }
-                render()
-            } else {
-                askGame(text)
+            when (cardFor) {
+                WheelAction.EXPLAIN -> {
+                    explainTyping = false
+                    wheelLine?.lineId?.let { askMore(it, text) }
+                    render()
+                }
+                WheelAction.RECAP -> {
+                    explainTyping = false
+                    gameLineNow()?.let { game ->
+                        val shown = recapOf?.takeIf { recapGame == game.gameId }?.let { recaps[it]?.text }
+                        askRecapMore(game.gameId, game.gameName, text, shown)
+                    }
+                    render()
+                }
+                else -> askGame(text)
             }
         },
         onSaveNote = { text, keep -> saveNote(text, keep) },
@@ -321,9 +330,32 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
                 answer?.text != null -> answer.text to Ink.TEXT
                 else -> "Writing…" to Ink.DIM
             }
+            val usable = p.aiReady && game != null
+            val said = if (p.aiReady && game != null) recapTalkUi(game.gameId) else null
+            val typing = said != null && explainTyping
+            val canAsk = said != null && game != null && !busy && !said.full && recapMoreAsked[game.gameId]?.busy != true
+            val asks = if (said == null || game == null || typing || busy) emptyList() else {
+                val offered = said.suggestions.map { q -> q to { askRecapMore(game.gameId, game.gameName, q, answer?.text) } } +
+                    if (canAsk) listOf("Ask about this recap…" to { explainTyping = true; render() }) else emptyList()
+                askCursor = askCursor.coerceIn(0, (offered.size - 1).coerceAtLeast(0))
+                offered.mapIndexed { i, (label, press) -> CardChoice(label, chosen = false, marked = pad && i == askCursor, enabled = true, onPress = press) }
+            }
+            cardAsks = asks
+            cardCanType = asks.isNotEmpty() && canAsk
+            val turns = said?.let { s ->
+                s.turns.map { CardTurn(it.question, it.answer) } +
+                    listOfNotNull(s.asking?.let { CardTurn(it, s.error ?: s.answering, if (s.error != null) Ink.ACCENT else Ink.TEXT) })
+            }.orEmpty()
+            val count = said?.turns?.size ?: 0
             CardContent(
-                title = "Recap",
-                choices = if (!p.aiReady || game == null) emptyList() else OverlayHost.RecapOf.recaps.map { kind ->
+                title = "Recap" + when (count) {
+                    0 -> ""
+                    1 -> " · 1 question"
+                    else -> " · $count questions"
+                },
+                question = typing,
+                questionHint = "Ask about this recap…",
+                choices = if (!p.aiReady || game == null || typing) emptyList() else OverlayHost.RecapOf.recaps.map { kind ->
                     CardChoice(
                         if (mine && recaps[kind]?.busy == true) kind.label + "…" else kind.label,
                         chosen = kind == chosen, marked = pad && kind.ordinal == recapCursor, enabled = !busy,
@@ -334,7 +366,18 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
                 },
                 body = text,
                 bodyColor = color,
-                hints = keys(if (p.aiReady && game != null) "◀ ▶: Choose    $confirm: Generate    $close: Close    ▲ ▼: Scroll" else "$close: Close"),
+                turns = turns,
+                asks = asks,
+                prompt = if (said?.full == true) said.fullMessage else null,
+                pills = if (p.aiReady && game != null && !typing && count > 0) listOf(CardPill("Clear chat", enabled = recapMoreAsked[game.gameId]?.busy != true) { clearRecapTalk(game.gameId) }) else emptyList(),
+                hints = keys(
+                    when {
+                        !usable -> "$close: Close"
+                        asks.isNotEmpty() -> "◀ ▶: Recap    $confirm: Generate/Ask    X: Type    ▲ ▼: Choose    $close: Close"
+                        else -> "◀ ▶: Choose    $confirm: Generate    $close: Close    ▲ ▼: Scroll"
+                    },
+                ),
+                key = "recap:${game?.gameId}:$chosen",
             )
         }
         WheelAction.NEXT -> {
@@ -462,8 +505,8 @@ internal fun OverlayHost.cardKey(event: KeyEvent): Boolean {
     return true
 }
 
-/** Whether the Explain card is offering questions to ask, which the controller chooses among. */
-internal fun OverlayHost.explainAsks() = (cardFor == WheelAction.EXPLAIN || cardFor == WheelAction.RECENT) && cardAsks.isNotEmpty()
+/** Whether the open card is offering questions to ask, which the controller chooses among. */
+internal fun OverlayHost.explainAsks() = (cardFor == WheelAction.EXPLAIN || cardFor == WheelAction.RECAP || cardFor == WheelAction.RECENT) && cardAsks.isNotEmpty()
 
 /** Moves the controller among the questions to ask next; false when the card has none, and it scrolls. */
 internal fun OverlayHost.moveAskCursor(by: Int): Boolean {
@@ -524,7 +567,12 @@ internal fun OverlayHost.cardConfirm() {
                 else -> openCard(WheelAction.TRANSLATE)
             }
         }
-        WheelAction.RECAP -> gameLineNow()?.takeIf { prefs().aiReady }?.let { askRecapOf(it, OverlayHost.RecapOf.recaps[recapCursor]) }
+        WheelAction.RECAP -> gameLineNow()?.takeIf { prefs().aiReady }?.let { game ->
+            val kind = OverlayHost.RecapOf.recaps[recapCursor]
+            val showing = recapGame == game.gameId && recapOf == kind && recaps[kind]?.text != null
+            if (showing && explainAsks()) cardAsks.getOrNull(askCursor)?.onPress?.invoke()
+            else askRecapOf(game, kind)
+        }
         WheelAction.NEXT -> gameLineNow()?.takeIf { prefs().aiReady }?.let { askRecapOf(it, OverlayHost.RecapOf.NEXT) }
         WheelAction.LINES -> {
             putAwayWheel()

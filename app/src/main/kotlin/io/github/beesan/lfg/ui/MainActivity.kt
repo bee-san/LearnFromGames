@@ -269,7 +269,7 @@ class MainActivity : ComponentActivity() {
             // A line's page opened from over a game to ask about the line goes back to the game's lines.
             // In set-up, back is the question before.
             BackHandler(enabled = page == Page.HOME && settingUp && SetupFlow.previous(step, steps) != null) { SetupFlow.previous(step, steps)?.let(::goTo) }
-            BackHandler(enabled = page != Page.HOME) { if ((page == Page.LINE && askFromGame) || (page == Page.DIARY_WRITE && noteFromGame)) finish() else back() }
+            BackHandler(enabled = page != Page.HOME) { if ((page == Page.LINE && askFromGame) || (page == Page.RECAP && recapFromGame) || (page == Page.DIARY_WRITE && noteFromGame)) finish() else back() }
 
             ClickSounds(prefs.buttonSounds) { Box(Modifier.fillMaxSize().background(Lfg.Bg).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
                 val frame = Modifier.widthIn(max = 980.dp).padding(horizontal = 24.dp, vertical = 20.dp)
@@ -391,8 +391,11 @@ class MainActivity : ComponentActivity() {
                             games = games,
                             hasKey = prefs.openRouterKey.isNotBlank(),
                             onWrite = model::writeRecap,
+                            onAsk = model::askRecap,
+                            onClearTalk = model::clearRecapTalk,
+                            askNow = recapFromGame,
                             onKey = { page = Page.TRANSLATION },
-                            onBack = ::back,
+                            onBack = { if (recapFromGame) finish() else back() },
                         )
                         page == Page.DIARY -> DiaryShelfScreen(
                             state = diary,
@@ -869,6 +872,7 @@ class MainActivity : ComponentActivity() {
 
     /** A line's page was opened from over a game to write a question on: leaving it goes back to the game's lines. */
     internal var askFromGame by mutableStateOf(false)
+    internal var recapFromGame by mutableStateOf(false)
 
     /**
      * The service hears every press as the answer to "Pick your LFG button" only while this page has the
@@ -897,6 +901,9 @@ class MainActivity : ComponentActivity() {
         /** A question to be written about an explained line, from over a game: [EXTRA_LINE] is the line's id. */
         const val ACTION_ASK_LINE = "io.github.beesan.lfg.action.ASK_LINE"
         const val EXTRA_LINE = "line"
+        /** A question to be written about a game's recap, from over a game: [EXTRA_GAME] is the game's id, [EXTRA_RECAP_TEXT] any current recap text. */
+        const val ACTION_ASK_RECAP = "io.github.beesan.lfg.action.ASK_RECAP"
+        const val EXTRA_RECAP_TEXT = "recap_text"
         /**
          * One of the app's pages, opened from the wheel over a game: [EXTRA_PAGE] is one of the PAGE_ names,
          * and [EXTRA_GAME] the id of the game in front, for the pages that are about one game.

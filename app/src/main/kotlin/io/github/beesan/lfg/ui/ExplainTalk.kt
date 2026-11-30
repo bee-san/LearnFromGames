@@ -40,8 +40,10 @@ data class TalkUi(
     val answering: String? = null,
     /** Questions offered to ask next. */
     val suggestions: List<String> = emptyList(),
-    /** No more can be asked of this line. */
+    /** No more can be asked of this line or recap. */
     val full: Boolean = false,
+    /** Shown once [full] is true. */
+    val fullMessage: String = "You've reached the ${Explainer.MAX_QUESTIONS}-question limit for this line. Use \"Explain again\" to start over.",
 )
 
 /** Each question to the right in its bubble, its answer under it; last, the question still waiting for its answer. */
@@ -60,7 +62,7 @@ fun TalkTurns(talk: TalkUi, modifier: Modifier = Modifier) {
         }
         if (talk.full) {
             Text(
-                "You've reached the ${Explainer.MAX_QUESTIONS}-question limit for this line. Use \"Explain again\" to start over.",
+                talk.fullMessage,
                 color = Lfg.Dim, fontSize = 13.sp, lineHeight = 19.sp,
             )
         }

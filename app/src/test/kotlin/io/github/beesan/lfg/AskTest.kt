@@ -222,4 +222,49 @@ class AskTest {
         assertTrue(prompt.contains("in English the next concrete step"))
         assertTrue(prompt.contains("Never tell me what happens after."))
     }
+
+    @Test
+    fun aRecapFollowUpUsesRecapDiaryAndLinesWithoutSpoilers() {
+        val saved = Recap(
+            arcs = listOf(Arc("Letters", "2 November 2026", "3 November 2026", "Strange threatening letters arrived.")),
+            last = "They found another letter in the desk.",
+        )
+        val prompt = Recapper.askPrompt(
+            game = "Mystery",
+            saved = saved,
+            recapText = "In this scene they inspect the envelope.",
+            diaryDays = listOf(io.github.beesan.lfg.data.DiaryDay("g", LocalDate.of(2026, 11, 2).toEpochDay(), title = "First letter", summary = "Found a threat in the locker.")),
+            lines = listOf("脅迫状が届いた。", "誰の仕業だ？"),
+            question = "What are those threatening letters?",
+            into = "English",
+        )
+        assertTrue(prompt.contains("<recap>"))
+        assertTrue(prompt.contains("Strange threatening letters arrived."))
+        assertTrue(prompt.contains("<current_recap>\nIn this scene they inspect the envelope.\n</current_recap>"))
+        assertTrue(prompt.contains("<diary>"))
+        assertTrue(prompt.contains("First letter: Found a threat in the locker."))
+        assertTrue(prompt.contains("脅迫状が届いた。\n誰の仕業だ？\n"))
+        assertTrue(prompt.trimEnd().endsWith("<question>\nWhat are those threatening letters?\n</question>"))
+
+        val system = Recapper.askSystem("English")
+        assertTrue(system.contains("never spoil anything past those lines"))
+        assertTrue(system.contains(Explainer.MARKER))
+
+        assertEquals(emptyList<String>(), Recapper.askTalk(Recapper.Talk(), "First?"))
+        val follow = Recapper.Talk(listOf(Explainer.Turn("First?", "Answer 1."), Explainer.Turn("Second?", "Answer 2.")))
+        assertEquals(listOf("Answer 1.", "Second?", "Answer 2.", "Third?"), Recapper.askTalk(follow, "Third?"))
+        val messages = Json.parseToJsonElement(OpenRouter.body("m", system, prompt, talk = Recapper.askTalk(follow, "Third?"))).jsonObject["messages"]!!.jsonArray
+        assertEquals(listOf("system", "user", "assistant", "user", "assistant", "user"), messages.map { it.jsonObject["role"]!!.jsonPrimitive.content })
+    }
+
+    @Test
+    fun recapAskLinesPullsEarlierMatchesBesideRecentLines() {
+        val all = (0 until Recapper.ASK_LINES + 50).map { i ->
+            line("l$i", if (i == 10) "脅迫状が机にあった。" else "普通のセリフ$i", 0)
+        }
+        val picked = Recapper.askLines(all, "脅迫状ってなに？")
+        assertTrue(picked.contains("脅迫状が机にあった。"))
+        assertTrue(picked.last() == "普通のセリフ${all.lastIndex}")
+        assertTrue(picked.size <= Recapper.ASK_LINES + 60)
+    }
 }

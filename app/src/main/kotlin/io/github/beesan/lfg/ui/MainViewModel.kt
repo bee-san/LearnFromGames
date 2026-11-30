@@ -474,7 +474,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     internal val _asking = MutableStateFlow(AskState())
     val asking: StateFlow<AskState> = _asking
 
-    /** A game's recap: the one kept, or being written, or what went wrong. */
+    /** A game's recap: the one kept, or being written, or what went wrong, plus follow-up Q&A. */
     data class RecapState(
         val gameId: String? = null,
         val recap: Recap? = null,
@@ -483,10 +483,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val writtenAt: Long = 0,
         val busy: Boolean = false,
         val error: String? = null,
+        val talk: io.github.beesan.lfg.ask.Recapper.Talk = io.github.beesan.lfg.ask.Recapper.Talk(),
+        val asking: String? = null,
+        val askError: String? = null,
+        val answering: String? = null,
+        /** Recap text currently shown on the overlay (such as Scene) when opened from over a game to ask about it. */
+        val currentRecap: String? = null,
     )
 
     internal val _recap = MutableStateFlow(RecapState())
-    val recap: StateFlow<RecapState> = _recap
+    val recap: StateFlow<RecapState> = combine(_recap, app.recapper.talks) { state, talks ->
+        val id = state.gameId
+        if (id == null) state else state.copy(talk = talks[id] ?: io.github.beesan.lfg.ask.Recapper.Talk())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecapState())
 
     /** The recap being written for each game: the page opened again meanwhile waits for that one, and asks for no other. */
     internal val recapsWriting = HashMap<String, Job>()
