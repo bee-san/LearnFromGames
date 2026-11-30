@@ -89,6 +89,8 @@ data class Game(
     @ColumnInfo(name = "vndb_suggested", defaultValue = "") val vndbSuggested: String = "",
     /** The lookup popup has asked once whether [vndbSuggested] is this game. */
     @ColumnInfo(name = "vndb_asked", defaultValue = "0") val vndbAsked: Boolean = false,
+    /** The first-time game screen has been answered (use LFG or leave alone, confirm name & VNDB). */
+    @ColumnInfo(defaultValue = "0") val welcomed: Boolean = false,
 ) {
     /** The linked visual novel, or null. */
     val linkedVn: String? get() = vndb.takeIf { it.isNotEmpty() && it != VNDB_NONE }

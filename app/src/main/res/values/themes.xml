@@ -5,6 +5,15 @@
         <item name="android:statusBarColor">@color/app_bg</item>
         <item name="android:navigationBarColor">@color/app_bg</item>
     </style>
+    <!-- A translucent modal over a game: the game stays visible behind the dim scrim. -->
+    <style name="Theme.Lfg.Overlay" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
     <!-- The window before the app draws: Pink's light background; values-night has its dark one. -->
     <color name="app_bg">#F8F2F5</color>
 </resources>

@@ -22,6 +22,7 @@ import io.github.beesan.lfg.ask.Recapper
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.GameArrivals
 import io.github.beesan.lfg.core.GameStats
+import io.github.beesan.lfg.core.GameWelcome
 import io.github.beesan.lfg.core.Perf
 import io.github.beesan.lfg.core.ReadingStats
 import io.github.beesan.lfg.core.ShortcutHold
@@ -36,6 +37,7 @@ import io.github.beesan.lfg.lookup.LookupController
 import io.github.beesan.lfg.lookup.LookupLine
 import io.github.beesan.lfg.overlay.OverlayHost
 import io.github.beesan.lfg.ui.GameSounds
+import io.github.beesan.lfg.ui.GameWelcomeActivity
 import io.github.beesan.lfg.ui.MainActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -559,7 +561,7 @@ class LfgAccessibilityService : AccessibilityService() {
      */
     override fun onKeyEvent(event: KeyEvent): Boolean {
         // Set-up is asking which buttons the shortcut should be: every press is its answer, and none is the shortcut.
-        if (choosingShortcut) return false
+        if (choosingShortcut || GameWelcomeActivity.showing) return false
         // A button for the game, over a box or screen of it read once: the game goes on, so what was read is gone.
         if (event.action == KeyEvent.ACTION_DOWN && KeyEvent.isGamepadButton(event.keyCode) && askedOverGame() &&
             !controller.state.value.controllerMode && !overlays.wheelUp && event.keyCode !in shortcutKeys().toList()
@@ -668,6 +670,8 @@ class LfgAccessibilityService : AccessibilityService() {
         var missed = 0
         var ticks = 0
         var stillLooks = 0
+        var welcomeAsked: Pair<String, Long>? = null
+        var noGameSince = 0L
         while (scope.isActive) {
             // A screen that has not changed for a while, or has gone on with no text in it, is looked at half
             // as often, until it does or has.
@@ -689,10 +693,48 @@ class LfgAccessibilityService : AccessibilityService() {
             // changes hands, must not hand the buttons back to it mid-press: it takes a few in a row.
             if (now == null && front != null && controller.state.value.controllerMode && ++missed < LOST_LOOKS) continue
             missed = 0
+            val uptime = SystemClock.uptimeMillis()
+            if (now == null) {
+                if (!GameWelcomeActivity.showing) {
+                    if (noGameSince == 0L) noGameSince = uptime
+                    else if (uptime - noGameSince >= WELCOME_RESET_MS) welcomeSnoozed.clear()
+                }
+            } else {
+                noGameSince = 0L
+                welcomeSnoozed.retainAll(setOf(now.game.id))
+            }
+            val prefs = app.settings.prefs.value
+            if (now != null && !now.game.welcomed && now.game.packageName != packageName && prefs.setupDone) {
+                front = null
+                overlays.onOwnApp(ownAppOn)
+                if (lastFront != null) {
+                    lastFront = null
+                    lastDisplay = Display.INVALID_DISPLAY
+                    frontGame.value = null
+                    FrameRing.clear()
+                    controller.clear()
+                    val reading = pipeline.latest.value
+                    overlays.onScreen(reading?.displayId ?: Display.INVALID_DISPLAY, true, false)
+                }
+                val game = now.game
+                val recentlyLaunched = welcomeAsked?.let { (id, at) -> id == game.id && uptime - at < WELCOME_DEBOUNCE_MS } == true
+                val ask = GameWelcome.shouldAsk(
+                    game = game,
+                    ownPackage = packageName,
+                    setupDone = prefs.setupDone,
+                    hasSteamConfigured = app.gameFinder.hasSteamConfigured(game.packageName),
+                    settling = app.gameFinder.isSettling(game.packageName),
+                    snoozed = game.id in welcomeSnoozed,
+                    alreadyOpen = GameWelcomeActivity.showing || recentlyLaunched,
+                )
+                if (ask && GameWelcomeActivity.launch(this, game.id, now.displayId)) {
+                    welcomeAsked = game.id to uptime
+                }
+                continue
+            }
             front = now
             if (practiceDisplay != Display.INVALID_DISPLAY && _practice.value.wheelUp != overlays.wheelUp) _practice.update { it.copy(wheelUp = overlays.wheelUp) }
             overlays.onOwnApp(ownAppOn)
-            val prefs = app.settings.prefs.value
             if (!shooting) overlays.showReadButton(ordinaryFront?.displayId?.takeIf { prefs.readButton && (now == null || asked != null) })
             // A reading asked for owns the overlays until it ends; the game's own reading waits.
             if (asked != null) {
@@ -981,6 +1023,23 @@ class LfgAccessibilityService : AccessibilityService() {
         /** Set by the Games page: the service re-reads its rows before the next picture. */
         @Volatile
         var gamesChanged = false
+
+        /** Games whose first-time screen was dismissed without answering: not re-asked until the user leaves the game. */
+        private val welcomeSnoozed = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+        /** How long after launching the first-time screen we wait before allowing another launch for the same game. */
+        private const val WELCOME_DEBOUNCE_MS = 3_000L
+
+        /** How long with no game in front before a dismissed first-time screen may ask again on next open. */
+        private const val WELCOME_RESET_MS = 10_000L
+
+        fun snoozeWelcome(gameId: String) {
+            welcomeSnoozed.add(gameId)
+        }
+
+        fun clearSnoozeWelcome(gameId: String) {
+            welcomeSnoozed.remove(gameId)
+        }
 
         /** Whether the switch is on in Android's settings, which holds even before the service has connected. */
         fun enabled(context: Context): Boolean {

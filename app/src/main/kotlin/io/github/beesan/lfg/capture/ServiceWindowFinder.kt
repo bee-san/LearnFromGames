@@ -157,9 +157,14 @@ internal suspend fun LfgAccessibilityService.findFront(): LfgAccessibilityServic
                 row
             }
         }.also { games[c.name] = it }
+        val resolved = namedInside(game)
+        if (resolved.reading == Game.READ_OFF || resolved.reading == Game.READ_ON_DEMAND) {
+            if (resolved.reading == Game.READ_ON_DEMAND) noteOrdinary(c)
+            continue
+        }
         val bounds = Rect().also(c.window::getBoundsInScreen)
         ordinaryFront = ordinary
-        return LfgAccessibilityService.Front(namedInside(game), c.displayId, c.window.id, bounds, c.covered)
+        return LfgAccessibilityService.Front(resolved, c.displayId, c.window.id, bounds, c.covered)
     }
     ordinaryFront = ordinary
     return null
@@ -174,21 +179,24 @@ internal suspend fun LfgAccessibilityService.namedInside(host: Game): Game {
         lastNamed = said
         Log.i(LfgAccessibilityService.TAG, "in front: $said")
     }
-    if (named == null) return host.also { app.characterNames.onGameSeen(it.id, "") }
+    if (named == null) {
+        return host.also {
+            if (it.welcomed && it.reading != Game.READ_OFF) app.characterNames.onGameSeen(it.id, "")
+        }
+    }
     val key = host.packageName + "\n" + named.key
     return (namedGames[key] ?: withContext(Dispatchers.IO) {
         app.lines.namedGame(host, named.key, named.title, named.source)
     }.also { namedGames[key] = it }).also { game ->
         coverFor(game, named.steamAppId)
-        app.characterNames.onGameSeen(game.id, named.steamAppId)
+        if (game.welcomed && game.reading != Game.READ_OFF) app.characterNames.onGameSeen(game.id, named.steamAppId)
     }
 }
 
 internal fun LfgAccessibilityService.coverFor(game: Game, appId: String) {
     if (appId.isEmpty() || !coversAsked.add(appId)) return
-    scope.launch(Dispatchers.IO) {
-        if (Covers.noteSteam(this@coverFor, game.id, appId)) Covers.fetchSteam(this@coverFor, appId)
-    }
+    val fetch = Covers.noteSteam(this, game.id, appId)
+    if (fetch) scope.launch(Dispatchers.IO) { Covers.fetchSteam(this@coverFor, appId) }
 }
 
 /** Looked at again every few seconds, as an app's screens change. */

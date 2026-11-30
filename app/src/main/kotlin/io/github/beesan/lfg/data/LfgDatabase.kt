@@ -182,6 +182,12 @@ interface GameDao {
     @Query("UPDATE games SET vndb = :vndb, vndb_how = :how, vndb_suggested = :suggested, vndb_asked = :asked WHERE id = :id")
     suspend fun setVn(id: String, vndb: String, how: String, suggested: String, asked: Boolean)
 
+    @Query("UPDATE games SET welcomed = :welcomed WHERE id = :id")
+    suspend fun setWelcomed(id: String, welcomed: Boolean)
+
+    @Query("UPDATE games SET reading = :reading, welcomed = :welcomed WHERE id = :id")
+    suspend fun setReadingWelcomed(id: String, reading: Int, welcomed: Boolean)
+
     @Query("UPDATE game_lines SET game_name = :title WHERE game_id = :gameId")
     suspend fun renameLines(gameId: String, title: String)
 
@@ -330,7 +336,7 @@ interface ExplanationDao {
 /** Schema changes add a numbered migration; nothing here is ever rebuilt destructively. */
 @Database(
     entities = [GameLine::class, Game::class, LookupRecord::class, Card::class, Note::class, RecapRow::class, QuestionRow::class, ExplanationRow::class, DiaryDay::class],
-    version = 9,
+    version = 10,
     exportSchema = true,
     // 2: a crop and a translation for each line, notes, and recaps. Room writes it from the exported schemas.
     // 3: a row for each game named inside an emulator.
@@ -340,9 +346,10 @@ interface ExplanationDao {
     // 7: questions asked about a game, and their answers.
     // 8: a line's explanation and the questions asked about it, kept with the line.
     // 9: the diary's days: the picture each keeps for good, and what the model wrote of it.
+    // 10: whether the first-time game screen has been answered for a game.
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
-        AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10),
     ],
 )
 abstract class LfgDatabase : RoomDatabase() {

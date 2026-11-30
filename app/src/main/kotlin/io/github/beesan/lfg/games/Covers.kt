@@ -59,9 +59,13 @@ object Covers {
         }
     }
 
+    /** The Steam app ID noted for [gameId], or empty when none. */
+    fun steamAppId(context: Context, gameId: String): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(gameId, null).orEmpty()
+
     /** The Steam header kept for [game], if there is one. Not on the main thread. */
     fun steamHeader(context: Context, game: Game): Bitmap? {
-        val appId = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(game.id, null) ?: return null
+        val appId = steamAppId(context, game.id).ifEmpty { return null }
         val f = file(context, appId)
         return if (f.exists()) BitmapFactory.decodeFile(f.path) else null
     }

@@ -72,6 +72,17 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- First-time game screen: asks whether to use LFG on a game, confirms its name and checks VNDB. -->
+        <activity
+            android:name=".ui.GameWelcomeActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Lfg.Overlay"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- "LFG" in the text-selection menu of any app: a lookup of the selection, with no overlay. -->
         <activity
             android:name=".ui.SelectionActivity"

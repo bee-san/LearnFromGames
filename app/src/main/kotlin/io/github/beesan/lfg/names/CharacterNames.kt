@@ -28,6 +28,9 @@ import java.util.concurrent.ConcurrentHashMap
 /** "Is this the visual novel [title]?", asked over [game], the game of [gameId], about VNDB's [vnId]. */
 data class VnQuestion(val gameId: String, val game: String, val vnId: String, val title: String)
 
+/** VNDB candidates and any automatic match for the first-time game screen. */
+data class VnCheck(val results: List<VnResult>, val match: VnMatch)
+
 /**
  * A visual novel's character names, for the games linked to it: finding the
  * visual novel on VNDB, building its dictionary on the device, and which
@@ -197,6 +200,59 @@ class CharacterNames(
             }
         }
         _builds.update { it - vnId }
+    }
+
+    /** Whether [vnId]'s character dictionary is already installed on this device. */
+    fun isBuilt(vnId: String): Boolean = dictionaries.names(vnId) != null
+
+    /**
+     * Checks VNDB for [game] on the first-time game screen: tries direct VNDB IDs,
+     * Steam app ID (when querying the game's own title), and title search, then ranks
+     * the linked/matched/platform entries first.
+     */
+    suspend fun checkForGame(game: Game, query: String = game.title, steamAppId: String = ""): VnCheck = withContext(Dispatchers.IO) {
+        val trimmed = query.trim()
+        val directId = runCatching { Vndb.parseVnId(trimmed) }.getOrNull()
+        if (directId != null) {
+            val info = vndb.fetchVnInfo(directId)
+            val result = VnResult(id = directId, title = info.title, alttitle = info.alttitle.ifEmpty { null })
+            rememberTitle(directId, result.alttitle ?: result.title)
+            return@withContext VnCheck(listOf(result), VnMatch.Link(directId, Game.HOW_HAND))
+        }
+        val platform = VnMatcher.platformFor(game.packageName, ownApp = game.detected.isEmpty())
+        val initial = trimmed.equals(game.title.trim(), ignoreCase = true)
+        val steamIdLong = if (initial) steamAppId.toLongOrNull() else null
+        val steam = steamIdLong?.let { vndb.vnsForSteam(it) }.orEmpty()
+        val found = if (trimmed.isEmpty()) emptyList() else vndb.search(trimmed, platform = null, japaneseOnly = false, limit = 8)
+        val byId = LinkedHashMap<String, VnResult>()
+        for (vn in found) byId[vn.id] = vn
+        // Ensure Steam-linked VNs and an already-linked VN appear as full cards even if text search didn't return them.
+        val extraIds = buildList {
+            if (initial) game.linkedVn?.let(::add)
+            addAll(steam)
+        }.distinct()
+        for (id in extraIds) {
+            if (id in byId) continue
+            val info = runCatching { vndb.fetchVnInfo(id) }.getOrNull()
+            val title = info?.title ?: title(id) ?: id
+            val alt = info?.alttitle?.ifEmpty { null }
+            byId[id] = VnResult(id = id, title = title, alttitle = alt)
+        }
+        byId.values.forEach { rememberTitle(it.id, it.alttitle ?: it.title) }
+        val match = VnMatcher.match(trimmed, steamIdLong, platform, steam, found)
+        val matchedId = when (match) {
+            is VnMatch.Link -> match.vnId
+            is VnMatch.Suggest -> match.vnId
+            VnMatch.None -> null
+        }
+        val linked = game.linkedVn.takeIf { initial }
+        val ordered = byId.values.sortedWith(
+            compareByDescending<VnResult> { it.id == linked }
+                .thenByDescending { it.id == matchedId }
+                .thenByDescending { it.id in steam }
+                .thenByDescending { platform != null && platform in it.platforms },
+        ).take(6)
+        VnCheck(ordered, match)
     }
 
     /** Visual novels on VNDB for the search on a game's page: a title, a VNDB link, or an ID. */

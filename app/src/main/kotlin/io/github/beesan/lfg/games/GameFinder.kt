@@ -33,6 +33,8 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
     private var lastFiles = -FILES_MS
     private var lastSteam = -STEAM_MS
     private var steamFor: String? = null
+    @Volatile private var filesReadOnce = false
+    @Volatile private var steamReadFor: String? = null
     @Volatile private var steamId: Pair<String, String>? = null // what was typed, its SteamID64
     // A file's link to its time and what it said. Settings reads folders too, on another thread.
     private val read = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Any?>>()
@@ -46,6 +48,7 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
         if (steam && steamFor != packageName) {
             // A Steam player just came to the front: ask Steam now, not in half a minute.
             steamFor = packageName
+            steamReadFor = null
             lastSteam = -STEAM_MS
             // What Steam said last time was another session's game: until it answers again, none is known.
             steamNow = null
@@ -64,6 +67,32 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
             else -> null
         }
         return GameNames.pick(packageName, live, launches)
+    }
+
+    /** Whether Steam is set up to name games running inside [packageName]. */
+    fun hasSteamConfigured(packageName: String): Boolean {
+        val p = prefs()
+        return Hosts.isSteam(packageName) && p.steamKey.isNotBlank() && p.steamAccount.isNotBlank()
+    }
+
+    private fun hasFileSource(packageName: String): Boolean {
+        val p = prefs()
+        if (!Hosts.isEmulator(packageName)) return false
+        if (p.cocoonFolder.isNotEmpty() || p.esdeFolder.isNotEmpty()) return true
+        if (Hosts.isEden(packageName) && p.edenFolder.isNotEmpty()) return true
+        return packageName.startsWith("com.retroarch") && p.retroArchFolder.isNotEmpty()
+    }
+
+    /** Whether a configured source can name games inside [packageName]. */
+    fun hasSourceFor(packageName: String): Boolean = hasFileSource(packageName) || hasSteamConfigured(packageName)
+
+    /** Whether a configured naming source for [packageName] is still reading its first answer. */
+    fun isSettling(packageName: String): Boolean {
+        if (!hasSourceFor(packageName)) return false
+        if (refreshing?.isActive == true) return true
+        if (hasFileSource(packageName) && !filesReadOnce) return true
+        if (hasSteamConfigured(packageName) && steamReadFor != packageName) return true
+        return false
     }
 
     private fun edenLive(now: Long): Named? {
@@ -95,6 +124,7 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
                 each(RetroArchHistory.SOURCE) { folder(p.retroArchFolder)?.let(::retroArch) }?.let(::add)
             }
             if (Hosts.isEden(packageName)) each(Eden.SOURCE) { folder(p.edenFolder)?.let { eden(it, now) } }
+            filesReadOnce = true
         }
         if (steam) {
             steamNow = try {
@@ -103,6 +133,7 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
                 Log.w(TAG, "asking Steam failed: ${e.message}")
                 steamNow // a failed ask keeps the last answer
             }
+            steamReadFor = packageName
         }
     }
 

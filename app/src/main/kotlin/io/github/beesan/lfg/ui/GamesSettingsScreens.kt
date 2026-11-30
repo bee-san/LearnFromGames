@@ -105,9 +105,17 @@ fun GamesScreen(
                         "${Game.READ_ON}" to "Always", "${Game.READ_OFF}" to "Never",
                     ),
                     "${game.reading}",
-                ) { onUpdate(game.copy(reading = it.toInt())) }
+                ) { onUpdate(game.copy(reading = it.toInt(), welcomed = true)) }
             } else {
                 Text("In ${apps[game.packageName] ?: game.packageName} · detected via ${game.namedBy}", color = Lfg.Dim, fontSize = 13.sp)
+                Text(
+                    if (game.reading == Game.READ_OFF) "Use LFG on this game · Off" else "Use LFG on this game",
+                    color = Lfg.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                )
+                Choice(
+                    listOf("${Game.READ_AUTO}" to "Use LFG", "${Game.READ_OFF}" to "Never"),
+                    if (game.reading == Game.READ_OFF) "${Game.READ_OFF}" else "${Game.READ_AUTO}",
+                ) { onUpdate(game.copy(reading = it.toInt(), welcomed = true)) }
             }
             profileRow(game)
             // An ordinary app is read when asked, a region at a time: only what is read by itself has boxes.

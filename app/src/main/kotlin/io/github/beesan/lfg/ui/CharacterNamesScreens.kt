@@ -192,7 +192,7 @@ fun VnSearchScreen(
             )
             val facts = listOfNotNull(
                 "Japanese".takeIf { "ja" in result.languages },
-                result.platforms.takeIf { it.isNotEmpty() }?.joinToString(", ") { PLATFORMS[it] ?: it },
+                result.platforms.takeIf { it.isNotEmpty() }?.joinToString(", ") { VNDB_PLATFORMS[it] ?: it },
             )
             if (facts.isNotEmpty()) Text(facts.joinToString(" · "), color = Lfg.Dim, fontSize = 13.sp)
         }
@@ -250,7 +250,7 @@ fun CharacterNamesScreen(
 private fun Switch(on: Boolean, onChange: (Boolean) -> Unit) = Toggle(on) { onChange(it) }
 
 /** VNDB's platform codes, as their names. */
-private val PLATFORMS = mapOf(
+internal val VNDB_PLATFORMS = mapOf(
     "win" to "Windows", "and" to "Android", "ios" to "iOS", "swi" to "Switch", "psp" to "PSP", "psv" to "Vita", "ps2" to "PS2",
     "ps1" to "PS1", "ps3" to "PS3", "ps4" to "PS4", "ps5" to "PS5", "nds" to "DS", "n3d" to "3DS", "wii" to "Wii", "wiu" to "Wii U",
     "lin" to "Linux", "mac" to "Mac", "web" to "Web", "sw2" to "Switch 2", "xb1" to "Xbox", "xb3" to "Xbox 360",
