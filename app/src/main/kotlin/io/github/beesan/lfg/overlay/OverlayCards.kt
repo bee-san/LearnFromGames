@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.beesan.lfg.overlay
 
+import android.content.Intent
 import android.view.Display
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -11,6 +12,7 @@ import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.core.WheelSlice
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.names.VnQuestion
+import io.github.beesan.lfg.ui.MainActivity
 
 /** A note or a question is being written in the card: it has the focus, for the keyboard. */
 internal fun OverlayHost.cardTyping() = cardFor == WheelAction.NOTE || (cardFor == WheelAction.ASK && prefs().aiReady && prefs().ask) ||
@@ -53,13 +55,45 @@ internal fun OverlayHost.openCard(action: WheelAction) {
     when (action) {
         WheelAction.TRANSLATE -> if (prefs().translateReady && id != null && translations[id]?.text == null && savedTranslation(id) == null) ask(id, OverlayHost.Ask.TRANSLATE)
         WheelAction.EXPLAIN -> if (ai && id != null && conversation(id) == null) ask(id, OverlayHost.Ask.EXPLAIN)
-        // A fresh question each time, unless one is still being answered.
-        WheelAction.ASK -> if (gameAnswer?.busy != true) gameAnswer = null
+        // On two screens the question is written on LFG's Ask page there, which has the keyboard.
+        WheelAction.ASK -> if (otherDisplay() != Display.INVALID_DISPLAY) {
+            closeCard()
+            putAwayWheel()
+            openApp(Intent(MainActivity.ACTION_ASK_GAME).putExtra(MainActivity.EXTRA_GAME, gameLineNow()?.gameId))
+            return
+        } else if (gameAnswer?.busy != true) {
+            // A fresh question each time, unless one is still being answered.
+            gameAnswer = null
+        }
         // Asked afresh each time: what to do changes as the game goes on.
         WheelAction.NEXT -> if (ai) gameLineNow()?.let { askRecapOf(it, OverlayHost.RecapOf.NEXT) }
         else -> if (action.asksOfLine && ai) cardSlice?.let { askLine(it) }
     }
     render()
+}
+
+/**
+ * A question about the explained line or the recap is to be written. With one screen, in the card over the game, which
+ * then has the keyboard. With two, on LFG's own page on the other screen: nothing drawn over other apps there has the
+ * keyboard above it, and the card itself would have to leave that screen for the game's.
+ */
+internal fun OverlayHost.startTyping() {
+    if (otherDisplay() == Display.INVALID_DISPLAY) {
+        explainTyping = true
+        render()
+        return
+    }
+    val asking = when (cardFor) {
+        WheelAction.EXPLAIN -> wheelLine?.lineId?.let { Intent(MainActivity.ACTION_ASK_LINE).putExtra(MainActivity.EXTRA_LINE, it) }
+        WheelAction.RECAP -> gameLineNow()?.let { game ->
+            val text = recapOf?.takeIf { recapGame == game.gameId }?.let { recaps[it]?.text }
+            Intent(MainActivity.ACTION_ASK_RECAP).putExtra(MainActivity.EXTRA_GAME, game.gameId).putExtra(MainActivity.EXTRA_RECAP_TEXT, text)
+        }
+        else -> null
+    } ?: return
+    closeCard()
+    putAwayWheel()
+    openApp(asking)
 }
 
 internal fun OverlayHost.savedTranslation(lineId: String): String? = history.firstOrNull { it.id == lineId }?.translation?.ifBlank { null }
@@ -256,7 +290,7 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
             val canAsk = said != null && !said.full && moreAsked[id]?.busy != true
             val asks = if (said == null || startingOver || typing) emptyList() else {
                 val offered = said.suggestions.map { q -> q to { askMore(id!!, q) } } +
-                    if (canAsk) listOf("Ask something else…" to { explainTyping = true; render() }) else emptyList()
+                    if (canAsk) listOf("Ask something else…" to { startTyping() }) else emptyList()
                 askCursor = askCursor.coerceIn(0, (offered.size - 1).coerceAtLeast(0))
                 offered.mapIndexed { i, (label, press) -> CardChoice(label, chosen = false, marked = pad && i == askCursor, enabled = true, onPress = press) }
             }
@@ -336,7 +370,7 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
             val canAsk = said != null && game != null && !busy && !said.full && recapMoreAsked[game.gameId]?.busy != true
             val asks = if (said == null || game == null || typing || busy) emptyList() else {
                 val offered = said.suggestions.map { q -> q to { askRecapMore(game.gameId, game.gameName, q, answer?.text) } } +
-                    if (canAsk) listOf("Ask about this recap…" to { explainTyping = true; render() }) else emptyList()
+                    if (canAsk) listOf("Ask about this recap…" to { startTyping() }) else emptyList()
                 askCursor = askCursor.coerceIn(0, (offered.size - 1).coerceAtLeast(0))
                 offered.mapIndexed { i, (label, press) -> CardChoice(label, chosen = false, marked = pad && i == askCursor, enabled = true, onPress = press) }
             }
@@ -481,10 +515,7 @@ internal fun OverlayHost.cardKey(event: KeyEvent): Boolean {
         KeyEvent.KEYCODE_DPAD_UP -> if (down && !moveAskCursor(-1)) cardView?.scrollBy(-step)
         KeyEvent.KEYCODE_DPAD_DOWN -> if (down && !moveAskCursor(1)) cardView?.scrollBy(step)
         // On release: the field the question is written in must not get this button's up.
-        KeyEvent.KEYCODE_BUTTON_X -> if (!down && explainAsks() && cardCanType) {
-            explainTyping = true
-            render()
-        }
+        KeyEvent.KEYCODE_BUTTON_X -> if (!down && explainAsks() && cardCanType) startTyping()
         KeyEvent.KEYCODE_BUTTON_Y -> if (down && event.repeatCount == 0 && cardFor == WheelAction.EXPLAIN && prefs().translateReady && wheelLine?.lineId != null) {
             openCard(WheelAction.TRANSLATE)
         }

@@ -630,7 +630,7 @@ class OverlayHost(
     }
 
     /** The other screen of a two-screen handheld, when the lines are wanted there. */
-    private fun otherDisplay(): Int {
+    internal fun otherDisplay(): Int {
         if (!prefs().secondScreenPanel) return Display.INVALID_DISPLAY
         return displays.displays.firstOrNull {
             it.displayId != gameDisplay && it.state != Display.STATE_OFF && it.flags and Display.FLAG_PRIVATE == 0

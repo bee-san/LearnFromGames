@@ -31,6 +31,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalUriHandler
@@ -63,6 +65,8 @@ fun AskScreen(
     onTurnOn: () -> Unit,
     onKey: () -> Unit,
     onBack: () -> Unit,
+    /** Opened from over a game to write a question: the box has the keyboard at once. */
+    askNow: Boolean = false,
 ) {
     val time = remember { SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()) }
     val uri = LocalUriHandler.current
@@ -106,6 +110,8 @@ fun AskScreen(
                 else -> if (games.isNotEmpty()) Text("Answers stop where you've read up to, so nothing ahead is spoiled.", color = Lfg.Dim, fontSize = 14.sp)
             }
             if (ready) {
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(askNow) { if (askNow) runCatching { focus.requestFocus() } }
                 BasicTextField(
                     value = question,
                     onValueChange = { question = it },
@@ -117,7 +123,7 @@ fun AskScreen(
                         if (question.isEmpty()) Text("How do I get this item?", color = Lfg.Dim, fontSize = 16.sp)
                         field()
                     },
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Lfg.Sunken)
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).clip(RoundedCornerShape(6.dp)).background(Lfg.Sunken)
                         .border(1.dp, Lfg.BorderStrong, RoundedCornerShape(6.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
