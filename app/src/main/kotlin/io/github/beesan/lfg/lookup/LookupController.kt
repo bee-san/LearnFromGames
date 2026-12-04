@@ -4,6 +4,7 @@ package io.github.beesan.lfg.lookup
 import io.github.beesan.lfg.anki.AnkiBridge
 import io.github.beesan.lfg.anki.AnkiStatus
 import io.github.beesan.lfg.anki.CardContent
+import io.github.beesan.lfg.anki.sensesByDictionary
 import io.github.beesan.lfg.anki.CardMaker
 import io.github.beesan.lfg.anki.CardResult
 import io.github.beesan.lfg.core.CursorPos
@@ -503,6 +504,7 @@ class LookupController(
                     spanStart = state.spanStart,
                     spanEnd = if (kanji || entry.matched.isEmpty()) state.spanEnd else (state.spanStart + entry.matched.length).coerceAtMost(line.text.length),
                     senses = if (kanji) KanjiEntry.senses(entry) else entry.senses(),
+                    dictionaries = if (kanji) emptyList() else sensesByDictionary(entry),
                     pitchPositions = Pronunciation.accents(entry).map { it.position },
                     pitchCategories = Pronunciation.categories(entry),
                     frequencyRank = Pronunciation.frequencyRank(entry),

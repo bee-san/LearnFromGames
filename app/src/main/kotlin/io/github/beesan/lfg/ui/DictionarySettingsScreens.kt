@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.dict.DictState
+import io.github.beesan.lfg.anki.DictionaryKind
 import io.github.beesan.lfg.dict.DictionaryRepository
 import io.github.beesan.lfg.dict.DictionarySource
 import io.github.beesan.lfg.dict.WordAudio
@@ -57,6 +58,9 @@ fun DictionariesScreen(
     /** The title of the dictionary a tapped kanji is looked up in, as Settings holds it (empty for Bee's), and the choice of another. */
     kanjiDictionary: String,
     onKanjiDictionary: (String) -> Unit,
+    /** What each dictionary is on cards, by title, and the choice of another: tapped, it goes to the next. */
+    kindOf: (String) -> DictionaryKind = { DictionaryKind.NONE },
+    onKind: (String, DictionaryKind) -> Unit = { _, _ -> },
     onBack: () -> Unit,
 ) = Page("Dictionaries", onBack, actions = { LfgButton(if (busy.busy) "Adding…" else "Add dictionary…", onAdd, primary = true, enabled = !busy.busy) }) {
     val date = remember { SimpleDateFormat("d MMM yyyy", Locale.getDefault()) }
@@ -95,6 +99,10 @@ fun DictionariesScreen(
                 }
             } else {
                 Card(d.title, listOf(d.summary, date.format(Date(d.installedAt))).filter { it.isNotEmpty() }.joinToString(" · ")) {
+                    if (d.terms > 0) {
+                        val kind = kindOf(d.title)
+                        LfgButton(kind.label, { onKind(d.title, DictionaryKind.entries[(kind.ordinal + 1) % DictionaryKind.entries.size]) })
+                    }
                     if (i > 0) LfgButton("▲", { onMove(d.title, true) }, modifier = Modifier.semantics { contentDescription = "Move up" })
                     if (i < list.size - 1) LfgButton("▼", { onMove(d.title, false) }, modifier = Modifier.semantics { contentDescription = "Move down" })
                     LfgButton("Remove", {
@@ -105,6 +113,7 @@ fun DictionariesScreen(
             }
         }
     }
+    if (list.any { it.terms > 0 }) Hint("On a card, the first monolingual and bilingual dictionary with the word make the main definition")
     Group("Options") {
         val kanjiChoices = if (japanese) list.filter { it.terms > 0 } else emptyList()
         if (kanjiChoices.isNotEmpty()) {
