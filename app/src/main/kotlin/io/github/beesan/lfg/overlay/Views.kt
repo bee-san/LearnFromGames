@@ -99,7 +99,7 @@ internal fun keyHintsText(
     confirm: String, close: String, listen: Boolean = true, wholeWord: Boolean = true, stickWords: Boolean = false, box: Boolean = false,
 ): String =
     // Y says the word only with word audio installed (Settings › Dictionaries); without it, it is not offered.
-    "$confirm: Add card    $close: Close    " + (if (io.github.beesan.lfg.data.Notes.WORD_NOTES) "X: Note    " else "") + (if (listen) "Y: Listen    " else "") +
+    "$confirm: Add card    $close: Close    " + (if (io.github.beesan.lfg.data.Notes.WORD_NOTES) "X: Note    " else "X: Kanji    ") + (if (listen) "Y: Listen    " else "") +
         (if (stickWords) "Stick: " else "◀ ▶: ") + (if (wholeWord) "Word" else "Character") + "    ▲ ▼: Row    L1 R1: Entry    L2 R2: Meaning" +
         // Over a game, Select draws the box its dialogue is read in.
         (if (box) "    Select: Box" else "")

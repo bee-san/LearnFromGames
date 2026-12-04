@@ -66,4 +66,11 @@ class SensePicksTest {
         val unpicked = fields.zip(NoteTypes.fill(Family.LAPIS, fields, content.copy(selected = emptyList())).toList()).toMap()
         assertEquals("<ol><li>light</li><li>hope</li></ol>", unpicked["MainDefinition"])
     }
+
+    @Test
+    fun xStepsThroughEachKanjiOfTheHeadwordOnce() {
+        val of = SensePicks.kanjiOf("見る見物")
+        assertEquals(listOf("見".codePointAt(0), "物".codePointAt(0)), of)
+        assertEquals(emptyList<Int>(), SensePicks.kanjiOf("ひかり"))
+    }
 }

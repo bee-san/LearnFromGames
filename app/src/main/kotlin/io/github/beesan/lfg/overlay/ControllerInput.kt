@@ -102,7 +102,10 @@ class ControllerInput(
             // On release, and not when the two were the shortcut being pressed.
             KeyEvent.KEYCODE_BUTTON_Y -> if (down && event.repeatCount == 0) controller.playAudio()
             // On release: the note's field then takes the controller's keys, and must not get this one's up.
-            KeyEvent.KEYCODE_BUTTON_X -> if (!down) onNote()
+            // Without word notes, X steps through the headword's kanji, as a tap on one does.
+            KeyEvent.KEYCODE_BUTTON_X -> if (!down) {
+                if (io.github.beesan.lfg.data.Notes.WORD_NOTES) onNote() else controller.stepKanji()
+            }
             // On release, and not when it was the shortcut being pressed with Start.
             KeyEvent.KEYCODE_BUTTON_SELECT -> if (!down && !chordActive()) onBox()
             KeyEvent.KEYCODE_BUTTON_L1 -> if (!down && !chordActive()) controller.previousEntry()
