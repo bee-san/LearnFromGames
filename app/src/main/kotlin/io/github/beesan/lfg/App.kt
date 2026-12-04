@@ -49,6 +49,9 @@ class App : Application() {
             val prefs = settings.prefs.value
             if (!line.interfaceText && prefs.translate == Prefs.TRANSLATE_EVERY && prefs.translateReady) {
                 scope.launch {
+                    // A line in another language (a Japanese game's English menu, a romanised name) is not sent by itself.
+                    // Asked for by hand, it is translated all the same.
+                    if (languageId.elsewhere(line.lineText, Language.orJapanese(line.language))) return@launch
                     try {
                         translator.translate(line)
                     } catch (_: OpenRouter.Failure) {
@@ -58,6 +61,7 @@ class App : Application() {
             }
         }
     }
+    val languageId by lazy { io.github.beesan.lfg.ask.LineLanguageId() }
     val translator: Translator by lazy {
         Translator(database, io.github.beesan.lfg.ask.OfflineTranslator(), { settings.prefs.value }, promptContext) { lineId, before -> cards.refreshTranslation(lineId, before) }
     }
