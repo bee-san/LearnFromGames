@@ -504,6 +504,7 @@ class LookupController(
                     spanEnd = if (kanji || entry.matched.isEmpty()) state.spanEnd else (state.spanStart + entry.matched.length).coerceAtMost(line.text.length),
                     senses = if (kanji) KanjiEntry.senses(entry) else entry.senses(),
                     pitchPositions = Pronunciation.accents(entry).map { it.position },
+                    pitchCategories = Pronunciation.categories(entry),
                     frequencyRank = Pronunciation.frequencyRank(entry),
                     gameName = line.gameName, picturePath = line.framePath, lineStartMs = line.appearedAtMs.takeUnless { line.fromApp },
                     fromApp = line.fromApp, kanji = kanji,

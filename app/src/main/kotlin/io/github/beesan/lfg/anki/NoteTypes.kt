@@ -22,6 +22,8 @@ data class CardContent(
     val lineStartMs: Long? = null,
     /** Where the word's pitch drops, one per accent the pitch dictionaries give. */
     val pitchPositions: List<Int> = emptyList(),
+    /** Each accent's category as Yomitan names it (heiban, atamadaka, nakadaka, odaka, kifuku), in the same order, once each. */
+    val pitchCategories: List<String> = emptyList(),
     /** The word's frequency rank, averaged over the frequency dictionaries, for sorting. */
     val frequencyRank: Int? = null,
     /** Read from an ordinary app, not a game: no sentence audio and no moving picture. */
@@ -47,6 +49,7 @@ enum class Slot(val label: String, val detail: String) {
     AUDIO("Sentence audio", "Game voice or spoken line"),
     WORD_AUDIO("Word audio", "Pronunciation from word audio DB"),
     PITCH("Pitch accent", "Pitch drop numbers"),
+    PITCH_CATEGORIES("Pitch category", "Heiban, odaka and so on"),
     FREQUENCY("Frequency", "Average frequency rank"),
     MISC("Misc info", "Game name and AI explanation"),
 }
@@ -75,7 +78,7 @@ object NoteTypes {
         "Expression" to Slot.EXPRESSION, "ExpressionReading" to Slot.READING, "ExpressionFurigana" to Slot.FURIGANA,
         "MainDefinition" to Slot.DEFINITION, "Glossary" to Slot.GLOSSARY, "Sentence" to Slot.SENTENCE,
         "Picture" to Slot.PICTURE, "SentenceAudio" to Slot.AUDIO, "ExpressionAudio" to Slot.WORD_AUDIO,
-        "PitchPosition" to Slot.PITCH, "FreqSort" to Slot.FREQUENCY, "MiscInfo" to Slot.MISC,
+        "PitchPosition" to Slot.PITCH, "PitchCategories" to Slot.PITCH_CATEGORIES, "FreqSort" to Slot.FREQUENCY, "MiscInfo" to Slot.MISC,
         "SentenceTranslation" to Slot.TRANSLATION,
     )
 
@@ -83,7 +86,7 @@ object NoteTypes {
     private val SENREN = mapOf(
         "word" to Slot.EXPRESSION, "reading" to Slot.READING, "definition" to Slot.DEFINITION,
         "glossary" to Slot.GLOSSARY, "sentence" to Slot.SENTENCE, "picture" to Slot.PICTURE, "sentenceaudio" to Slot.AUDIO,
-        "wordaudio" to Slot.WORD_AUDIO, "pitchpositions" to Slot.PITCH, "freqsort" to Slot.FREQUENCY, "miscinfo" to Slot.MISC,
+        "wordaudio" to Slot.WORD_AUDIO, "pitchpositions" to Slot.PITCH, "pitchcategories" to Slot.PITCH_CATEGORIES, "freqsort" to Slot.FREQUENCY, "miscinfo" to Slot.MISC,
         "sentencetranslation" to Slot.TRANSLATION,
     )
 
@@ -100,6 +103,7 @@ object NoteTypes {
         Slot.AUDIO to listOf("sentenceaudio", "audio", "contextaudio", "voice"),
         Slot.WORD_AUDIO to listOf("expressionaudio", "wordaudio", "vocabAudio".lowercase(), "pronunciationaudio"),
         Slot.PITCH to listOf("pitchposition", "pitchpositions", "pitch", "pitchaccent", "accent"),
+        Slot.PITCH_CATEGORIES to listOf("pitchcategories", "pitchcategory", "pitchaccentcategories", "accentcategory"),
         Slot.FREQUENCY to listOf("freqsort", "frequency", "freq", "frequencyrank"),
         Slot.MISC to listOf("miscinfo", "misc", "notes", "source", "game", "extra"),
     )
@@ -226,6 +230,8 @@ object NoteTypes {
                 1 -> content.pitchPositions[0].toString()
                 else -> content.pitchPositions.joinToString("", "<ol>", "</ol>") { "<li>$it</li>" }
             }
+            // Yomitan's {pitch-accent-categories}, which Kiku's PitchCategories reads: comma-separated.
+            Slot.PITCH_CATEGORIES -> content.pitchCategories.distinct().joinToString(",")
             Slot.FREQUENCY -> content.frequencyRank?.toString() ?: ""
             Slot.MISC -> misc(content.gameName, explained)
         }
