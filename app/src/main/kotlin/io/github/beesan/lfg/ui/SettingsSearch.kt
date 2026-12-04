@@ -105,7 +105,7 @@ object SettingsIndex {
             setting("Starter set", "Hachidori's five: meanings, names, kanji, frequencies and grammar", "download default first")
             setting("Move up, Move down", "Entries show in the dictionaries' order", "sort priority first")
             setting("Remove", "Takes a dictionary off this device", "delete uninstall")
-            setting("On cards", "Monolingual, bilingual or not on cards, for a card's definition", "kind monolingual bilingual exclude main definition glossary")
+            setting("On cards", "Monolingual, bilingual, names or not on cards", "kind monolingual bilingual names jmnedict exclude main definition glossary")
             setting("Kanji", "The dictionary a tapped kanji is looked up in", "character hanzi")
             setting("Sources", "Who made each dictionary, and where it comes from", "show sources credits attribution licence license about")
             setting("Updates", "A dictionary's next release replaces it, and keeps its place", "automatic auto update check now new version")

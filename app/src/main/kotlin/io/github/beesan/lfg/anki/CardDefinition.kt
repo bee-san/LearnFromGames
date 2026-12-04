@@ -25,6 +25,8 @@ enum class DictionaryKind(val code: String, val label: String) {
     NONE("", "On cards"),
     MONOLINGUAL("mono", "Monolingual"),
     BILINGUAL("bi", "Bilingual"),
+    /** Who a name belongs to: a game's cast from VNDB, JMnedict. Kept out of the definition, in a place of its own. */
+    NAMES("names", "Names"),
     OFF("off", "Not on cards"),
     ;
 
@@ -33,11 +35,15 @@ enum class DictionaryKind(val code: String, val label: String) {
 
         /**
          * A dictionary's kind before anyone has set one: the starter set's JMdict and Jitendex are
-         * bilingual (Japanese to English); any other is none.
+         * bilingual (Japanese to English), JMnedict is names; any other is none.
          */
         fun defaultFor(title: String): DictionaryKind {
             val t = title.trim().lowercase()
-            return if (t.startsWith("jitendex") || (t.startsWith("jmdict") && !t.startsWith("jmnedict"))) BILINGUAL else NONE
+            return when {
+                t.startsWith("jmnedict") -> NAMES
+                t.startsWith("jitendex") || t.startsWith("jmdict") -> BILINGUAL
+                else -> NONE
+            }
         }
     }
 }
@@ -51,17 +57,27 @@ data class CardDefinition(
     /** Yomitan's {monolingual-dictionary} and {bilingual-dictionary}: the first such dictionary's senses. */
     val monolingual: List<String>,
     val bilingual: List<String>,
+    /**
+     * {name-glossary}: what the names dictionaries say of the word, apart from its meaning. Empty when they are all
+     * there is, as for a character's name: the definition is then theirs.
+     */
+    val names: List<String> = emptyList(),
 ) {
     companion object {
         fun of(content: CardContent): CardDefinition {
             val all = content.dictionaries
             if (all.isEmpty()) return CardDefinition(content.senses, null, emptyList(), emptyList())
-            val shown = all.filter { DictionaryKind.of(it.kind) != DictionaryKind.OFF && it.senses.isNotEmpty() }
+            val kept = all.filter { DictionaryKind.of(it.kind) != DictionaryKind.OFF && it.senses.isNotEmpty() }
+            val naming = kept.filter { DictionaryKind.of(it.kind) == DictionaryKind.NAMES }
+            // A word only the names dictionaries know is a name: they are its definition.
+            if (naming.size == kept.size) return CardDefinition(kept.flatMap { it.senses }, null, emptyList(), emptyList())
+            val names = naming.flatMap { it.senses }
+            val shown = kept - naming.toSet()
             val mono = shown.firstOrNull { DictionaryKind.of(it.kind) == DictionaryKind.MONOLINGUAL }
             val bi = shown.firstOrNull { DictionaryKind.of(it.kind) == DictionaryKind.BILINGUAL }
             if (mono == null && bi == null) {
                 // Nothing marked has the word: every sense, as before, less the dictionaries left off.
-                return CardDefinition(shown.flatMap { it.senses }, null, emptyList(), emptyList())
+                return CardDefinition(shown.flatMap { it.senses }, null, emptyList(), emptyList(), names)
             }
             val picked = listOfNotNull(mono, bi)
             return CardDefinition(
@@ -69,6 +85,7 @@ data class CardDefinition(
                 rest = shown.filter { it !in picked }.flatMap { it.senses },
                 monolingual = mono?.senses.orEmpty(),
                 bilingual = bi?.senses.orEmpty(),
+                names = names,
             )
         }
     }
