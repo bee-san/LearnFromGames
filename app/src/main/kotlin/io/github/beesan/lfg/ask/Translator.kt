@@ -49,8 +49,7 @@ class Translator(
         val before = if (p.translateContext > 0) db.lines().before(line.gameId, line.timestamp, p.translateContext, line.id).reversed() else emptyList()
         val text = try {
             OpenRouter.ask(
-                p.openRouterKey, p.model, system(p.translateInto, language), prompt(line.gameName, before.map { it.lineText }, line.lineText, language) +
-                    extra.cast(line.gameId, before.map { it.lineText } + line.lineText),
+                p.openRouterKey, p.model, system(p.translateInto, language), fullPrompt(extra, line, before.map { it.lineText }, language),
                 onText,
             ).also { prepareOffline(language, p) }
         } catch (e: OpenRouter.Failure) {
@@ -144,6 +143,13 @@ class Translator(
         fun system(into: String, language: Language = Language.JAPANESE) =
             "You translate lines of ${language.games} into $into for someone learning ${language.title}. Keep the tone and who is " +
                 "speaking. Answer with the translation alone: no notes, no quotation marks${if (language.japanese) ", no romaji" else ""}."
+
+        /**
+         * [prompt], then the characters the lines name and the line's words with their dictionary readings (Japanese and
+         * Chinese only), as Explain and the wheel's questions are told: names and rare kanji come out right.
+         */
+        suspend fun fullPrompt(extra: PromptContext, line: GameLine, before: List<String>, language: Language): String =
+            prompt(line.gameName, before, line.lineText, language) + extra.cast(line.gameId, before + line.lineText) + extra.words(line)
 
         /** The line to translate, after the lines before it, which are context and are not translated. */
         fun prompt(game: String, before: List<String>, line: String, language: Language = Language.JAPANESE): String = buildString {
