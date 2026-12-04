@@ -3,6 +3,7 @@ package io.github.beesan.lfg.names
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.util.Log
 import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.core.downloadProblem
 import io.github.beesan.lfg.data.Game
@@ -137,7 +138,10 @@ class CharacterNames(
         val vnId = when (val outcome = VnMatcher.match(game.title, steamAppId.toLongOrNull(), platform, steam, found)) {
             is VnMatch.Link -> outcome.vnId
             is VnMatch.Suggest -> outcome.vnId
-            VnMatch.None -> return
+            VnMatch.None -> {
+                Log.i(TAG, "VNDB has nothing for '${game.title}' (platform $platform, ${steam.size} by Steam, ${found.size} by title)")
+                return
+            }
         }
         if (title(vnId) == null) {
             runCatching { vndb.fetchVnInfo(vnId) }.getOrNull()?.let { rememberTitle(vnId, it.alttitle.ifEmpty { it.title }) }
@@ -145,6 +149,7 @@ class CharacterNames(
         val now = db.games().byId(game.id) ?: return
         if (now.vndb.isNotEmpty() || now.vndbSuggested.isNotEmpty()) return
         db.games().setVn(now.id, "", "", vnId, false)
+        Log.i(TAG, "VNDB's $vnId may be '${game.title}': asked over the game")
         _toAsk.tryEmit(now.id)
     }
 
@@ -152,9 +157,8 @@ class CharacterNames(
 
     /** The question for the game's visual novel found on VNDB, until it is answered; null when there is none. */
     suspend fun question(gameId: String): VnQuestion? {
-        if (!prefs().learning.japanese) return null
         val game = db.games().byId(gameId) ?: return null
-        if (game.vndb.isNotEmpty() || game.vndbSuggested.isEmpty() || game.vndbAsked) return null
+        if (!asks(game, prefs().learning.japanese)) return null
         return VnQuestion(game.id, game.title, game.vndbSuggested, title(game.vndbSuggested) ?: game.vndbSuggested)
     }
 
@@ -374,6 +378,16 @@ class CharacterNames(
     }
 
     companion object {
+        private const val TAG = "LfgNames"
+
+        /**
+         * Whether [game] is asked, over it, which visual novel it is: a Japanese learner's game, answered "use LFG" on,
+         * with a visual novel found and nothing yet said of it.
+         */
+        fun asks(game: Game, japanese: Boolean): Boolean =
+            japanese && game.welcomed && game.reading != Game.READ_OFF && !game.app &&
+                game.vndb.isEmpty() && game.vndbSuggested.isNotEmpty() && !game.vndbAsked
+
         private const val KEY_TITLE = "title:"
         private const val KEY_BUILT = "built:"
         private const val SEEN_EVERY_MS = 60_000L
