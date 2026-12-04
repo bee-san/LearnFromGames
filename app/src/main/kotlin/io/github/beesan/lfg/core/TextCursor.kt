@@ -163,6 +163,9 @@ class TextCursor(private val lines: List<TextLine>, private val japaneseOnly: Bo
         return cells.first { it.pos.line == line }.pos
     }
 
+    /** The first character of the top row: where Down from the lines before the screen comes back to. */
+    fun top(): CursorPos? = cells.firstOrNull()?.pos
+
     /** A tap, or anything else that put the cursor somewhere by itself: nothing to retrace, no column kept. */
     fun forget() {
         history.clear()

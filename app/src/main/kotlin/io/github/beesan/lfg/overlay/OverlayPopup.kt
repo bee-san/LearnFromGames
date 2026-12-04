@@ -31,7 +31,9 @@ internal fun OverlayHost.hidePopup() {
 }
 
 internal fun OverlayHost.renderPopup(host: Pair<Context, WindowManager>, span: Box?) {
-    if (!state.selected || span == null || (state.entry == null && state.message == null)) {
+    // A word in an earlier line, which is not on screen: the entry at the top, with its line above it.
+    val earlier = span == null && state.selectedLine?.geometry == null && panel?.shown != true
+    if (!state.selected || (span == null && !earlier) || (state.entry == null && state.message == null)) {
         hidePopup()
         return
     }
@@ -53,28 +55,34 @@ internal fun OverlayHost.renderPopup(host: Pair<Context, WindowManager>, span: B
     val want = if (state.entries.isEmpty()) context.dp(60f) else minOf(screen.height * 66 / 100, context.dp(560f))
     val geometry = state.selectedLine?.geometry
     // Clear of the row the word is on, as Hachidori places its popup; in a tall block the other rows may be covered.
-    val row = geometry?.rows?.firstOrNull { it.intersects(span) } ?: span
+    val row = span?.let { s -> geometry?.rows?.firstOrNull { it.intersects(s) } ?: s }
     val x: Int
     val y: Int
     val height: Int
-    if (geometry?.vertical == true) {
+    if (span == null) {
+        height = minOf(want + context.dp(60f), screen.height - 2 * edge)
+        x = ((screen.width - width) / 2).coerceAtLeast(edge)
+        y = edge
+    } else if (geometry?.vertical == true) {
         // Beside the column: to its right when there is room, else on the roomier side, no wider than the room there.
+        row!!
         val right = screen.width - row.right - gap - edge
         val left = row.left - gap - edge
         val onRight = right >= width || right >= left
         width = minOf(width, maxOf(left, right)).coerceAtLeast(context.dp(160f))
         height = want
         x = (if (onRight) row.right + gap else row.left - gap - width).coerceIn(edge, (screen.width - width - edge).coerceAtLeast(edge))
-        y = span.top.coerceIn(edge, (screen.height - height - edge).coerceAtLeast(edge))
+        y = span!!.top.coerceIn(edge, (screen.height - height - edge).coerceAtLeast(edge))
     } else {
         // Above the row when it fits, else below, else on the roomier side and no taller than the room there,
         // so the word is never covered. Its left edge is on the word's.
+        row!!
         val above = row.top - gap - edge
         val below = screen.height - row.bottom - gap - edge
         val onTop = above >= want || (below < want && above >= below)
         height = minOf(want, maxOf(above, below)).coerceAtLeast(context.dp(96f))
         y = (if (onTop) row.top - gap - height else row.bottom + gap).coerceIn(edge, (screen.height - height - edge).coerceAtLeast(edge))
-        x = span.left.coerceIn(edge, (screen.width - width - edge).coerceAtLeast(edge))
+        x = span!!.left.coerceIn(edge, (screen.width - width - edge).coerceAtLeast(edge))
     }
     under.place(x - margin, y - margin, width + 2 * margin, height + 2 * margin)
     val back = !win.shown
@@ -345,6 +353,8 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
         // Read from the game's distance, not a page's.
         settings.textZoom = 112
     }
+    /** The earlier line a word was picked in, with the word marked: it is not on screen to be seen. */
+    private val line = context.label(16f, Ink.TEXT)
     private val message = context.label(12.5f, Ink.DIM)
     private val hints = host.hints(context)
     private val note = NoteEditor(context, { text, keep -> host.saveNote(text, keep) }, { host.endNote(); host.render() })
@@ -355,6 +365,10 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
         val pad = context.dp(1f)
         setPadding(pad, pad, pad, context.dp(4f))
         clipToOutline = true
+        val side = context.dp(14f)
+        line.setPadding(side, context.dp(10f), side, context.dp(6f))
+        line.visibility = View.GONE
+        addView(line)
         addView(entry, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         note.visibility = View.GONE
         addView(note, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
@@ -378,6 +392,7 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
     }
 
     fun showNote(heading: String) {
+        line.visibility = View.GONE
         entry.visibility = View.GONE
         message.visibility = View.GONE
         hints.visibility = View.GONE
@@ -393,6 +408,17 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
     fun show(state: LookupState) {
         if (note.visibility == View.VISIBLE) return
         host.showEntries(entry, state)
+        val away = state.selectedLine?.takeIf { state.selected && it.geometry == null }
+        line.visibility = if (away == null) View.GONE else View.VISIBLE
+        if (away != null) {
+            val text = android.text.SpannableString(away.text.replace('\n', ' '))
+            val end = state.markEnd.coerceIn(state.spanStart, text.length)
+            if (state.spanStart in 0 until end) {
+                text.setSpan(android.text.style.BackgroundColorSpan(Ink.WASH), state.spanStart, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                text.setSpan(android.text.style.ForegroundColorSpan(Ink.ACCENT), state.spanStart, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            line.text = text
+        }
         message.text = state.message.takeIf { state.entries.isNotEmpty() } ?: ""
         message.visibility = if (message.text.isEmpty()) View.GONE else View.VISIBLE
         if (state.controllerMode) hints.text = host.hintsText(context)
