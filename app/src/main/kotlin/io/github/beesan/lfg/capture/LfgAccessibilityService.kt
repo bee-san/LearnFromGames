@@ -166,6 +166,10 @@ class LfgAccessibilityService : AccessibilityService() {
     internal class Shot(val bitmap: Bitmap?, val offsetX: Int, val offsetY: Int, val secure: Boolean, val whole: Boolean = false)
 
     internal var ordinaryFront: Ordinary? = null
+
+    /** A game set to Never is in front, with no other app to read: the shortcut does nothing over it. */
+    @Volatile
+    internal var neverFront: String? = null
     internal var asked: Asked? = null
 
     /** While a picture is taken for a reading asked for, the read button stays out of it. */

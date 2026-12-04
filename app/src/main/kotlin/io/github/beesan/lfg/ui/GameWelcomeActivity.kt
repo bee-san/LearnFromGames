@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -21,6 +22,7 @@ import io.github.beesan.lfg.App
 import io.github.beesan.lfg.capture.LfgAccessibilityService
 import io.github.beesan.lfg.core.GameWelcome
 import io.github.beesan.lfg.core.Palette
+import io.github.beesan.lfg.core.Shortcut
 import io.github.beesan.lfg.data.Game
 import io.github.beesan.lfg.games.Covers
 import kotlinx.coroutines.CancellationException
@@ -80,6 +82,18 @@ class GameWelcomeActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * The LFG shortcut is pressed over the game out of habit: Android would take its stick clicks, Start or Select
+     * for a press of the focused choice and answer for the player. They are swallowed; A, B and the D-pad still answer.
+     */
+    // Lint takes Activity's own dispatchKeyEvent for androidx.core's restricted one of the same name.
+    @android.annotation.SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val (first, second) = Shortcut.keys(app.settings.prefs.value.shortcut)
+        if (event.keyCode in PRESSING && (event.keyCode == first || event.keyCode == second)) return true
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -264,6 +278,11 @@ class GameWelcomeActivity : ComponentActivity() {
         private const val TAG = "LfgGameWelcome"
         private const val EXTRA_GAME_ID = "game_id"
         private const val ICON_PX = 96
+
+        /** Buttons Android turns into a press of the focused control when nothing takes them. */
+        private val PRESSING = setOf(
+            KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT,
+        )
 
         /** True while the first-time game screen is open. */
         @Volatile

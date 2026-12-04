@@ -3,6 +3,8 @@ package io.github.beesan.lfg.data
 
 import android.content.Context
 import androidx.room.AutoMigration
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
@@ -333,10 +335,20 @@ interface ExplanationDao {
     suspend fun newest(count: Int): List<ExplanationRow>
 }
 
+/**
+ * Games known before the first-time question came (v0.1.24 asked about them too): those with a line kept count as
+ * answered, so only a game new to LFG is asked whether to use LFG on it.
+ */
+class KnownGamesWelcomed : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("UPDATE games SET welcomed = 1 WHERE welcomed = 0 AND id IN (SELECT DISTINCT game_id FROM game_lines)")
+    }
+}
+
 /** Schema changes add a numbered migration; nothing here is ever rebuilt destructively. */
 @Database(
     entities = [GameLine::class, Game::class, LookupRecord::class, Card::class, Note::class, RecapRow::class, QuestionRow::class, ExplanationRow::class, DiaryDay::class],
-    version = 10,
+    version = 11,
     exportSchema = true,
     // 2: a crop and a translation for each line, notes, and recaps. Room writes it from the exported schemas.
     // 3: a row for each game named inside an emulator.
@@ -347,9 +359,11 @@ interface ExplanationDao {
     // 8: a line's explanation and the questions asked about it, kept with the line.
     // 9: the diary's days: the picture each keeps for good, and what the model wrote of it.
     // 10: whether the first-time game screen has been answered for a game.
+    // 11: no change of schema; a game with lines kept is known, and is not asked about ([KnownGamesWelcomed]).
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 10, to = 11, spec = KnownGamesWelcomed::class),
     ],
 )
 abstract class LfgDatabase : RoomDatabase() {

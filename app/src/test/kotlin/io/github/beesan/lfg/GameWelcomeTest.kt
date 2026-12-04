@@ -108,4 +108,14 @@ class GameWelcomeTest {
         assertEquals("Possible match", GameWelcome.badgeFor("v17", null, suggest, ready = false))
         assertNull(GameWelcome.badgeFor("v99", null, suggest, ready = false))
     }
+
+    @Test
+    fun anOrdinaryAppIsNotAsked() {
+        assertFalse(
+            GameWelcome.shouldAsk(
+                game = game().copy(app = true), ownPackage = own, setupDone = true, hasSteamConfigured = false,
+                settling = false, snoozed = false, alreadyOpen = false,
+            ),
+        )
+    }
 }

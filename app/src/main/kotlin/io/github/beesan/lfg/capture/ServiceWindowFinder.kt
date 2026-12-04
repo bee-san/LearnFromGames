@@ -102,9 +102,14 @@ internal suspend fun LfgAccessibilityService.findFront(): LfgAccessibilityServic
     } catch (e: Exception) {
         Log.w(LfgAccessibilityService.TAG, "could not list windows", e)
         ordinaryFront = null
+        neverFront = null
         return null
     }
     var ordinary: LfgAccessibilityService.Ordinary? = null
+    var never: String? = null
+    fun noteNever(c: Candidate) {
+        if (never == null && ordinary == null) never = c.name
+    }
     fun noteOrdinary(c: Candidate) {
         if (ordinary == null && c.name !in neverAsked) ordinary = LfgAccessibilityService.Ordinary(c.name, c.displayId, c.window.id, Rect().also(c.window::getBoundsInScreen))
     }
@@ -116,6 +121,7 @@ internal suspend fun LfgAccessibilityService.findFront(): LfgAccessibilityServic
                 app.lines.gameFor(packageName, LfgAccessibilityService.PRACTICE_GAME)
             }.also { games[LfgAccessibilityService.PRACTICE] = it }
             ordinaryFront = ordinary
+            neverFront = null
             return LfgAccessibilityService.Front(game, c.displayId, c.window.id, Rect().also(c.window::getBoundsInScreen), c.covered)
         }
         if (c.name in ignored) {
@@ -139,7 +145,7 @@ internal suspend fun LfgAccessibilityService.findFront(): LfgAccessibilityServic
         if (!read) {
             // Remembered so an app that is never read costs no database lookup each time round.
             if (known == null) unread += c.name else games[c.name] = known
-            if (known?.reading != Game.READ_OFF) noteOrdinary(c)
+            if (known?.reading != Game.READ_OFF) noteOrdinary(c) else noteNever(c)
             continue
         }
         unread -= c.name
@@ -159,14 +165,16 @@ internal suspend fun LfgAccessibilityService.findFront(): LfgAccessibilityServic
         }.also { games[c.name] = it }
         val resolved = namedInside(game)
         if (resolved.reading == Game.READ_OFF || resolved.reading == Game.READ_ON_DEMAND) {
-            if (resolved.reading == Game.READ_ON_DEMAND) noteOrdinary(c)
+            if (resolved.reading == Game.READ_ON_DEMAND) noteOrdinary(c) else noteNever(c)
             continue
         }
         val bounds = Rect().also(c.window::getBoundsInScreen)
         ordinaryFront = ordinary
+        neverFront = null
         return LfgAccessibilityService.Front(resolved, c.displayId, c.window.id, bounds, c.covered)
     }
     ordinaryFront = ordinary
+    neverFront = never.takeIf { ordinary == null }
     return null
 }
 

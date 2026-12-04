@@ -393,8 +393,9 @@ internal fun LfgAccessibilityService.toggleLookup(anyApp: Boolean) {
         overlays.picking -> overlays.closePicker()
         state.controllerMode -> controller.exitControllerMode()
         (front != null || asked != null) && state.lines.isNotEmpty() -> controller.enterControllerMode()
-        // An ordinary app, read on demand: read it now, then hand the controller the cursor.
-        front == null -> if (anyApp) ask(thenController = true)
+        // An ordinary app, read on demand: read it now, then hand the controller the cursor. Not a game set to
+        // Never: LFG leaves it alone, and the shortcut's buttons are the game's (many use the stick clicks).
+        front == null -> if (anyApp && neverFront == null) ask(thenController = true)
         // Nothing read in a game with a dialogue box: the box may be in the wrong place, and with no
         // line there is no lookup to change it from. It is shown, to keep, draw again or take away.
         front?.game?.let { app.dialogueBoxes[it.id] } != null -> pickRegion()
