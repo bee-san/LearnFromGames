@@ -65,6 +65,15 @@ class AskExtrasTest {
     }
 
     @Test
+    fun withSpoilersAskIsToldWhoTheQuestionNamesAndTheMainCast() {
+        // 蓮 is named only by the question, in English; 真白 is a main character, met or not.
+        assertEquals(listOf("綾瀬 真白", "黒崎 蓮"), Cast.forAsk(cast, "", "Who is Ren?").map { it.written })
+        assertEquals(listOf("綾瀬 真白", "黒崎 蓮"), Cast.forAsk(cast, "黒崎が来た", "what now").map { it.written })
+        assertEquals(listOf("綾瀬 真白"), Cast.forAsk(cast, "", "How do I save?").map { it.written })
+        assertTrue(Cast.block(Cast.forAsk(cast, "", "x"), "Characters of this game").startsWith("\n\nCharacters of this game, from VNDB."))
+    }
+
+    @Test
     fun theLinesWordsAreToldWithTheirDictionaryReadings() {
         val text = "彼は憂鬱な表情で答えた。"
         val words = listOf(

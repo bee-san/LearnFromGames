@@ -38,7 +38,7 @@ class Asker(
         val image = if (withScreen) screen(lines)?.let(encode) else null
         if (withScreen && image == null) throw OpenRouter.Failure("There's no screenshot to send yet. Read a line first.")
         val prompt = prompt(gameName, lines.map { it.lineText }, earlier, question, image != null, p.learning) +
-            extra.cast(gameId, lines.map { it.lineText })
+            extra.askCast(gameId, lines.map { it.lineText }, question)
         val response = OpenRouter.request(
             p.openRouterKey, OpenRouter.body(p.model, system(p.translateInto, p.learning), prompt, webSearch = true, image = image), onText,
         )

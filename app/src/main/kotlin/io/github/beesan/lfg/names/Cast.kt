@@ -56,9 +56,20 @@ object Cast {
     fun named(cast: List<CastMember>, text: String): List<CastMember> =
         cast.filter { member -> member.spellings.any { it in text } }.take(MOST)
 
+    /**
+     * For Ask with Settings › Character names › Show spoilers on: those named in the [lines] read or in the [question]
+     * (written, or romanised as the question may be in English), then the main characters, in the cast's order.
+     */
+    fun forAsk(cast: List<CastMember>, lines: String, question: String): List<CastMember> {
+        val words = question.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 }.toSet()
+        fun asked(m: CastMember) = m.spellings.any { it in question } ||
+            m.romanised.lowercase().split(' ').any { it.length >= 3 && it in words }
+        return cast.filter { m -> m.spellings.any { it in lines } || asked(m) || m.role == "main" }.take(MOST)
+    }
+
     /** The characters as a prompt's block: who they are, so names come out the same each time and the speaker is known. */
-    fun block(members: List<CastMember>): String = if (members.isEmpty()) "" else buildString {
-        append("\n\nCharacters named in these lines, from VNDB. Write their names this way each time:\n<characters>\n")
+    fun block(members: List<CastMember>, heading: String = "Characters named in these lines"): String = if (members.isEmpty()) "" else buildString {
+        append("\n\n").append(heading).append(", from VNDB. Write their names this way each time:\n<characters>\n")
         for (m in members) {
             append(m.written)
             val about = listOfNotNull(m.reading.ifBlank { null }, m.romanised.ifBlank { null }?.takeIf { it != m.written })
