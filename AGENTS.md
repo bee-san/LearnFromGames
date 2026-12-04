@@ -114,6 +114,11 @@ On 2026-11-22 the Thor was running a build of a local branch with 49 commits tha
 - While it is up the service hears no buttons, and the activity swallows the shortcut's stick clicks, Start and Select: Android would take them for a press of the focused choice.
 - **Never means nothing over the game**: it is not front, so no wheel, furigana or marks, and the shortcut does nothing there (`neverFront`), not even read it once. Changing the answer is in Settings › Games and apps.
 
+## Which visual novel a game is
+
+- A new game is asked about its cast in the first-time question's second step, which searches VNDB itself and links or declines. **The question over the game** (`OverlayHost.askVn`) is for the rest: a game known before the first-time question, or one whose search there failed (offline). `CharacterNames.onGameSeen` looks once a run (`findFor`), sets `vndb_suggested` and emits `toAsk`; the service asks whenever that game is in front, until answered (`CharacterNames.asks`).
+- `adb logcat -s LfgNames` says what the look found: "VNDB has nothing for …" or "VNDB's v… may be …".
+
 ## Settings, sounds and translation
 
 - **Settings pages are built from `ui/SettingsKit.kt`**: rows (`Card`, `SettingText`, `Plain`) go in a `Group("Title")`; on/off is `OnOff` (a switch), a few options `Choice` (a segmented row), numbers `Stepper`. Names are a few words and details a short phrase, never a sentence; anything longer is a `Hint` under the group, or left out. A new page gets an entry in `SETTINGS_GROUPS` with its icon.
