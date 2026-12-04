@@ -87,11 +87,12 @@ fun AskScreen(
             asked = null
         }
     }
-    Column(Modifier.fillMaxSize()) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().padScroll(scroll)) {
         PageHeader("Ask") { LfgButton("Back", onBack) }
         HorizontalDivider(color = Lfg.Border)
         Column(
-            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 24.dp),
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll).firstFocus().padding(top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (games.isEmpty()) Text("Nothing has been read yet. Play a game, then come back to ask about it.", color = Lfg.Dim, fontSize = 15.sp)
@@ -123,7 +124,7 @@ fun AskScreen(
                         if (question.isEmpty()) Text("How do I get this item?", color = Lfg.Dim, fontSize = 16.sp)
                         field()
                     },
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).clip(RoundedCornerShape(6.dp)).background(Lfg.Sunken)
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).padField(RoundedCornerShape(6.dp), singleLine = true).clip(RoundedCornerShape(6.dp)).background(Lfg.Sunken)
                         .border(1.dp, Lfg.BorderStrong, RoundedCornerShape(6.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

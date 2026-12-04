@@ -143,6 +143,12 @@ internal class AnswerCard(
                 false
             }
         }
+        // Start sends, for a controller: the Ask button is for touch.
+        field.setOnKeyListener { _, code, event ->
+            if (code != android.view.KeyEvent.KEYCODE_BUTTON_START) return@setOnKeyListener false
+            if (event.action == android.view.KeyEvent.ACTION_UP) onAsk(field.text.toString())
+            true
+        }
         asking.addView(field, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         asking.addView(context.pill("Ask", primary = true, sizeSp = 14f) { onAsk(field.text.toString()) }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = context.dp(10f) })
         content.addView(asking, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = context.dp(12f) })

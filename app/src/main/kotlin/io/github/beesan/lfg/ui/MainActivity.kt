@@ -270,7 +270,13 @@ class MainActivity : ComponentActivity() {
             // A line's page opened from over a game to ask about the line goes back to the game's lines.
             // In set-up, back is the question before.
             BackHandler(enabled = page == Page.HOME && settingUp && SetupFlow.previous(step, steps) != null) { SetupFlow.previous(step, steps)?.let(::goTo) }
-            BackHandler(enabled = page != Page.HOME) { if ((page == Page.LINE && askFromGame) || (page == Page.RECAP && recapFromGame) || (page == Page.ASK && gameAskFromGame) || (page == Page.DIARY_WRITE && noteFromGame)) finish() else back() }
+            BackHandler(enabled = page != Page.HOME) {
+                // From a kanji's entry, B goes back to the word's first, as over a game.
+                if (page == Page.LINE && model.lineLookup.state.value.kanjiFrom != null) {
+                    model.lineLookup.backToWord()
+                    return@BackHandler
+                }
+                if ((page == Page.LINE && askFromGame) || (page == Page.RECAP && recapFromGame) || (page == Page.ASK && gameAskFromGame) || (page == Page.DIARY_WRITE && noteFromGame)) finish() else back() }
 
             ClickSounds(prefs.buttonSounds) { Box(Modifier.fillMaxSize().background(Lfg.Bg).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
                 val frame = Modifier.widthIn(max = 980.dp).padding(horizontal = 24.dp, vertical = 20.dp)
@@ -525,7 +531,8 @@ class MainActivity : ComponentActivity() {
                                 onStep = { forward -> model.lineLookup.move(if (forward) Move.RIGHT else Move.LEFT) },
                                 onCard = { model.lineLookup.addCard() },
                                 onAudio = { model.lineLookup.playAudio() },
-                                onNote = {},
+                                // X goes through the headword's kanji, as over a game.
+                                onNote = { model.lineLookup.stepKanji() },
                                 onEntry = { next -> if (next) model.lineLookup.nextEntry() else model.lineLookup.previousEntry() },
                             ),
                         )
