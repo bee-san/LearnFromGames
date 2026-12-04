@@ -28,7 +28,11 @@ import kotlin.math.abs
  * 1, the dialogue box it is read in, or 2 onwards, read when picked on the
  * wheel or [always] beside the dialogue box), and that box as it is now, if it has one.
  */
-class PickFor(val gameId: String, val title: String, val saved: Box?, val slot: Int = 1, val always: Boolean = false)
+class PickFor(
+    val gameId: String, val title: String, val saved: Box?, val slot: Int = 1, val always: Boolean = false,
+    /** [saved] is not the game's box yet but one LFG offers, where its lines have been: Keep or No. */
+    val offered: Boolean = false,
+)
 
 /** What was chosen for a box drawn on the screen. Boxes are in the display's pixels. */
 sealed interface Picked {
@@ -168,6 +172,8 @@ internal class RegionPicker(
             BoxDrawing.Stage.STRETCHING ->
                 if (pad) "$size · Opposite corner: move and press $confirmName, or tap it. $backName undoes corner." else "$size · Tap the opposite corner."
             BoxDrawing.Stage.DONE -> when {
+                game != null && game.offered && !drawing.changed ->
+                    "Read ${game.title} only in this box? Its lines have been here." + if (pad) " $backName adjusts it." else " Or draw your own."
                 game != null && game.slot == 1 && !drawing.changed -> "Reading only inside this box for ${game.title}." + if (pad) " $backName adjusts it." else " Draw a new one to change it."
                 game != null && !drawing.changed -> what() + (if (game.always) ": always read." else ": read when picked.") + if (pad) " $backName adjusts it." else " Draw a new one to change it."
                 pad -> "$size · $confirmName confirms. $backName adjusts corner."
@@ -179,6 +185,7 @@ internal class RegionPicker(
     /** What can be done with a finished box: over an ordinary app, how to read it; for a game's own box, keep it or not. */
     private fun optionsNow(): List<Option> = when {
         game == null -> listOf(Option("Read once") { Picked.Once(it) }, Option("Keep reading") { Picked.Keep(it) }, Option("Cancel") { Picked.Cancelled })
+        game.offered && game.slot == 1 -> listOf(Option("Keep") { Picked.ForGame(game, it) }, Option("No") { Picked.Cancelled })
         game.slot == 1 -> listOf(Option("Keep this box") { Picked.Cancelled }, Option("Read the whole screen") { Picked.WholeScreen(game) })
         // As it was read before first, so that a box drawn again stays as it was with one press.
         drawing.changed -> listOf(Option("Read when picked") { Picked.ForGame(game, it) }, Option("Always read") { Picked.ForGame(game, it, always = true) })
