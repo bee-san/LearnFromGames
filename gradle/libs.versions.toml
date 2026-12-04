@@ -11,6 +11,7 @@ coroutines = "1.11.0"
 serialization = "1.11.0"
 ankidroid-api = "api-v1.1.0"
 mlkit-translate = "17.0.3"
+mlkit-language-id = "17.0.6"
 junit = "4.13.2"
 onnxruntime = "1.32.0"
 
@@ -30,6 +31,7 @@ coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-androi
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 ankidroid-api = { module = "com.github.ankidroid:Anki-Android", version.ref = "ankidroid-api" }
 mlkit-translate = { module = "com.google.mlkit:translate", version.ref = "mlkit-translate" }
+mlkit-language-id = { module = "com.google.mlkit:language-id", version.ref = "mlkit-language-id" }
 onnxruntime-jvm = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
 junit = { module = "junit:junit", version.ref = "junit" }
 

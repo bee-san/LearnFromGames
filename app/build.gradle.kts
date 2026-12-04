@@ -163,6 +163,7 @@ dependencies {
     implementation(libs.ankidroid.api)
     // Translation on the device, for when there is no internet. Its models are fetched, not packed in.
     implementation(libs.mlkit.translate)
+    implementation(libs.mlkit.language.id)
 
     testImplementation(libs.junit)
     // The same reader runs on the build machine against the real models.
