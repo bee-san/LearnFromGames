@@ -139,10 +139,10 @@ Everything LFG has, area by area. All of it works on the Android 13 emulator; wh
 - No speed figures for ScreenAI on a handheld: the OCR bench below
   ran on the x86_64 emulator.
 - The dialogue box has run on the Android 13 emulator with the stand-in game:
-  not on a handheld, and not on a real game. A box offered by LFG itself the
-  first time a game is read, as Rubi offers one, is not built; nor is a box
-  for each of a game's screens, so a game whose text moves about is better
-  left on its whole screen.
+  not on a handheld, and not on a real game. The box LFG offers the first
+  time a game is read, where its first lines were, is not yet tried on a real
+  game. There is no box for each of a game's screens, so a game whose text
+  moves about is better left on its whole screen.
 - Character names have not yet been measured on the Thor: build time,
   import time and disk size for a large cast, and how the card looks in the popup.
 - Assyrian Neo-Aramaic is offered but not read well: ScreenAI has no

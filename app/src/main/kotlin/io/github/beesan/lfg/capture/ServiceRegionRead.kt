@@ -9,6 +9,7 @@ import android.util.Log
 import android.view.Display
 import io.github.beesan.lfg.core.Blocks
 import io.github.beesan.lfg.core.Box
+import io.github.beesan.lfg.core.BoxSuggestion
 import io.github.beesan.lfg.core.DialogueBox
 import io.github.beesan.lfg.core.TextLine
 import io.github.beesan.lfg.core.TreeText
@@ -335,6 +336,31 @@ internal fun LfgAccessibilityService.pickRegionImpl(
             lookup = pad, once = once,
         )
     }
+}
+
+/**
+ * The first time [playing] is read on its whole screen, once it has a few lines, the box they were read in is shown
+ * lit on the game with one question, Keep or No, as Rubi offers one. Asked once a game, whatever the answer; not over
+ * lookup, the wheel, a box being drawn or a question already up.
+ */
+internal suspend fun LfgAccessibilityService.offerBox(playing: LfgAccessibilityService.Front) {
+    val game = playing.game
+    if (game.packageName == packageName || app.dialogueBoxes[game.id] != null || app.dialogueBoxes.offered(game.id)) return
+    if (overlays.picking || overlays.wheelUp || overlays.askingVn || asked != null || controller.state.value.controllerMode) return
+    val screen = overlays.screen(playing.displayId) ?: return
+    val lines = withContext(Dispatchers.IO) { app.database.lines().before(game.id, Double.MAX_VALUE, BoxSuggestion.LINES * 2) }
+        .filter { it.displayId == playing.displayId && !it.interfaceText }
+    val boxes = lines.mapNotNull { Box.decode(it.box) }.take(BoxSuggestion.LINES + 2)
+    val box = BoxSuggestion.from(boxes, screen.width, screen.height)
+    if (box == null) {
+        // Text that moves about: after enough lines it is left on its whole screen, and not looked at again.
+        if (boxes.size >= BoxSuggestion.LINES * 2) app.dialogueBoxes.markOffered(game.id)
+        return
+    }
+    if (front?.game?.id != game.id) return
+    app.dialogueBoxes.markOffered(game.id)
+    Log.i(LfgAccessibilityService.TAG, "a dialogue box is offered for ${game.title}: $box")
+    overlays.pickRegion(playing.displayId, PickFor(game.id, game.title, box, offered = true), lookup = app.settings.prefs.value.usesController)
 }
 
 /** The game's dialogue box on this screen, or null for a game read on its whole screen. */

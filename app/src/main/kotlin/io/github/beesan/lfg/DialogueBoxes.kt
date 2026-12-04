@@ -31,8 +31,16 @@ class DialogueBoxes(context: Context) {
         _boxes.value = if (box == null) _boxes.value - gameId else _boxes.value + (gameId to box)
     }
 
+    /** A box was offered for this game the first time it was read ([io.github.beesan.lfg.core.BoxSuggestion]): it is not offered again. */
+    fun offered(gameId: String): Boolean = store.getBoolean(OFFERED + gameId, false)
+
+    fun markOffered(gameId: String) {
+        store.edit().putBoolean(OFFERED + gameId, true).apply()
+    }
+
     private companion object {
         const val KEY = "dialogueBox."
+        const val OFFERED = "dialogueBoxOffered."
     }
 }
 

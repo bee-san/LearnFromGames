@@ -461,6 +461,13 @@ class LfgAccessibilityService : AccessibilityService() {
             app.database.lines().recent(80).collect(overlays::onHistory)
         }
         scope.launch { app.notes.all.collect(overlays::onNotes) }
+        // The first time a game is read, once it has a few lines, the box they were read in is offered.
+        scope.launch {
+            app.database.lines().recent(1).collect { rows ->
+                val line = rows.firstOrNull() ?: return@collect
+                front?.takeIf { it.game.id == line.gameId }?.let { offerBox(it) }
+            }
+        }
         // The session still going, on the panel: again with each new line, and each minute so it ends when its gap has passed.
         scope.launch {
             combine(app.database.lines().recent(1), minutes(), frontGame) { rows, _, playing -> rows.firstOrNull() to playing }.collect { (latest, playing) ->
