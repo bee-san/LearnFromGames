@@ -1,52 +1,146 @@
 <div align="center">
 
-# LearnFromGames
+<img src="docs/og.png" width="760" alt="LearnFromGames on an AYN Thor: a game's dialogue on the top screen, the line and an Add card button on the bottom screen">
 
-**Learn a language from the games you are already playing.**
+# Learn From Games
 
-Tap a word in a game, or pick it with the controller. Read the entry. Press once for an Anki card with the screenshot.
+**Learn Japanese from the games you're already playing.**
 
-![Android 13+](https://img.shields.io/badge/Android-13%2B-3ddc84?logo=android&logoColor=white)
-![Licence GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-b1a5ee)
-![Status: not yet run on a handheld](https://img.shields.io/badge/status-not%20yet%20run%20on%20a%20handheld-e0a84e)
+Tap a word in the game, read the entry, press once for an Anki card.
 
-<img src="docs/screens.png" width="720" alt="A game's dialogue box on the top screen with the word 景色 marked across a line break, and its dictionary entry with an Add card button on the bottom screen">
+**[Download the APK](https://github.com/bee-san/LearnFromGames/releases/latest)** · [The manual](https://bee-san.github.io/LearnFromGames/) · [Releases](https://github.com/bee-san/LearnFromGames/releases) · [Issues](https://github.com/bee-san/LearnFromGames/issues)
 
-<sub>The stand-in game from this repo on an emulator laid out like the AYN Thor's two screens. Dictionary: Jitendex.</sub>
+<sub>Made for the AYN Thor · Android 13+ · GPL-3.0-or-later · after <a href="https://github.com/bpwhelan/GameSentenceMiner">GameSentenceMiner</a></sub>
 
 </div>
 
-LearnFromGames (LFG) is [GameSentenceMiner](https://github.com/bpwhelan/GameSentenceMiner) for Android handhelds, designed for the AYN Thor first. It sits over any game or emulator, reads the text on screen, and turns it into something you can look up and keep.
+<table>
+<tr>
+<td width="61%"><img src="docs/lfg-top.jpg" alt="Top screen: a visual novel's dialogue box, with the word 景色 marked across a line break"></td>
+<td width="39%"><img src="docs/lfg-bottom.jpg" alt="Bottom screen: the entry for 景色 and an Add card button"></td>
+</tr>
+</table>
 
-> [!WARNING]
-> **Nothing here has run on a real handheld yet.** Every part is built and has been run on Android emulators (Android 13 and 15). What only a device can answer is listed under [Not done, or not known](#not-done-or-not-known).
+<sub>The real app, recorded on a two-screen emulator. Art: CC0, see [the manual](https://bee-san.github.io/LearnFromGames/)'s footer.</sub>
 
-## What it does
+Japanese first, and twenty-five more languages: Chinese, Korean, Spanish, French, German and every language [hoshidicts](https://github.com/bee-san/hoshidicts) has a pack for.
 
-- **Twenty-six languages.** Japanese first, and also Chinese, Korean, English, Spanish, French, German, Italian, Portuguese, Russian and sixteen more: every language [hoshidicts](https://github.com/bee-san/hoshidicts) has a pack for. The packs are where [Hachidori](https://github.com/bee-san/hachidori)'s rules live, so *comimos* finds *comer* and *봤어요* finds *보다*. Each language has its own dictionaries, and its Wiktionary dictionary is fetched when you pick it. The reader is told the language; kana repair, furigana, pitch accent and VNDB's names stay Japanese's own.
-- **Set-up that asks one thing at a time.** Your language, whether you play with a controller (and which button opens LFG: press it, or two together), AnkiDroid, games only or everywhere, an OpenRouter key if you have one. Then a tutorial on a practice screen that is read as a game is: the lookup, the card and the wheel you try there are the real ones. Settings › Tutorial opens it again.
-- **Search in Settings.** Type what you are looking for; every setting on every page is found by its name or by what you would call it.
-- **Translation with no key and no internet.** Without an OpenRouter key, Translate (and "Every line") works on the device with [ML Kit](https://developers.google.com/ml-kit/language/translation), free, and says so: "(Google Translate, offline)". With a key, a line you translate while offline is translated the same way. The model for your language (30 to 50 MB) is fetched the first time it is needed, or ahead of time with a key. Latin, Ancient Greek, Old Irish, Assyrian Neo-Aramaic, Yiddish and Basque have none.
-- **AI answers that know the game.** Translate, Explain, the wheel's questions, Ask and Recap show their answers as they are written. They are told the characters the lines name (from the game's visual novel on VNDB, only those already met; with spoilers shown, Ask is also told the main cast and anyone the question names), so names come out the same every time, and Translate, Explain and the wheel are given each word's reading from your dictionaries rather than guessing it. The default model is DeepSeek's newest Flash (`~deepseek/deepseek-flash-latest`): among the cheapest on OpenRouter, and it reads pictures, so Ask can send the screen.
-- **Buttons that click.** The app's buttons play the press and release of a mechanical keyboard ([button-sounds](https://github.com/joshwcomeau/button-sounds), Hi75 gentle). Settings › Appearance turns them off.
-- **Profiles.** A language and settings of its own for each: Japanese on the handheld with a controller, Spanish by touch. Each profile has a quick settings tile, and the wheel has a Profile tile, so changing takes one tap or one pick. Keys, backups and game folders are shared.
-- **A wheel you can hear.** A tick for each slice you point at and each word a lookup steps to, a thock when you pick, two notes going into a wheel and coming back out, a chime when a card is made. Short and quiet, and never on a card's sentence audio. Settings › Appearance has the switch and the volume.
-- **Reads the game for you.** An accessibility service pictures the screen, notices when new text has stopped moving, and reads it. No screen-recording prompt, no setup per game.
-- **Tap a word on the game.** Each line of text becomes tappable where it is drawn. A wrapped sentence is one sentence, and a word cut by the line break is still one word.
-- **Or never let go of the controller.** L3 + R3 turns the pad into a text cursor: by word, by line, by character. The game receives nothing until you leave. The shortcut can be one button instead (L3, R3, Select or Start), which is then kept from the game, and the left stick can go word by word where the stick is under your thumb. A tap that misses the words does not reach the game either.
-- **A wheel for everything else.** Hold the shortcut and a wheel opens over the game: AI, Note, Read once, Boxes and Lines. AI opens a wheel of its own (Translate, Explain, Recap and Ask), and so does Boxes; B goes back. Point and let go; or let go first, then point and press A; or tap a slice. A tap of the shortcut is still lookup. What a slice opens shows in a box down the right of the screen, the whole height of it, about the line on screen, or on a two-screen handheld fills the other screen; slide it right to flick it away, or press the shortcut again to close it.
-- **Explain, then ask.** Explain takes a line apart, and offers three questions to ask about it next: tap one, or write your own (X in the card; on the lines' screen, the box under them). Each answer brings three more, up to twelve questions a line. The conversation is kept with its line, so it is there after a restart, in Lines, and on the line's cards.
-- **Read once, as in Rubi.** Mark two corners, with a tap on each, a drag across, or the stick and A twice, and the box is read at once. Nothing is kept.
-- **As many boxes as a game needs.** Box 1 is the dialogue box below; box 2 onwards are any other parts of the screen, such as a quest log or a name plate, read only when picked under Boxes on the wheel. Pointed at, a box is lit on the game; picked, it is read once with the cursor on it. New box draws another, and X redraws the one pointed at. Settings › Games and apps shows them all on the game's last picture, to add, redraw or remove, drawn the same two-corner way.
-- **Reads only the dialogue, once you draw its box.** In lookup, Select dims the game: drag a box around the dialogue with a finger, or move to one corner with the stick, press A, move to the opposite corner and press A again. That game is then read inside the box only, so its menus, its buttons and the words in its pictures are left alone, and a line is read quicker. The box is kept for each game; Settings › Games and apps puts a game back on its whole screen. **Read once** reads a box a single time instead: a sign, a choice. After [Rubi](https://github.com/bee-san/Rubi_for_vita)'s dialogue region.
-- **Uses the second screen.** On a two-screen handheld the entry opens on the screen the game is not on. On one screen it is a popup.
-- **One press to Anki.** Cards go to AnkiDroid with the sentence, the word marked, the definition and a picture of the game. The picture is cut to the game, without the black bars an emulator puts round it, and a line that was explained carries its explanation and the questions asked about it in MiscInfo, under the game's name. A note type with a SentenceTranslation field (Kiku, Senren) gets the line's translation, made on the device when there is no internet or no key. Kiku, Lapis and Senren note types are found by themselves; without one, the app makes its own.
-- **Sentence audio**: the game's own voice for the line, with the music around it cut away. Android has to ask before LFG may listen, so its question comes up by itself when you open a game: one tap, once a session. Say no and it is not asked again; Start on the Lines page begins it later. A line the game does not speak is read by Android's voice instead.
-- **Moving pictures**, if you switch them on: an animated picture of the line appearing.
-- **Your dictionaries.** Hachidori's starter set is fetched at first run: Jitendex, JMnedict, Bee's Ultimate Kanji Dictionary, Jiten's frequencies and Bee's Ultimate Grammar Dictionary. Add any Yomitan dictionary zip and it is shown with its own styling. Tap a dictionary's name in an entry to fold it away, in every entry, until you tap it again. A dictionary that says where its next release is (Jitendex, JMdict, JMnedict, Jiten) is brought up to date by itself, once a day, and keeps its place; Settings › Dictionaries turns that off. Pitch accent dictionaries draw the accent over the reading, frequency dictionaries show their ranks, and local-audio-yomichan's `android.db` lets you hear the word.
-- **Character names for visual novels.** LFG finds the game on [VNDB](https://vndb.org) (by its Steam ID, or by its title), asks over the game whether that is the one, and then builds a dictionary of its cast on the device, honorifics included. Tapping 七瀬さん then shows that character's card, portrait and all, in that game only. It is a port of the VNDB path of [Japanese Character Name Dictionary](https://github.com/bee-san/Japanese_Character_Name_Dictionary).
-- **Pixel fonts.** In a handheld game's kana-only text, a kanji read for the katakana it looks like (口 for ロ), a lost ゛ or a small kana read full size is put right from the dictionary, and the spaces between words come from where the characters are drawn. It reads best with the emulator's integer scaling, nearest-neighbour filtering and shaders off.
-- **Every line is kept, once**, so you can mine after the session and see reading time, characters, speed and your streak. A line shown again when a menu closes, in the backlog or on a save screen is the line you already have; a text box that fills sentence by sentence is a line for each sentence; and a menu's text stays out.
+## 1. Get started　はじめに
+
+1. **Download** the arm64 APK, for Android 13 or newer.
+2. **Open it once.** It fetches the dictionaries and the reader, about 180 MB.
+3. **Allow its accessibility service.** That is how it sees the game. No screen-recording prompt.
+4. **Install AnkiDroid.** Cards wait in LFG until it is there.
+
+[Download the APK](https://github.com/bee-san/LearnFromGames/releases/latest) · [Get updates with Obtainium](https://github.com/ImranR98/Obtainium), or let LFG update itself. To build it yourself, see [Build](#build).
+
+## 2. Two screens　二画面
+
+1. Top screen: the game, untouched.
+2. Tap a word, even one cut by a line break.
+3. Bottom screen: the entry and Add card.
+4. The pad stays the game's until L3 + R3.
+
+One screen? The entry pops up over the game instead, and [the wheel](#wheel) does the rest.
+
+<a id="wheel"></a>
+
+## 3. One screen　一画面
+
+Hold the shortcut and a wheel opens over the game. Point, let go.
+
+1. Hold L3 + R3, or your own LFG button. A tap is still lookup.
+2. Point with a stick or the D-pad and let go. Or tap a slice.
+3. The line on screen stays lit: it is the one the wheel acts on.
+4. What it opens sits at the right: a translation, an explanation, a recap, an answer.
+5. Slide it right to flick it away. The shortcut closes it too.
+
+Five slices: AI, Note, Read once, Boxes and Lines. AI and Boxes open a wheel of their own; B goes back. On two screens, what a slice opens fills the other screen.
+
+## 4. How it reads　読み取り
+
+LFG looks at the screen the way you do. Nothing hooks into the game.
+
+| Knows the game in | Stays on your device |
+| --- | --- |
+| Cocoon, ES-DE, RetroArch, Eden, Steam | Reading, lookups, your lines |
+
+Draw a box round a game's dialogue and only that is read. Lines leave the device only for AI translation, explanations and recaps, once you add an OpenRouter key; without one, Translate runs on the device.
+
+## 5. Controls　操作方法
+
+1. **L3 + R3**, or any button you pick: start or stop lookup; hold for [the wheel](#wheel). The game hears nothing meanwhile.
+2. **D-pad**: ← → by word, ↑ ↓ by line.
+3. **Left stick**: one character at a time.
+4. **Right stick**: scroll the entry.
+5. **L1 / R1**: the previous or next entry. **L2 / R2**: pick a meaning for the card.
+6. **A** adds the card, **B** closes, **X** looks up the word's kanji, **Y** plays the word.
+
+Or skip the pad and tap the word on the game.
+
+## 6. Making cards　カード
+
+<img src="docs/screens.png" width="420" align="right" alt="The stand-in game on the top screen and the entry with Add card on the bottom">
+
+One press. The card lands in AnkiDroid with:
+
+- the sentence
+- the word, marked
+- the definition
+- a picture of the game
+
+If you want them:
+
+- the game's voice for the line
+- a moving picture
+
+Kiku, Lapis and Senren note types are found by themselves. Every line is kept, so you can make cards after you play.
+
+<br clear="right">
+
+## 7. Stats　記録
+
+Reading time, characters, speed and streak, for each game and overall.
+
+<img src="docs/stats.png" width="640" alt="Stats: reading time, characters, speed and streak">
+
+Set daily goals for time, characters and cards. Two home screen widgets show today as rings and the week as bars.
+
+<img src="docs/widgets.png" width="480" alt="The two home screen widgets">
+
+## 8. Diary　日記
+
+The moments you loved, kept. Every day you play gets a page with a picture of the game, and the lines that got you stay with what you wrote about them.
+
+> **ユイ**　ずっと、この景色を誰かと見たかったんだ。
+>
+> *"I always wanted to see this view with someone."*
+>
+> Stayed up far too late for this ending. Read the whole thing without the translation.
+>
+> <sub>Summer Shore · 21 November 2026</sub>
+
+- **Keep your favourites.** Write an entry on the line that got you. Its screen is kept for good, even when old screens are cleared.
+- **Share them with friends.** One button saves the picture and opens Android's share sheet.
+- **Relive them.** Turn back through a game a month at a time. A widget brings back what you played a month or a year ago today.
+
+With an AI key, a recap also writes a few sentences about each day. Without one, the diary is just as much yours.
+
+## 9. Dictionaries　辞書
+
+Five come with it. Add any Yomitan dictionary zip.
+
+| Dictionary | For |
+| --- | --- |
+| [Jitendex](https://jitendex.org) | definitions |
+| JMnedict | names |
+| [Bee's Ultimate Kanji Dictionary](https://github.com/bee-san/bees-ultimate-kanji-dictionary) | kanji |
+| [Jiten](https://jiten.moe) | frequency |
+| [Bee's Ultimate Grammar Dictionary](https://github.com/bee-san/bees-ultimate-grammar-dictionary) | grammar |
+
+Pitch accent is drawn over the reading. Add local-audio-yomichan to hear the word. A visual novel's cast, found on [VNDB](https://vndb.org), becomes a dictionary of its own.
+
+---
 
 ## How it works
 
@@ -65,14 +159,14 @@ flowchart LR
 
 Reading and lookup run on the device. The network is used for the first-run downloads (the starter dictionaries from GitHub, jitendex.org's releases and api.jiten.moe; ScreenAI's files from Chromium's package store), for a daily look at each dictionary's publisher for a newer release, and, only when you turn them on, for translation, recaps and Ask (questions about a game, answered with OpenRouter’s web search) through OpenRouter and for game names from Steam's Web API.
 
-## Where it stands
+## Everything it has
 
-Everything LFG has, area by area. All of it works on the Android 13 emulator; what has also run on the Thor or against real apps is under the table.
+Area by area. All of it works on the Android 13 emulator; what has also run on the Thor or against real apps is under the table.
 
 | Area | What it has |
 | --- | --- |
 | Tap, read, mine | First run from a clean install. Background reading. Tap strips, the second-screen panel, the one-screen popup. Add card with the picture. Lines saved. |
-| Controller | L3 + R3 lookup mode: word, line and character steps, held repeat, entry change, add, close. A one-button shortcut the game never receives. The stick and the D-pad changing places. Select drawing a game's dialogue box with the stick or a finger, the game read in it only afterwards, lookup coming back on the box's first line, and the box read once instead. |
+| Controller | L3 + R3 lookup mode: word, line and character steps, held repeat, entry change, add, close. Any button but the D-pad as the shortcut, which the game never receives. X through the word's kanji. The stick and the D-pad changing places. Select drawing a game's dialogue box with the stick or a finger, the game read in it only afterwards, lookup coming back on the box's first line, and the box read once instead. |
 | Dictionaries and lines | Add, order and remove Yomitan dictionaries; Rubi's .vjdict files can be added too. Full entry rendering with pitch accent and frequency. Each dictionary can be marked monolingual, bilingual, names or not on cards: a card's main definition is then the first of each, as Hoshi Reader does, and a name's entry (JMnedict, a game's cast) goes last, apart. A note's field can be given one dictionary, whose entry it then holds alone. Meanings tapped in the entry (or stepped through with L2 and R2) become the card's main definition, with the whole entry in its glossary. Word audio from local-audio-yomichan's `android.db`: a play button, Y in a game, and the card's ExpressionAudio field. Cards from a stored line after the session. |
 | Sound, then motion | Sentence audio added to a card when the next line appears, trimmed to the voice by Silero VAD. Android's voice for a card without one. Animated WebP of the line appearing. |
 | Stats | Reading time, characters, speed and streak over 7 days, 30 days, 12 months or all time, against the period before, and a bar for each day or month. Daily goals for hours and characters: today against each, the days that met them, a goal streak, and a goal line on the chart. Two home screen widgets: today against the goals as rings (time, characters and, with a cards-a-day goal, cards; at 4 × 4 the week as small rings too), and the last seven days as bars ([picture](docs/widgets.png)). On [Rubi](https://github.com/bee-san/Rubi_for_vita)'s reading-time rule. |
@@ -337,8 +431,6 @@ What LFG asks for, and why:
 - **Install apps** (`REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`): to install LFG's own updates from its GitHub releases, only when you tap to.
 
 Lines leave the device only for AI translation, explanations and diary summaries, and only once you add an OpenRouter key. Without one, Translate runs on the device.
-
-To build it yourself:
 
 ## Build
 
