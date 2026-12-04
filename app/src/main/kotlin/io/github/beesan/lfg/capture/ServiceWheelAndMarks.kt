@@ -51,7 +51,9 @@ import java.io.File
  */
 internal fun LfgAccessibilityService.oneButton(event: KeyEvent): Boolean {
     if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-        oneButtonOurs = controller.state.value.controllerMode || front != null || asked != null
+        // A face button keeps its own work in lookup and in a card from the wheel (A adds, B closes, X and Y theirs).
+        val faceAtWork = event.keyCode in Shortcut.FACE && (controller.state.value.controllerMode || overlays.cardFor != null)
+        oneButtonOurs = !faceAtWork && (controller.state.value.controllerMode || front != null || asked != null)
         if (oneButtonOurs) shortcutDown(anyApp = false)
     } else if (event.action == KeyEvent.ACTION_UP) {
         if (oneButtonOurs) shortcutUp(anyApp = false)

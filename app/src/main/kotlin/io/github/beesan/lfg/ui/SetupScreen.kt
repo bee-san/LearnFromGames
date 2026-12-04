@@ -239,7 +239,7 @@ private fun ButtonStep(prefs: Prefs, pressed: String?, actions: SetupActions) {
     val picked = pressed ?: prefs.shortcut
     val (first, second) = Shortcut.keys(picked)
     Heading("Pick your LFG button")
-    Body("Press a shoulder button, stick click, Start, Select or back paddle (two together work too), or keep the default below.")
+    Body("Press any button, or two together. Hold A, B, X or Y to pick one of them. Or keep the default below.")
     val shape = RoundedCornerShape(10.dp)
     Column(
         Modifier.fillMaxWidth().clip(shape).background(Lfg.Surface).border(1.dp, Lfg.Border, shape).padding(horizontal = 18.dp, vertical = 16.dp),

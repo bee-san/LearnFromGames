@@ -853,6 +853,16 @@ class MainActivity : ComponentActivity() {
     // Lint takes Activity's own dispatchKeyEvent for androidx.core's restricted one of the same name.
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        // A face button while the shortcut is picked: held, it is the answer; a short press is the page's, given on letting go.
+        if (choosingShortcut && event.keyCode in io.github.beesan.lfg.core.Shortcut.FACE) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN) return true
+            if (event.eventTime - event.downTime >= io.github.beesan.lfg.core.Shortcut.HOLD_MS) {
+                model.shortcutHeld(event.keyCode)
+                return true
+            }
+            super.dispatchKeyEvent(android.view.KeyEvent.changeAction(event, android.view.KeyEvent.ACTION_DOWN))
+            return super.dispatchKeyEvent(event)
+        }
         if (choosingShortcut && (event.action == android.view.KeyEvent.ACTION_UP || event.repeatCount == 0) &&
             model.shortcutKey(event.keyCode, event.action == android.view.KeyEvent.ACTION_DOWN)
         ) {

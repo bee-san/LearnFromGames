@@ -95,11 +95,15 @@ class SetupTest {
 
     @Test
     fun lookupsOwnButtonsCannotBeTheShortcut() {
-        assertNull(Shortcut.of(listOf(Shortcut.A)))
-        assertNull(Shortcut.of(listOf(Shortcut.L1, Shortcut.B)))
+        // Any button but the D-pad: a face button too, alone or with another.
+        assertEquals("keys:${Shortcut.A}", Shortcut.of(listOf(Shortcut.A)))
+        assertEquals("keys:${Shortcut.B}+${Shortcut.L1}", Shortcut.of(listOf(Shortcut.L1, Shortcut.B)))
+        assertEquals("Y", Shortcut.label(Shortcut.of(listOf(Shortcut.Y))!!))
+        assertNull(Shortcut.of(listOf(22)))
         assertNull(Shortcut.of(emptyList()))
         assertNull(Shortcut.of(listOf(Shortcut.L1, Shortcut.R1, Shortcut.L3)))
-        assertFalse(Shortcut.allowed(Shortcut.X))
+        assertTrue(Shortcut.allowed(Shortcut.X))
+        assertFalse(Shortcut.allowed(21))
         assertTrue(Shortcut.allowed(Shortcut.L3))
     }
 
