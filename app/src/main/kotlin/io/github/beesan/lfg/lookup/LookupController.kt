@@ -128,6 +128,11 @@ class LookupController(
     private val alreadyInAnki: () -> Boolean = { false },
     /** Something happened that has a sound over a game ([Heard]): only what the player did, never a line arriving by itself. */
     private val heard: (Heard) -> Unit = {},
+    /**
+     * A kept line of the game that is not on screen: the one before [from] when [older], else the one after it;
+     * with [from] null, the newest of them. Null when there is none. Up past the top of the screen steps into them.
+     */
+    private val earlier: (from: LookupLine?, older: Boolean) -> LookupLine? = { _, _ -> null },
 ) {
     private val _state = MutableStateFlow(LookupState())
     val state: StateFlow<LookupState> = _state
@@ -659,15 +664,36 @@ class LookupController(
      * stick crosses a line without a lookup at each character.
      */
     fun move(move: Move, stick: Boolean = false) {
-        val cursor = cursor ?: return
-        val state = _state.value
+        val built = cursor ?: return
+        var state = _state.value
         if (!state.selected) {
-            resumePos(state.lines, cursor)?.let {
+            resumePos(state.lines, built)?.let {
                 heard(Heard.STEP)
                 lookUp(it.line, it.index)
             }
             return
         }
+        // Up and Down through the game's earlier lines, which are not on screen: Up past the top of the screen
+        // steps into the newest of them, Up again further back, and Down comes forward and back to the screen.
+        if (move == Move.UP || move == Move.DOWN) {
+            val inEarlier = away != null && state.line == state.lines.lastIndex
+            if (inEarlier) {
+                val next = earlier(away, move == Move.UP)
+                if (next != null) stepInto(next)
+                else if (move == Move.DOWN) backToScreen()
+                return
+            }
+            // On screen, an earlier line left beside it is let go, so Up and Down go only through what is on screen.
+            if (away != null) dropAway()
+            val onScreen = cursorOver(_state.value.lines)
+            val at = CursorPos(state.line, state.spanStart)
+            if (move == Move.UP && onScreen.up(at) == at) {
+                earlier(null, true)?.let(::stepInto)
+                return
+            }
+        }
+        val cursor = cursor ?: return
+        state = _state.value
         val from = CursorPos(state.line, state.spanStart)
         // Right goes past the word shown: in Whole word selection, once that word's lookup is in.
         val matchedEnd = if (selection().wholeWord && (state.entries.isNotEmpty() || selection().wordStart)) state.spanEnd else 0
@@ -714,6 +740,31 @@ class LookupController(
             )
         }
         rest(to.line, to.index)
+    }
+
+    /** The cursor goes into [line], an earlier line not on screen, on its first word. */
+    private fun stepInto(line: LookupLine) {
+        val first = line.text.indices.firstOrNull { Selectable.at(line.text, it, selection().japaneseOnly) } ?: return
+        heard(Heard.STEP)
+        lookIn(line, first)
+        cursor?.forget()
+    }
+
+    /** From an earlier line, back to the text on screen: its top row, from the start. */
+    private fun backToScreen() {
+        dropAway()
+        val pos = cursorOver(_state.value.lines).top() ?: return
+        heard(Heard.STEP)
+        lookUp(pos.line, pos.index)
+    }
+
+    /** The earlier line beside the screen's is let go; the word picked on screen stays where it is. */
+    private fun dropAway() {
+        if (away == null) return
+        val shown = onScreen(_state.value)
+        away = null
+        _state.update { it.copy(lines = shown, line = if (it.line >= shown.size) -1 else it.line) }
+        if (cursor != null) cursor = cursorOver(shown)
     }
 
     /**

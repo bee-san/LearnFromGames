@@ -36,6 +36,7 @@ import io.github.beesan.lfg.lookup.CardButton
 import io.github.beesan.lfg.lookup.LookupController
 import io.github.beesan.lfg.lookup.LookupLine
 import io.github.beesan.lfg.overlay.OverlayHost
+import io.github.beesan.lfg.overlay.earlierLine
 import io.github.beesan.lfg.ui.GameSounds
 import io.github.beesan.lfg.ui.GameWelcomeActivity
 import io.github.beesan.lfg.ui.MainActivity
@@ -241,6 +242,8 @@ class LfgAccessibilityService : AccessibilityService() {
                 (practiceDisplay != Display.INVALID_DISPLAY).also { practising -> if (practising) _practice.update { it.copy(cards = it.cards + 1) } }
             },
             heard = { GameSounds.play(it) },
+            // Up past the top of the screen: the game's lines read before, as the lines' screen lists them.
+            earlier = { from, older -> if (::overlays.isInitialized) overlays.earlierLine(from, older) else null },
         )
         overlays = OverlayHost(
             service = this,

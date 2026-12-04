@@ -8,6 +8,19 @@ import io.github.beesan.lfg.dict.GlossaryText
  * Senses picked in an entry before its card is made, as Yomitan's {selected-glossary}: a tap picks one or lets it
  * go, L2 and R2 step one picked sense through the entry. A pick is a place in [Entry.glossaries].
  */
+/** The game's earlier lines, not on screen, that Up past the top of the screen steps through. */
+object EarlierLines {
+    /**
+     * Of [newestFirst] (line ids), the one before [from] when [older], else the one after it. With no line
+     * stepped into yet ([inside] false), Up gives the newest and Down nothing. Null when there is none.
+     */
+    fun step(newestFirst: List<String>, from: String?, inside: Boolean, older: Boolean): String? {
+        if (!inside) return if (older) newestFirst.firstOrNull() else null
+        val at = newestFirst.indexOf(from).takeIf { it >= 0 } ?: return null
+        return newestFirst.getOrNull(if (older) at + 1 else at - 1)
+    }
+}
+
 object SensePicks {
     /** The places that can be picked: meanings, not a word's written forms or the player's own notes. */
     fun choosable(entry: Entry): List<Int> {

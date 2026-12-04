@@ -70,7 +70,7 @@ Draw a box round a game's dialogue and only that is read. Lines leave the device
 ## 5. Controls　操作方法
 
 1. **L3 + R3**, or any button you pick: start or stop lookup; hold for [the wheel](#wheel). The game hears nothing meanwhile.
-2. **D-pad**: ← → by word, ↑ ↓ by line.
+2. **D-pad**: ← → by word, ↑ ↓ by line. ↑ past the top goes back through earlier lines.
 3. **Left stick**: one character at a time.
 4. **Right stick**: scroll the entry.
 5. **L1 / R1**: the previous or next entry. **L2 / R2**: pick a meaning for the card.

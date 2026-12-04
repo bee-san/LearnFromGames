@@ -58,6 +58,9 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
     private var endSignal = 0
     private var keepSignal = 0
 
+    /** The row the word picked is in, as the last refresh found it: another is brought into sight. */
+    private var pickedWas: String? = null
+
     fun show() = refresh()
 
     /** The game being read, as the top of the screen names it. */
@@ -102,8 +105,12 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
         val opened = sheet != null && !sheetWas
         sheetWas = sheet != null
         if (!same && arrived && lit == null) endSignal++
-        val keep = lit ?: rows.firstOrNull(::picked)?.key
-        if (opened || (lit != null && !same)) keepSignal++
+        val pickedRow = rows.firstOrNull(::picked)?.key
+        val keep = lit ?: pickedRow
+        // The controller stepping through earlier lines: the one it is in stays in sight.
+        val stepped = pickedRow != null && pickedRow != pickedWas && lit == null
+        pickedWas = pickedRow
+        if (opened || stepped || (lit != null && !same)) keepSignal++
 
         ui = PanelUi(
             title = title(),
@@ -382,6 +389,19 @@ internal fun OverlayHost.renderPanel(displayId: Int) {
     val win = panel ?: Win(view.view, host.second, OverlayHost.PANEL_FLAGS).also { panel = it }
     view.show()
     win.place(0, 0, size.width, size.height)
+}
+
+/**
+ * A kept line of the game being read that is not on screen: the one before [from] when [older], else the one
+ * after it; with [from] null, the newest. The same lines as the lines' screen lists, newest first here.
+ */
+internal fun OverlayHost.earlierLine(from: LookupLine?, older: Boolean): LookupLine? {
+    val screen = state.lines.filter { it.geometry != null }
+    val game = screen.firstOrNull()?.gameName ?: from?.gameName ?: state.lines.firstOrNull()?.gameName ?: session?.first ?: return null
+    val shown = screen.mapNotNull { it.lineId }.toSet()
+    val kept = history.filter { it.gameName == game && it.id !in shown }.take(OverlayHost.HISTORY_SHOWN)
+    return io.github.beesan.lfg.lookup.EarlierLines.step(kept.map { it.id }, from?.lineId, from != null, older)
+        ?.let { id -> kept.first { it.id == id } }?.let { lookupLine(it) }
 }
 
 internal fun OverlayHost.lookupLine(line: GameLine) = LookupLine(line.lineText, line.id, picture(line), line.gameName, gameId = line.gameId)

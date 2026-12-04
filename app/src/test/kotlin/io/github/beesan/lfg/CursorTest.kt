@@ -204,6 +204,30 @@ class CursorTest {
     }
 
     @Test
+    fun upPastTheTopStepsThroughEarlierLinesAndDownComesBack() {
+        val kept = listOf("c", "b", "a") // newest first
+        // Up past the top of the screen: the newest earlier line; Down from the screen: nothing.
+        assertEquals("c", io.github.beesan.lfg.lookup.EarlierLines.step(kept, null, inside = false, older = true))
+        assertNull(io.github.beesan.lfg.lookup.EarlierLines.step(kept, null, inside = false, older = false))
+        // Up again goes further back, until the oldest kept.
+        assertEquals("b", io.github.beesan.lfg.lookup.EarlierLines.step(kept, "c", inside = true, older = true))
+        assertNull(io.github.beesan.lfg.lookup.EarlierLines.step(kept, "a", inside = true, older = true))
+        // Down comes forward; from the newest there is none, and the cursor goes back to the screen.
+        assertEquals("c", io.github.beesan.lfg.lookup.EarlierLines.step(kept, "b", inside = true, older = false))
+        assertNull(io.github.beesan.lfg.lookup.EarlierLines.step(kept, "c", inside = true, older = false))
+        // Nothing kept: nothing to step into.
+        assertNull(io.github.beesan.lfg.lookup.EarlierLines.step(emptyList(), null, inside = false, older = true))
+    }
+
+    @Test
+    fun backFromEarlierLinesIsTheTopRow() {
+        val c = cursor(line("昨日の夜", 300), line("ユイ", 100))
+        assertEquals(CursorPos(0, 0), c.top())
+        // Nothing above the top row: Up there goes into the earlier lines instead.
+        assertEquals(CursorPos(0, 0), c.up(CursorPos(0, 0)))
+    }
+
+    @Test
     fun heldButtonsRepeatOnRubisTimings() {
         val r = KeyRepeat()
         assertTrue(r.press(1, 0))
