@@ -22,6 +22,9 @@ object SensePicks {
     fun entryOf(link: Int): Int = link / PER_ENTRY
     fun placeOf(link: Int): Int = link % PER_ENTRY
 
+    /** The kanji of a headword, each once, in its order: what X steps through. */
+    fun kanjiOf(headword: String): List<Int> = headword.codePoints().toArray().filter { Character.isIdeographic(it) }.distinct()
+
     fun toggle(now: Set<Int>, place: Int): Set<Int> = if (place in now) now - place else now + place
 
     /** One sense picked at a time, further on or back; past either end, none. */

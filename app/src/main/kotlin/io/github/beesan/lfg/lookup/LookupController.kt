@@ -352,7 +352,23 @@ class LookupController(
      * takes the word's place, with a way back ([backToWord]). Its card button
      * mines the kanji.
      */
-    fun lookUpKanji(codePoint: Int) {
+    fun lookUpKanji(codePoint: Int) = lookUpKanji(codePoint, null)
+
+    /**
+     * X with a controller: the kanji of the headword one at a time, in its order, and after the last the word again.
+     */
+    fun stepKanji() {
+        val s = _state.value
+        val headword = s.kanjiFrom ?: s.entry?.expression ?: return
+        val kanji = SensePicks.kanjiOf(headword)
+        if (kanji.isEmpty()) return
+        if (s.kanjiFrom == null) return lookUpKanji(kanji[0], headword)
+        val at = kanji.indexOf(s.entries.firstOrNull()?.expression?.codePointAt(0) ?: -1)
+        if (at + 1 in kanji.indices) lookUpKanji(kanji[at + 1], headword) else backToWord()
+    }
+
+    /** [headword]: the word whose kanji is looked up, when known; else the first entry with the kanji in it. */
+    private fun lookUpKanji(codePoint: Int, headword: String?) {
         if (!Character.isValidCodePoint(codePoint)) return
         val kanji = String(Character.toChars(codePoint))
         val before = _state.value
@@ -375,7 +391,7 @@ class LookupController(
                     // A kanji's card is not the card of the one-kanji word of the same spelling.
                     buttons = entries.map { e -> done[line.lineId to KANJI + e.expression] ?: CardButton.ADD },
                     message = null,
-                    kanjiFrom = from.entries.firstOrNull { kanji in it.expression }?.expression ?: from.entry?.expression ?: kanji,
+                    kanjiFrom = headword ?: from.entries.firstOrNull { kanji in it.expression }?.expression ?: from.entry?.expression ?: kanji,
                 )
             }
             for (entry in entries.distinctBy { it.expression }) checkDuplicate(line, entry, kanji = true)
