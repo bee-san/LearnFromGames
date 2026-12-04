@@ -239,7 +239,7 @@ fun CharacterNamesScreen(
         Card("Names with honorifics", "七瀬さん as one word · bigger dictionary") {
             Switch(prefs.namesHonorifics) { v -> onChange { it.copy(namesHonorifics = v) } }
         }
-        Card("Show spoilers", "As VNDB marks them") {
+        Card("Show spoilers", "On cards, and the whole main cast to Ask") {
             Switch(prefs.namesSpoilers) { v -> onChange { it.copy(namesSpoilers = v) } }
         }
     }

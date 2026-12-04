@@ -76,6 +76,11 @@ class App : Application() {
                 Cast.block(Cast.named(characterNames.cast(gameId), lines.joinToString("\n")))
             }
 
+            override suspend fun askCast(gameId: String, lines: List<String>, question: String): String = told("cast") {
+                if (!settings.prefs.value.namesSpoilers) return@told cast(gameId, lines)
+                Cast.block(Cast.forAsk(characterNames.cast(gameId), lines.joinToString("\n"), question), "Characters of this game")
+            }
+
             override suspend fun words(line: io.github.beesan.lfg.data.GameLine): String = told("words") {
                 val language = Language.orJapanese(line.language)
                 // The dictionaries are only the language being learnt's.

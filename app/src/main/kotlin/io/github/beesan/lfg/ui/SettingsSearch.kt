@@ -177,7 +177,7 @@ object SettingsIndex {
             setting("Your games", "Choose the visual novel you're reading by hand", "vn manual link search choose pick add vndb")
             setting("Find visual novels automatically", "By Steam ID or title, then asked over the game", "automatic auto link ask by themselves")
             setting("Names with honorifics", "さん, くん and about 270 more endings look up as one word", "san kun chan sama suffix")
-            setting("Show spoilers", "Descriptions and traits VNDB marks as spoilers", "hide")
+            setting("Show spoilers", "On cards, and the whole main cast to Ask", "hide traits descriptions ask characters")
         },
         page(Page.MEDIA, "Sound and pictures", "Sentence audio, spoken lines and animated pictures", "media image screenshot") {
             setting("Sentence audio", "The voice in the game's audio, added to the card", "record recording voice microphone")
