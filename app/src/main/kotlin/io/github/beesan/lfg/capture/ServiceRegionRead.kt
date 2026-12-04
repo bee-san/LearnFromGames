@@ -350,11 +350,12 @@ internal suspend fun LfgAccessibilityService.offerBox(playing: LfgAccessibilityS
     val screen = overlays.screen(playing.displayId) ?: return
     val lines = withContext(Dispatchers.IO) { app.database.lines().before(game.id, Double.MAX_VALUE, BoxSuggestion.LINES * 2) }
         .filter { it.displayId == playing.displayId && !it.interfaceText }
-    val boxes = lines.mapNotNull { Box.decode(it.box) }.take(BoxSuggestion.LINES + 2)
+    val all = lines.mapNotNull { Box.decode(it.box) }
+    val boxes = all.take(BoxSuggestion.LINES + 2)
     val box = BoxSuggestion.from(boxes, screen.width, screen.height)
     if (box == null) {
         // Text that moves about: after enough lines it is left on its whole screen, and not looked at again.
-        if (boxes.size >= BoxSuggestion.LINES * 2) app.dialogueBoxes.markOffered(game.id)
+        if (all.size >= BoxSuggestion.LINES * 2) app.dialogueBoxes.markOffered(game.id)
         return
     }
     if (front?.game?.id != game.id) return

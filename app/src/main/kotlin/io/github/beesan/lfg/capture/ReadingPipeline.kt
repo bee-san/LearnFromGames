@@ -204,7 +204,7 @@ class ReadingPipeline(
     }
 
     /** Set by [readNext]; handed to the detector once the first frame's resets are past. */
-    private var eager = false
+    @Volatile private var eager = false
 
     /** The next text seen is read at once, without waiting for a second picture of it: text asked for that is already showing. */
     fun readNext() {
@@ -261,6 +261,7 @@ class ReadingPipeline(
         hash: Long, picture: () -> Bitmap?, offsetX: Int = 0, offsetY: Int = 0, areas: List<Box> = emptyList(), ours: List<Box>,
     ): Boolean {
         val engine = reader() ?: return false
+        forgetNow()
         val moved = ours != watchOurs
         val again = !moved && hash != 0L && hash == watchHash
         if (again) {
@@ -364,8 +365,22 @@ class ReadingPipeline(
         watchMoved = false
     }
 
-    /** Forget what was on screen, so the next settled frame is read even if it is the same text. */
+    /** Set by [forget] on the main thread; what it clears is cleared on the reading's own, at its next look. */
+    @Volatile private var forgetting = false
+
+    /**
+     * Forget what was on screen, so the next settled frame is read even if it is the same text. Called on the main
+     * thread while a look may be under way on another: the state is only cleared by that thread ([forgetNow]), and a
+     * look under way when it is called publishes nothing.
+     */
     fun forget() {
+        forgetting = true
+        _latest.value = null
+    }
+
+    private fun forgetNow() {
+        if (!forgetting) return
+        forgetting = false
         detector.reset()
         interfaceText.reset()
         lastSignature = null
@@ -404,6 +419,7 @@ class ReadingPipeline(
         covered: List<Box> = emptyList(), areas: List<Box> = emptyList(), ours: List<Box> = emptyList(),
     ): Boolean {
         val engine = reader() ?: return false
+        forgetNow()
         if (game.id != lastGame) {
             // A different app in front: whatever settled before is not on this screen.
             detector.reset()
@@ -473,7 +489,7 @@ class ReadingPipeline(
                 detector.offer(signature, nowMs)
                 readMissed(engine, game, displayId, bitmap.width, bitmap.height, offsetX, offsetY, covered, cut, areas, ours)
                 interfaceText.onReading(emptyList())
-                if (_latest.value?.lines?.isNotEmpty() == true) _latest.value = Reading(game, displayId, emptyList(), emptyList(), null, nowMs)
+                if (!forgetting && _latest.value?.lines?.isNotEmpty() == true) _latest.value = Reading(game, displayId, emptyList(), emptyList(), null, nowMs)
                 // A game going on with no text in it, as at the look before, is as good as a still screen
                 // and is looked at as seldom: an emulator needs the processor more. A line appearing ends that.
                 return known != null && known.isEmpty()
@@ -557,7 +573,7 @@ class ReadingPipeline(
         if (pieces.isEmpty()) {
             interfaceText.onReading(emptyList())
             // Nothing of the game's text is on screen now: the lines before are not there to tap.
-            if (publish && _latest.value?.lines?.isNotEmpty() == true) _latest.value = Reading(game, displayId, emptyList(), emptyList(), null, nowMs)
+            if (publish && !forgetting && _latest.value?.lines?.isNotEmpty() == true) _latest.value = Reading(game, displayId, emptyList(), emptyList(), null, nowMs)
             return
         }
         val telling = apart()
@@ -689,7 +705,7 @@ class ReadingPipeline(
         memory.rows.keys.retainAll(named)
         memory.appeared.keys.retainAll(named)
         Perf.measure("save.crops") { saveCrops(bitmap, fresh, offsetX, offsetY) }
-        if (publish) _latest.value = Reading(game, displayId, lines, saved, framePath, nowMs, appeared)
+        if (publish && !forgetting) _latest.value = Reading(game, displayId, lines, saved, framePath, nowMs, appeared)
     }
 
     /**

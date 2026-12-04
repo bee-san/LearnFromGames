@@ -41,6 +41,8 @@ class ControllerInput(
     private val pad = Repeater(characters = { stickWords() })
     private val stick = Repeater(characters = { !stickWords() }, fast = KeyRepeat.stick())
     private var scrollSpeed = 0f
+    /** The D-pad as the HAT axes last said it: a move of the sticks alone must not let go of a direction held as a key. */
+    private var lastHat: Move? = null
     private val scroller = object : Runnable {
         override fun run() {
             if (scrollSpeed == 0f) return
@@ -96,14 +98,14 @@ class ControllerInput(
         when (event.keyCode) {
             confirm, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (down && event.repeatCount == 0) controller.addCard()
             // From a kanji's entry, back to the word's first.
-            close, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> if (!down) {
+            close, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> if (!down && !chordActive()) {
                 if (controller.state.value.kanjiFrom != null) controller.backToWord() else onClose()
             }
             // On release, and not when the two were the shortcut being pressed.
-            KeyEvent.KEYCODE_BUTTON_Y -> if (down && event.repeatCount == 0) controller.playAudio()
+            KeyEvent.KEYCODE_BUTTON_Y -> if (!down && !chordActive()) controller.playAudio()
             // On release: the note's field then takes the controller's keys, and must not get this one's up.
             // Without word notes, X steps through the headword's kanji, as a tap on one does.
-            KeyEvent.KEYCODE_BUTTON_X -> if (!down) {
+            KeyEvent.KEYCODE_BUTTON_X -> if (!down && !chordActive()) {
                 if (io.github.beesan.lfg.data.Notes.WORD_NOTES) onNote() else controller.stepKanji()
             }
             // On release, and not when it was the shortcut being pressed with Start.
@@ -122,15 +124,17 @@ class ControllerInput(
         if (event.source and InputDevice.SOURCE_CLASS_JOYSTICK == 0 || event.action != MotionEvent.ACTION_MOVE) return false
         val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
         val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
-        pad.hold(
-            when {
-                hatX <= -0.5f -> Move.LEFT
-                hatX >= 0.5f -> Move.RIGHT
-                hatY <= -0.5f -> Move.UP
-                hatY >= 0.5f -> Move.DOWN
-                else -> null
-            },
-        )
+        val hat = when {
+            hatX <= -0.5f -> Move.LEFT
+            hatX >= 0.5f -> Move.RIGHT
+            hatY <= -0.5f -> Move.UP
+            hatY >= 0.5f -> Move.DOWN
+            else -> null
+        }
+        if (hat != lastHat) {
+            lastHat = hat
+            pad.hold(hat)
+        }
         val x = event.getAxisValue(MotionEvent.AXIS_X)
         val y = event.getAxisValue(MotionEvent.AXIS_Y)
         stick.hold(
@@ -155,6 +159,7 @@ class ControllerInput(
     /** Lookup mode ended: nothing may keep repeating. */
     fun release() {
         pad.hold(null)
+        lastHat = null
         stick.hold(null)
         scrollSpeed = 0f
         handler.removeCallbacks(scroller)
