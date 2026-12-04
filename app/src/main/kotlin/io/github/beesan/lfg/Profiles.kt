@@ -98,7 +98,8 @@ class Profiles(private val context: Context, private val settings: Settings, pri
         active = id
         // A profile with nothing kept (its file lost) carries on with the settings in use.
         val next = settings.saved(file(id))?.withShared(current)
-        store.getString(ankiKey(id), null)?.let { anki.targetKept = it }
+        // None kept means none chosen: the last profile's deck and note type are not carried over.
+        anki.targetKept = store.getString(ankiKey(id), null)
         if (next != null) settings.update { next }
         changed()
         return true

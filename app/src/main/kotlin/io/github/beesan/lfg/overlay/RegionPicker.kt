@@ -315,15 +315,18 @@ internal class RegionPicker(
         if (event.source and InputDevice.SOURCE_CLASS_JOYSTICK == 0 || event.action != MotionEvent.ACTION_MOVE) return false
         val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
         val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
-        holdPad(
-            when {
-                hatX <= -0.5f -> -1 to 0
-                hatX >= 0.5f -> 1 to 0
-                hatY <= -0.5f -> 0 to -1
-                hatY >= 0.5f -> 0 to 1
-                else -> null
-            },
-        )
+        val hat = when {
+            hatX <= -0.5f -> -1 to 0
+            hatX >= 0.5f -> 1 to 0
+            hatY <= -0.5f -> 0 to -1
+            hatY >= 0.5f -> 0 to 1
+            else -> null
+        }
+        // Only a change of the HAT itself: a move of the sticks alone must not let go of a direction held as a key.
+        if (hat != lastHat) {
+            lastHat = hat
+            holdPad(hat)
+        }
         val x = event.getAxisValue(MotionEvent.AXIS_X).takeIf { abs(it) > DEAD } ?: 0f
         val y = event.getAxisValue(MotionEvent.AXIS_Y).takeIf { abs(it) > DEAD } ?: 0f
         val wasStill = stickX == 0f && stickY == 0f
@@ -353,6 +356,8 @@ internal class RegionPicker(
     }
 
     /** A direction of the D-pad held, or let go: a pixel a press, and faster while held. */
+    private var lastHat: Pair<Int, Int>? = null
+
     private fun holdPad(way: Pair<Int, Int>?) {
         if (way == padWay) return
         removeCallbacks(padRepeat)

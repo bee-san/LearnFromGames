@@ -118,7 +118,9 @@ class DiaryModel(private val app: App, private val scope: CoroutineScope, privat
 
     /** A new entry on a day of the diary: on the line the day's picture is of. */
     fun write(page: DiaryPage) {
-        start(Draft(gameId = page.gameId, gameName = page.gameName, picture = page.picture, at = page.lineAt))
+        // A day with no line of the game still keeps the entry on that day, not today.
+        val at = page.lineAt.takeIf { it > 0 } ?: page.day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        start(Draft(gameId = page.gameId, gameName = page.gameName, picture = page.picture, at = at))
         scope.launch {
             val line = withContext(Dispatchers.IO) { app.database.lines().byId(page.lineId) } ?: return@launch
             _draft.update { it.copy(line = line, picture = page.picture ?: pictureOf(line), at = line.createdAt) }
