@@ -123,7 +123,7 @@ class AnkiBridge(private val context: Context) {
         // LFG's own, even with fields the player added to it (cards are filled by the fields' names): not made again beside it.
         val existing = models.entries.firstNotNullOfOrNull { (id, name) ->
             if (name != NoteTypes.OWN_MODEL) return@firstNotNullOfOrNull null
-            api.getFieldList(id)?.toList()?.takeIf { it.containsAll(NoteTypes.OWN_FIELDS) }?.let { id to it }
+            api.getFieldList(id)?.toList()?.takeIf { it.containsAll(NoteTypes.OWN_CORE) }?.let { id to it }
         }
         val modelId = existing?.first ?: api.addNewCustomModel(
             NoteTypes.OWN_MODEL,
