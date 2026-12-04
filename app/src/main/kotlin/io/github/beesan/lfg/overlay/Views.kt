@@ -158,7 +158,14 @@ internal class NoteEditor(context: Context, onSave: (text: String, keepPicture: 
         field.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         field.background = rounded(Ink.SUNKEN, Ink.ACCENT, context.dp(6f).toFloat())
         field.setPadding(context.dp(12f), context.dp(10f), context.dp(12f), context.dp(10f))
+        // The buttons are for touch: with a controller, Start saves (B, as ever, goes back).
+        field.setOnKeyListener { _, code, event ->
+            if (code != android.view.KeyEvent.KEYCODE_BUTTON_START) return@setOnKeyListener false
+            if (event.action == android.view.KeyEvent.ACTION_UP) onSave(field.text.toString(), keep.isChecked)
+            true
+        }
         addView(field, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = context.dp(6f) })
+        addView(context.label(12.5f, Ink.DIM).apply { text = "Start: Save    B: Cancel" }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(6f) })
         val buttons = LinearLayout(context).apply { orientation = HORIZONTAL }
         buttons.addView(button(context, "Save note", primary = true) { onSave(field.text.toString(), keep.isChecked) }, wrap())
         buttons.addView(button(context, "Cancel", primary = false) { onBack() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = context.dp(8f) })

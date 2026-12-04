@@ -96,6 +96,30 @@ internal fun OverlayHost.startTyping() {
     openApp(asking)
 }
 
+/** L1 on a card: what its Again does by touch. The translation or the tile's answer anew, the explanation (after "Start over?"), the recap shown. */
+internal fun OverlayHost.cardAgain() {
+    val id = wheelLine?.lineId
+    when (cardFor) {
+        WheelAction.TRANSLATE -> if (id != null && prefs().translateReady && translations[id]?.busy != true) ask(id, OverlayHost.Ask.TRANSLATE)
+        WheelAction.EXPLAIN -> if (id != null && prefs().aiReady && explanations[id]?.busy != true) explainAgain(id)
+        WheelAction.RECAP -> gameLineNow()?.takeIf { prefs().aiReady && recaps.values.none { it.busy } }?.let { game ->
+            recapOf?.takeIf { recapGame == game.gameId }?.let { askRecapOf(game, it) }
+        }
+        WheelAction.NEXT -> gameLineNow()?.takeIf { prefs().aiReady }?.let { askRecapOf(it, OverlayHost.RecapOf.NEXT) }
+        else -> if (cardFor?.asksOfLine == true && prefs().aiReady) cardSlice?.let { askLine(it, again = true) }
+    }
+    render()
+}
+
+/** R1 on the recap's card: its follow-up questions cleared, as Clear chat does by touch. */
+internal fun OverlayHost.cardClearChat() {
+    if (cardFor != WheelAction.RECAP) return
+    val game = gameLineNow() ?: return
+    if (recapMoreAsked[game.gameId]?.busy == true || recapTalk(game.gameId).turns.isEmpty()) return
+    clearRecapTalk(game.gameId)
+    render()
+}
+
 internal fun OverlayHost.savedTranslation(lineId: String): String? = history.firstOrNull { it.id == lineId }?.translation?.ifBlank { null }
 
 /** The newest kept line of the game the wheel was opened over: which game a recap or the lines are of. */
@@ -339,9 +363,9 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
                     when {
                         !usable -> "$close: Close"
                         !otherReady -> "$close: Close    ▲ ▼: Scroll"
-                        translate -> "$confirm: ${other.label}    $close: Close    ▲ ▼: Scroll"
+                        translate -> "$confirm: ${other.label}    L1: Again    $close: Close    ▲ ▼: Scroll"
                         startingOver -> "$confirm: Start over    $close: Keep"
-                        asks.isNotEmpty() -> "$confirm: Ask    X: Type your own    ▲ ▼: Choose    Stick: Scroll    Y: Translate    $close: Close"
+                        asks.isNotEmpty() -> "$confirm: Ask    X: Type your own    ▲ ▼: Choose    Stick: Scroll    Y: Translate    L1: Again    $close: Close"
                         else -> "$confirm: ${other.label}    $close: Close    ▲ ▼: Scroll"
                     },
                 ),
@@ -407,8 +431,8 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
                 hints = keys(
                     when {
                         !usable -> "$close: Close"
-                        asks.isNotEmpty() -> "◀ ▶: Recap    $confirm: Generate/Ask    X: Type    ▲ ▼: Choose    $close: Close"
-                        else -> "◀ ▶: Choose    $confirm: Generate    $close: Close    ▲ ▼: Scroll"
+                        asks.isNotEmpty() -> "◀ ▶: Recap    $confirm: Generate/Ask    X: Type    ▲ ▼: Choose    L1: Again    R1: Clear chat    $close: Close"
+                        else -> "◀ ▶: Choose    $confirm: Generate    L1: Again    $close: Close    ▲ ▼: Scroll"
                     },
                 ),
                 key = "recap:${game?.gameId}:$chosen",
@@ -519,6 +543,8 @@ internal fun OverlayHost.cardKey(event: KeyEvent): Boolean {
         KeyEvent.KEYCODE_BUTTON_Y -> if (down && event.repeatCount == 0 && cardFor == WheelAction.EXPLAIN && prefs().translateReady && wheelLine?.lineId != null) {
             openCard(WheelAction.TRANSLATE)
         }
+        KeyEvent.KEYCODE_BUTTON_L1 -> if (!down) cardAgain()
+        KeyEvent.KEYCODE_BUTTON_R1 -> if (!down) cardClearChat()
         KeyEvent.KEYCODE_DPAD_LEFT -> if (down && event.repeatCount == 0) moveRecapCursor(-1)
         KeyEvent.KEYCODE_DPAD_RIGHT -> if (down && event.repeatCount == 0) moveRecapCursor(1)
         confirm, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (down && event.repeatCount == 0) cardConfirm()

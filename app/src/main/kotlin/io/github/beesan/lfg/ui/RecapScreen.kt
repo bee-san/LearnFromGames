@@ -200,7 +200,7 @@ private fun RecapTalk(state: MainViewModel.RecapState, onAsk: (String) -> Unit, 
                     if (question.isEmpty()) Text("Ask about something in the recap…", color = Lfg.Dim, fontSize = 16.sp)
                     field()
                 },
-                modifier = Modifier.weight(1f).focusRequester(focus).clip(RoundedCornerShape(6.dp)).background(Lfg.Sunken)
+                modifier = Modifier.weight(1f).focusRequester(focus).padField(RoundedCornerShape(6.dp), singleLine = true).clip(RoundedCornerShape(6.dp)).background(Lfg.Sunken)
                     .border(1.dp, Lfg.BorderStrong, RoundedCornerShape(6.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
             )
             LfgButton("Ask", send, primary = true, enabled = !waiting && question.isNotBlank())
