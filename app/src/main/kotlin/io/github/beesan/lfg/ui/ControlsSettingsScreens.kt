@@ -57,7 +57,7 @@ fun ControlsScreen(
                 val (first, second) = Shortcut.keys(pressedShortcut)
                 if (first == second) "${Shortcut.label(pressedShortcut)} · kept from the game" else "${Shortcut.label(pressedShortcut)} · the game gets these too"
             } else {
-                "Press any button or pair on your controller…"
+                "Press any button or pair · hold A, B, X or Y"
             }
             Card("Custom shortcut", detail) {
                 if (pressedShortcut != null) {

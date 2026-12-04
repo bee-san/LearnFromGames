@@ -393,7 +393,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * A button went down or up while set-up asks for the shortcut. The answer is every button that was
      * down together, taken when the first of them is let go. Returns whether the press was the answer's:
-     * the D-pad and the face buttons are not, so the page can still be moved about and pressed.
+     * the D-pad is not, so the page can still be moved about. A face button is given here only once it was held
+     * ([io.github.beesan.lfg.core.Shortcut.FACE]), with any other button still down.
      */
     fun shortcutKey(code: Int, down: Boolean): Boolean {
         if (!android.view.KeyEvent.isGamepadButton(code) || !io.github.beesan.lfg.core.Shortcut.allowed(code)) return false
@@ -406,6 +407,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (chord.isNotEmpty()) io.github.beesan.lfg.core.Shortcut.of(chord.take(2))?.let { _shortcutPressed.value = it }
         }
         return true
+    }
+
+    /** A face button held at "Pick your LFG button": it is the answer, with whatever other button is down with it. */
+    fun shortcutHeld(code: Int) {
+        val keys = (held.toList() + code).distinct().take(2)
+        io.github.beesan.lfg.core.Shortcut.of(keys)?.let { _shortcutPressed.value = it }
+        held.clear()
+        chord = emptySet()
     }
 
     /** The shortcut's step was left: the next visit starts from what is saved. */

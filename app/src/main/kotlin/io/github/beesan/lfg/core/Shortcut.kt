@@ -38,8 +38,15 @@ object Shortcut {
         200 to "Button 13", 201 to "Button 14", 202 to "Button 15", 203 to "Button 16", 98 to "C", 101 to "Z",
     )
 
-    /** The buttons lookup's own controls need: A and B, X and Y, the D-pad. None can be the shortcut. */
-    private val TAKEN = setOf(A, B, X, Y, 19, 20, 21, 22, 23)
+    /** The D-pad: lookup, the wheel and every page move with it. It cannot be the shortcut. */
+    private val TAKEN = setOf(19, 20, 21, 22, 23)
+
+    /**
+     * The face buttons can be the shortcut, but they also press and leave what is on a page: where the shortcut is
+     * picked they count only when held ([HOLD_MS]), and in lookup or a card they keep their own work there.
+     */
+    val FACE = setOf(A, B, X, Y)
+    const val HOLD_MS = 700L
 
     /** The two buttons of [saved], the same one twice for a shortcut of one button. Anything unknown is L3 + R3. */
     fun keys(saved: String): Pair<Int, Int> {
