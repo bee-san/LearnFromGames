@@ -150,4 +150,29 @@ class PronunciationTest {
         assertFalse(NoteTypes.hasWordAudioField(Family.OWN, NoteTypes.OWN_FIELDS))
         assertEquals("<ol><li>0</li><li>2</li></ol>", NoteTypes.fill(Family.LAPIS, lapis, content.copy(pitchPositions = listOf(0, 2)))[5])
     }
+
+    @Test
+    fun categoriesFollowTheAccentsOnceEach() {
+        assertEquals(listOf("heiban"), Pronunciation.categories(entry("桜", "さくら", 0)))
+        assertEquals(listOf("odaka", "atamadaka"), Pronunciation.categories(entry("橋", "はし", 2, 1)))
+        // Two drops of a verb are both kifuku: said once.
+        assertEquals(listOf("kifuku"), Pronunciation.categories(entry("食べる", "たべる", 2, 1, rules = "v1")))
+        assertEquals(listOf("heiban", "kifuku"), Pronunciation.categories(entry("行く", "いく", 0, 1, rules = "v5")))
+    }
+
+    @Test
+    fun pitchCategoriesFillKikuAndSenrensField() {
+        val content = CardContent(
+            expression = "橋", reading = "はし", sentence = "橋", spanStart = 0, spanEnd = 1, senses = listOf("bridge"), gameName = "G",
+            pitchPositions = listOf(2, 1), pitchCategories = listOf("odaka", "atamadaka"),
+        )
+        val kiku = listOf("Expression", "ExpressionReading", "Sentence", "MainDefinition", "PitchPosition", "PitchCategories")
+        val byName = kiku.zip(NoteTypes.fill(Family.KIKU, kiku, content).toList()).toMap()
+        assertEquals("odaka,atamadaka", byName["PitchCategories"])
+        assertEquals("<ol><li>2</li><li>1</li></ol>", byName["PitchPosition"])
+        val senren = listOf("word", "reading", "sentence", "definition", "pitchCategories")
+        assertEquals("odaka,atamadaka", senren.zip(NoteTypes.fill(Family.SENREN, senren, content).toList()).toMap()["pitchCategories"])
+        // None known: the field stays empty.
+        assertEquals("", kiku.zip(NoteTypes.fill(Family.KIKU, kiku, content.copy(pitchCategories = emptyList())).toList()).toMap()["PitchCategories"])
+    }
 }

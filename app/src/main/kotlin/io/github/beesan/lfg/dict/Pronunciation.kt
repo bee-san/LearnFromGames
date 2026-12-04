@@ -7,7 +7,12 @@ package io.github.beesan.lfg.dict
  * dictionary-data-util.js for the frequency average).
  */
 object Pronunciation {
-    enum class Kind(val label: String) { HEIBAN("平板"), ATAMADAKA("頭高"), NAKADAKA("中高"), ODAKA("尾高"), KIFUKU("起伏") }
+    enum class Kind(val label: String) {
+        HEIBAN("平板"), ATAMADAKA("頭高"), NAKADAKA("中高"), ODAKA("尾高"), KIFUKU("起伏");
+
+        /** The name Yomitan's {pitch-accent-categories} gives it. */
+        val yomitan: String get() = name.lowercase()
+    }
 
     /** One accent of a reading: the pitch of each mora, and of the particle after it. */
     data class Accent(val position: Int, val kind: Kind, val morae: List<String>, val high: List<Boolean>)
@@ -50,6 +55,9 @@ object Pronunciation {
             Accent(p, kind(p, morae.size, entry.rules), morae, high)
         }
     }
+
+    /** Yomitan's {pitch-accent-categories}: each accent's category, in the same order, without repeats. */
+    fun categories(entry: Entry): List<String> = accents(entry).map { it.kind.yomitan }.distinct()
 
     /** Yomitan's average: the floored harmonic mean of each ranking dictionary's first value. */
     fun frequencyRank(entry: Entry): Int? {
