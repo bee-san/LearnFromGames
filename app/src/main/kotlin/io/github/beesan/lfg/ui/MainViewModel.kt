@@ -601,6 +601,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun moveDictionary(title: String, up: Boolean) = viewModelScope.launch { app.dictionaries.move(title, up) }
     fun removeDictionary(title: String) = viewModelScope.launch { app.dictionaries.remove(title) }
 
+    /** What each dictionary is on cards, by title, as set on its row. */
+    val dictionaryKinds = app.dictionaries.kinds
+
+    fun setDictionaryKind(title: String, kind: io.github.beesan.lfg.anki.DictionaryKind) = app.dictionaries.setKind(title, kind)
+
     fun mediaBlocking(dictionary: String, path: String): ByteArray? = app.dictionaries.mediaBlocking(dictionary, path)
 
     // ── settings, storage, dialogue, boxes & names (methods in MainViewModelTools.kt) ──

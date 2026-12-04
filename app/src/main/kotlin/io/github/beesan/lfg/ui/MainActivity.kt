@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
             val ankiOptions by model.ankiOptions.collectAsStateWithLifecycle()
             val dictionary by model.dictionary.collectAsStateWithLifecycle()
             val fetchingDictionary by model.fetchingDictionary.collectAsStateWithLifecycle()
+            val dictionaryKinds by model.dictionaryKinds.collectAsStateWithLifecycle()
             val reader by model.reader.collectAsStateWithLifecycle()
             val prefs by model.prefs.collectAsStateWithLifecycle()
             val pad by model.pad.collectAsStateWithLifecycle()
@@ -586,6 +587,8 @@ class MainActivity : ComponentActivity() {
                             onCheckUpdates = model::checkDictionaryUpdates,
                             kanjiDictionary = prefs.kanjiDictionary,
                             onKanjiDictionary = { title -> model.updatePrefs { it.copy(kanjiDictionary = title) } },
+                            kindOf = { title -> dictionaryKinds[title] ?: io.github.beesan.lfg.anki.DictionaryKind.defaultFor(title) },
+                            onKind = model::setDictionaryKind,
                             onBack = ::back,
                         )
                         page == Page.SOURCES -> SourcesScreen(sources, ::back)

@@ -121,7 +121,12 @@ class App : Application() {
     val speech by lazy { Speech(this) { settings.prefs.value.learning } }
     val media by lazy { MediaAttacher(this, scope, anki, database, { settings.prefs.value }, speech) }
     val lineAsker by lazy { io.github.beesan.lfg.ask.LineAsker(database, promptContext) { settings.prefs.value } }
-    val cards: CardMaker by lazy { CardMaker(anki, database, lines, { settings.prefs.value }, media, File(filesDir, "media"), wordAudio, { translator }) { StatsWidgets.requestUpdate(this) } }
+    val cards: CardMaker by lazy {
+        CardMaker(
+            anki, database, lines, { settings.prefs.value }, media, File(filesDir, "media"), wordAudio, { translator },
+            onCard = { StatsWidgets.requestUpdate(this) }, kindOf = { dictionaries.kindOf(it).code },
+        )
+    }
     val models by lazy { ModelStore(this) }
     val pictures by lazy { PictureKeeper(database, filesDir, diary) }
     val notes by lazy { Notes(database, File(filesDir, "notes")) }

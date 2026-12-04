@@ -50,8 +50,12 @@ class CardMaker(
     private val translator: () -> Translator? = { null },
     /** A card was made: the Today widget counts them. */
     private val onCard: () -> Unit = {},
+    /** What a dictionary is on cards ([DictionaryKind.code]), by its title: Settings › Dictionaries. */
+    private val kindOf: (String) -> String = { "" },
 ) {
-    suspend fun add(lineId: String, content: CardContent): CardResult = withContext(Dispatchers.IO) {
+    suspend fun add(lineId: String, made: CardContent): CardResult = withContext(Dispatchers.IO) {
+        // Each dictionary as it is marked now: a card that waits for AnkiDroid keeps what was asked for when it was made.
+        val content = made.copy(dictionaries = made.dictionaries.map { it.copy(kind = kindOf(it.dictionary)) })
         val now = System.currentTimeMillis()
         val row = Card(
             lineId = lineId, term = content.expression, reading = content.reading,

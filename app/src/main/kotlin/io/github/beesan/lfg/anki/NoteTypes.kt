@@ -30,6 +30,8 @@ data class CardContent(
     val fromApp: Boolean = false,
     /** A kanji mined from a word's headword rather than the word: tagged Kanji, and with no word audio. */
     val kanji: Boolean = false,
+    /** Each dictionary's senses, in lookup order, with its kind ([DictionaryKind]); empty for a card made before, or a kanji's. */
+    val dictionaries: List<DictionarySenses> = emptyList(),
     /** The note type and deck the card went to, once it has: a later change of picture or explanation fills its fields, not another type's. */
     val sentTo: AnkiTarget? = null,
 )
@@ -43,6 +45,8 @@ enum class Slot(val label: String, val detail: String) {
     FURIGANA("Word with furigana", "Word[reading] format"),
     DEFINITION("Main definition", "Short definition"),
     GLOSSARY("Glossary", "Full definition list"),
+    MONOLINGUAL("Monolingual dictionary", "First monolingual entry"),
+    BILINGUAL("Bilingual dictionary", "First bilingual entry"),
     SENTENCE("Sentence", "Game line with word highlighted"),
     TRANSLATION("Sentence translation", "The line in your language"),
     PICTURE("Picture", "Screenshot or animated AVIF"),
@@ -97,6 +101,8 @@ object NoteTypes {
         Slot.FURIGANA to listOf("expressionfurigana", "wordfurigana", "furigana"),
         Slot.DEFINITION to listOf("maindefinition", "definition", "meaning", "primarydefinition", "back"),
         Slot.GLOSSARY to listOf("glossary", "fullglossary", "definitions"),
+        Slot.MONOLINGUAL to listOf("monolingualdictionary", "monolingual", "monolingualdefinition"),
+        Slot.BILINGUAL to listOf("bilingualdictionary", "bilingual", "bilingualdefinition"),
         Slot.SENTENCE to listOf("sentence", "example", "examplesentence", "context"),
         Slot.TRANSLATION to listOf("sentencetranslation", "translation", "sentencemeaning", "sentenceenglish", "englishsentence"),
         Slot.PICTURE to listOf("picture", "image", "screenshot", "img", "snapshot"),
@@ -205,13 +211,21 @@ object NoteTypes {
         /** Optional `Slot.name -> fieldName` override; when empty on a built-in family, uses that family's standard fields. */
         mapping: Map<String, String> = emptyMap(),
     ): Array<String> {
-        val definition = definitionHtml(content.senses)
+        val split = CardDefinition.of(content)
+        val definition = definitionHtml(split.main)
         fun valueFor(slot: Slot, skipGlossary: Boolean): String = when (slot) {
             Slot.EXPRESSION -> Sentence.escapeHtml(content.expression)
             Slot.READING -> Sentence.escapeHtml(content.reading)
             Slot.FURIGANA -> Sentence.escapeHtml(Sentence.furiganaPlain(content.expression, content.reading))
             Slot.DEFINITION -> definition
-            Slot.GLOSSARY -> if (skipGlossary) "" else definition
+            // With dictionaries marked, the main definition is theirs and the glossary the rest: both are filled.
+            Slot.GLOSSARY -> when {
+                split.rest != null -> definitionHtml(split.rest)
+                skipGlossary -> ""
+                else -> definition
+            }
+            Slot.MONOLINGUAL -> definitionHtml(split.monolingual)
+            Slot.BILINGUAL -> definitionHtml(split.bilingual)
             Slot.SENTENCE -> if (family == Family.SENREN) {
                 "<span class=\"group\">" + Sentence.mark(
                     content.sentence, content.spanStart, content.spanEnd, "<span class=\"highlight\">", "</span>",

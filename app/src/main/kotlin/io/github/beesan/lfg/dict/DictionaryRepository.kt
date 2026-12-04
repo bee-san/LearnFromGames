@@ -3,6 +3,7 @@ package io.github.beesan.lfg.dict
 
 import android.content.Context
 import io.github.beesan.lfg.core.downloadProblem
+import io.github.beesan.lfg.anki.DictionaryKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -92,6 +93,28 @@ class DictionaryRepository(
      */
     private val _fetching = MutableStateFlow<DictState?>(null)
     val fetching: StateFlow<DictState?> = _fetching
+
+    private val _kinds = MutableStateFlow(readKinds())
+
+    /** What each dictionary is on cards, by title, as set on its row; one not set has [DictionaryKind.defaultFor]. */
+    val kinds: StateFlow<Map<String, DictionaryKind>> = _kinds
+
+    private fun readKinds(): Map<String, DictionaryKind> = prefs.getString(KEY_KINDS, null)?.let { text ->
+        try {
+            DictJson.decodeFromString<Map<String, String>>(text).mapValues { DictionaryKind.of(it.value) }
+        } catch (_: Exception) {
+            null
+        }
+    } ?: emptyMap()
+
+    fun kindOf(title: String): DictionaryKind = _kinds.value[title] ?: DictionaryKind.defaultFor(title)
+
+    /** [title] is [kind] on cards from now on. */
+    fun setKind(title: String, kind: DictionaryKind) {
+        val next = _kinds.value + (title to kind)
+        prefs.edit().putString(KEY_KINDS, DictJson.encodeToString(next.mapValues { it.value.code })).apply()
+        _kinds.value = next
+    }
 
     /** The dictionaries of the language being learnt. Another language's stay on the device, for when it is learnt again. */
     fun installed(): List<InstalledDictionary> = installedOf(tag())
@@ -577,6 +600,8 @@ class DictionaryRepository(
                         FoldedDictionaries.set(context, old.title, false)
                         FoldedDictionaries.set(context, new.title, true)
                     }
+                    // Its kind on cards goes with it.
+                    _kinds.value[old.title]?.let { setKind(new.title, it) }
                     onRetitled(old.title, new.title)
                 }
                 if (moved) outcome.title else null
@@ -704,6 +729,7 @@ class DictionaryRepository(
         }
 
         private const val KEY_INSTALLED = "installed"
+        private const val KEY_KINDS = "kinds"
         private const val KEY_DEFAULTS_PENDING = "defaults_pending"
         private const val KEY_UPDATES_CHECKED = "updates_checked"
         private const val KEY_UPDATE_SKIPPED = "update_skipped:"
