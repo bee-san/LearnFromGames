@@ -108,6 +108,12 @@ On 2026-11-22 the Thor was running a build of a local branch with 49 commits tha
 - On a two-screen handheld the tutorial opens on the game's screen and the pages stay on the other. It ends with `finish()` alone: starting `MainActivity` from there carries the app's pages onto the game's screen.
 - To see set-up again on the emulator: `am force-stop` the app first (a running app writes its settings back over yours), take `setupDone`, `keepDialogueAsked` and `language` out of `shared_prefs/settings.xml`, then switch the service on again, since a force-stop switches it off.
 
+## The first time a game is opened
+
+- **A game new to LFG is asked about once** (`ui/GameWelcomeActivity.kt`, rules in `core/GameWelcome.kt`): use LFG on it, or not; "No" sets Never. Nothing is read until it is answered (the capture loop skips the game while `welcomed` is false). Backed out of, it is asked again once the game has been away ten seconds. Games with lines kept before it came (v0.1.24 asked about them too) were marked answered by migration 10 to 11; ordinary apps and the tutorial are never asked.
+- While it is up the service hears no buttons, and the activity swallows the shortcut's stick clicks, Start and Select: Android would take them for a press of the focused choice.
+- **Never means nothing over the game**: it is not front, so no wheel, furigana or marks, and the shortcut does nothing there (`neverFront`), not even read it once. Changing the answer is in Settings › Games and apps.
+
 ## Settings, sounds and translation
 
 - **Settings pages are built from `ui/SettingsKit.kt`**: rows (`Card`, `SettingText`, `Plain`) go in a `Group("Title")`; on/off is `OnOff` (a switch), a few options `Choice` (a segmented row), numbers `Stepper`. Names are a few words and details a short phrase, never a sentence; anything longer is a `Hint` under the group, or left out. A new page gets an entry in `SETTINGS_GROUPS` with its icon.

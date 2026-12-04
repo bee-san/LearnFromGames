@@ -13,9 +13,9 @@ object GameWelcome {
     /**
      * Whether LFG should show the first-time screen for [game] right now.
      *
-     * Existing games saved before this screen existed start with `welcomed = false`,
-     * so they get asked once too. The tutorial ([ownPackage]) and games already set
-     * to Never or On demand are skipped. Steam launchers with Steam configured wait
+     * Games known before this screen came, with lines kept, are counted as answered
+     * by the database's migration 10 to 11 and are not asked. The tutorial ([ownPackage]),
+     * ordinary apps, and games already set to Never or On demand are skipped. Steam launchers with Steam configured wait
      * until Steam names a game, and emulators wait briefly while their configured
      * naming source finishes its first read.
      */
@@ -30,7 +30,7 @@ object GameWelcome {
     ): Boolean {
         if (!setupDone || alreadyOpen || snoozed) return false
         if (game.packageName == ownPackage) return false
-        if (game.welcomed) return false
+        if (game.welcomed || game.app) return false
         if (game.reading == Game.READ_OFF || game.reading == Game.READ_ON_DEMAND) return false
         if (game.detected.isEmpty()) {
             if (hasSteamConfigured) return false
