@@ -164,7 +164,9 @@ object EntryHtml {
             append("</div>")
         }
         if (entry.path.isNotEmpty()) append("<div class=\"lfg-path\">").append(escape(entry.path)).append("</div>")
-        for ((dictionary, glossaries) in entry.glossaries.groupBy { it.dictionary }) {
+        // In a list a meaning is tapped to pick it for the card ([STATE_SCRIPT]'s lfgPick): its place among the glossaries.
+        val meanings = if (index != null) entry.meanings.toSet() else emptySet()
+        for ((dictionary, glossaries) in entry.glossaries.withIndex().groupBy { it.value.dictionary }) {
             append("<div class=\"lfg-dict\" data-dictionary=\"").append(escape(dictionary)).append("\">")
             if (index != null) {
                 // In a list the dictionary's name folds it away, in every entry, and unfolds it ([STATE_SCRIPT]'s lfgToggle).
@@ -174,8 +176,9 @@ object EntryHtml {
                 append("<div class=\"lfg-source\">").append(escape(dictionary)).append("</div>")
             }
             append("<ol class=\"lfg-senses\">")
-            for (g in glossaries) {
-                append("<li>")
+            for ((place, g) in glossaries) {
+                if (g in meanings) append("<li data-e=\"").append(index).append("\" data-g=\"").append(place).append("\" onclick=\"lfgPick(this)\">")
+                else append("<li>")
                 val tags = g.definitionTags.split(' ').filter { it.isNotBlank() && it.toIntOrNull() == null }
                 if (tags.isNotEmpty()) {
                     append("<span class=\"lfg-tags\">")
@@ -456,7 +459,14 @@ object EntryHtml {
         "function lfgFold(a){LFG_FOLD=a;lfgFolds();}" +
         "function lfgToggle(h){var n=h.parentNode.dataset.dictionary,i=LFG_FOLD.indexOf(n);if(i>=0)LFG_FOLD.splice(i,1);else LFG_FOLD.push(n);" +
         "lfgFolds();if(window.lfgApp)lfgApp.fold(n,i<0);}" +
+        "function lfgPick(l){if(window.lfgApp)lfgApp.pick(+l.dataset.e,+l.dataset.g);}" +
+        "function lfgPicked(p){var l=document.querySelectorAll('li[data-g]');for(var i=0;i<l.length;i++){" +
+        "var k=l[i].dataset.e+':'+l[i].dataset.g;if(p.indexOf(k)>=0)l[i].setAttribute('data-picked','');else l[i].removeAttribute('data-picked');}}" +
         "function lfgShow(h){document.body.innerHTML=h;lfgFolds();window.scrollTo(0,0);}"
+
+    /** The call that marks the senses picked for each entry's card ([io.github.beesan.lfg.lookup.SensePicks]). */
+    fun pickedScript(picked: Map<Int, Set<Int>>): String =
+        "lfgPicked(" + JsonArray(picked.flatMap { (e, places) -> places.map { JsonPrimitive("$e:$it") } }) + ");"
 
     /** The call that folds the dictionaries named [folded], and unfolds the rest. */
     fun foldScript(folded: Set<String>): String = "lfgFold(" + JsonArray(folded.sorted().map { JsonPrimitive(it) }) + ");"
@@ -542,6 +552,7 @@ body{margin:0;padding:10px 12px 14px;overflow-wrap:anywhere}
 .lfg-dict[data-folded] .lfg-chevron{transform:none}
 .lfg-senses{margin:.3em 0 0;padding-left:1.35em}
 .lfg-senses>li{margin:.15em 0}
+.lfg-senses>li[data-picked]{background:var(--soft);box-shadow:-.6em 0 0 var(--soft),0 0 0 2px var(--accent);border-radius:6px}
 .lfg-senses>li:only-child{list-style:none;margin-left:-1.35em}
 .lfg-tags{margin-right:.35em}
 .lfg-tag{display:inline-block;font-size:.66em;font-weight:700;line-height:1.5;color:#ffffff;background:#6f6f78;border-radius:4px;padding:0 .45em;margin-right:.25em;vertical-align:middle}

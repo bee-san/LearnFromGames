@@ -83,7 +83,11 @@ data class LookupState(
     val controllerMode: Boolean = false,
     /** The headword whose kanji the [entries] are, tapped there; null while they are the word's own. */
     val kanjiFrom: String? = null,
+    /** Senses picked for the card ([SensePicks]), by entry: they hold only for the [entries] they were picked in ([picksOf]). */
+    val picks: Map<Int, Set<Int>> = emptyMap(),
+    val picksOf: List<Entry>? = null,
 ) {
+    val picked: Map<Int, Set<Int>> get() = if (picksOf === entries) picks else emptyMap()
     val entry: Entry? get() = entries.getOrNull(entryIndex)
     val button: CardButton get() = buttons.getOrNull(entryIndex) ?: CardButton.ADD
     val selected: Boolean get() = line in lines.indices
@@ -440,6 +444,22 @@ class LookupController(
         return state.copy(entryIndex = index, spanEnd = end, markEnd = if (selection().wholeWord) end else state.markEnd)
     }
 
+    fun pickSense(link: Int) = pickSense(SensePicks.entryOf(link), SensePicks.placeOf(link))
+
+    /** A tap on a sense of an entry picks it for the card, or lets it go. */
+    fun pickSense(entryIndex: Int, place: Int) = _state.update { s ->
+        val entry = s.entries.getOrNull(entryIndex) ?: return@update s
+        if (place !in SensePicks.choosable(entry)) return@update s
+        s.copy(picks = s.picked + (entryIndex to SensePicks.toggle(s.picked[entryIndex].orEmpty(), place)), picksOf = s.entries)
+    }
+
+    /** L2 and R2: one sense of the controller's entry picked, the one before or after; past either end, none. */
+    fun stepSense(step: Int) = _state.update { s ->
+        val entry = s.entry ?: return@update s
+        val next = SensePicks.step(SensePicks.choosable(entry), s.picked[s.entryIndex].orEmpty(), step)
+        s.copy(picks = s.picked + (s.entryIndex to next), picksOf = s.entries)
+    }
+
     fun nextEntry() = stepEntry(+1)
     fun previousEntry() = stepEntry(-1)
 
@@ -505,6 +525,7 @@ class LookupController(
                     spanEnd = if (kanji || entry.matched.isEmpty()) state.spanEnd else (state.spanStart + entry.matched.length).coerceAtMost(line.text.length),
                     senses = if (kanji) KanjiEntry.senses(entry) else entry.senses(),
                     dictionaries = if (kanji) emptyList() else sensesByDictionary(entry),
+                    selected = if (kanji) emptyList() else SensePicks.senses(entry, state.picked[index].orEmpty()),
                     pitchPositions = Pronunciation.accents(entry).map { it.position },
                     pitchCategories = Pronunciation.categories(entry),
                     frequencyRank = Pronunciation.frequencyRank(entry),
