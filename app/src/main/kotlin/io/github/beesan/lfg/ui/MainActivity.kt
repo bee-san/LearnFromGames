@@ -270,7 +270,7 @@ class MainActivity : ComponentActivity() {
             // A line's page opened from over a game to ask about the line goes back to the game's lines.
             // In set-up, back is the question before.
             BackHandler(enabled = page == Page.HOME && settingUp && SetupFlow.previous(step, steps) != null) { SetupFlow.previous(step, steps)?.let(::goTo) }
-            BackHandler(enabled = page != Page.HOME) { if ((page == Page.LINE && askFromGame) || (page == Page.RECAP && recapFromGame) || (page == Page.DIARY_WRITE && noteFromGame)) finish() else back() }
+            BackHandler(enabled = page != Page.HOME) { if ((page == Page.LINE && askFromGame) || (page == Page.RECAP && recapFromGame) || (page == Page.ASK && gameAskFromGame) || (page == Page.DIARY_WRITE && noteFromGame)) finish() else back() }
 
             ClickSounds(prefs.buttonSounds) { Box(Modifier.fillMaxSize().background(Lfg.Bg).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
                 val frame = Modifier.widthIn(max = 980.dp).padding(horizontal = 24.dp, vertical = 20.dp)
@@ -385,7 +385,8 @@ class MainActivity : ComponentActivity() {
                             onAsk = model::ask,
                             onTurnOn = { model.updatePrefs { it.copy(ask = true) } },
                             onKey = { page = Page.TRANSLATION },
-                            onBack = ::back,
+                            askNow = gameAskFromGame,
+                            onBack = { if (gameAskFromGame) finish() else back() },
                         )
                         page == Page.RECAP -> RecapScreen(
                             state = recap,
@@ -884,6 +885,7 @@ class MainActivity : ComponentActivity() {
     /** A line's page was opened from over a game to write a question on: leaving it goes back to the game's lines. */
     internal var askFromGame by mutableStateOf(false)
     internal var recapFromGame by mutableStateOf(false)
+    internal var gameAskFromGame by mutableStateOf(false)
 
     /**
      * The service hears every press as the answer to "Pick your LFG button" only while this page has the
@@ -914,6 +916,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_LINE = "line"
         /** A question to be written about a game's recap, from over a game: [EXTRA_GAME] is the game's id, [EXTRA_RECAP_TEXT] any current recap text. */
         const val ACTION_ASK_RECAP = "io.github.beesan.lfg.action.ASK_RECAP"
+        /** A question to be written about a game, from the wheel over it on a two-screen handheld: [EXTRA_GAME] is the game's id. */
+        const val ACTION_ASK_GAME = "io.github.beesan.lfg.action.ASK_GAME"
         const val EXTRA_RECAP_TEXT = "recap_text"
         /**
          * One of the app's pages, opened from the wheel over a game: [EXTRA_PAGE] is one of the PAGE_ names,

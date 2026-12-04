@@ -109,6 +109,7 @@ internal fun MainActivity.take(intent: Intent?) {
     }
     askFromGame = false
     recapFromGame = false
+    gameAskFromGame = false
     if (intent?.action == MainActivity.ACTION_ASK_LINE) {
         model.askFromGame(intent.getStringExtra(MainActivity.EXTRA_LINE)) { found ->
             askFromGame = found
@@ -119,6 +120,12 @@ internal fun MainActivity.take(intent: Intent?) {
         model.askRecapFromGame(intent.getStringExtra(MainActivity.EXTRA_GAME), intent.getStringExtra(MainActivity.EXTRA_RECAP_TEXT))
         recapFromGame = true
         requested.value = Page.RECAP
+    }
+    if (intent?.action == MainActivity.ACTION_ASK_GAME) {
+        val game = intent.getStringExtra(MainActivity.EXTRA_GAME)?.takeIf { it.isNotBlank() }
+        if (game != null) model.askGame(game) else model.openAsk()
+        gameAskFromGame = true
+        requested.value = Page.ASK
     }
     noteFromGame = intent?.action == MainActivity.ACTION_NOTE
     if (noteFromGame) {

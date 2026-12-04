@@ -141,7 +141,8 @@ fun RecapScreen(
                 Text(state.currentRecap, color = Lfg.Text, fontSize = 16.sp, lineHeight = 25.sp)
             }
 
-            if (hasKey && game != null && (recap != null || !state.currentRecap.isNullOrBlank() || state.talk.turns.isNotEmpty())) {
+            // Opened from over a game to ask, the box is there even before a recap is written: the question needs none.
+            if (hasKey && game != null && (askNow || recap != null || !state.currentRecap.isNullOrBlank() || state.talk.turns.isNotEmpty())) {
                 HorizontalDivider(color = Lfg.Border, modifier = Modifier.padding(top = 8.dp))
                 RecapTalk(state, onAsk, onClearTalk, askNow)
             }
