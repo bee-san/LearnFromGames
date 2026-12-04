@@ -79,4 +79,15 @@ class CardDefinitionTest {
         assertEquals("light", values[1].substringBefore("<br>"))
         assertEquals("<div class=\"names\">Okabe Rintarou (main character)</div>", values[2])
     }
+
+    @Test
+    fun aFieldGivenADictionaryHoldsItsEntryAloneOrNothing() {
+        val fields = listOf("Expression", "ExpressionReading", "Sentence", "MainDefinition", "Glossary")
+        val given = mapOf("MainDefinition" to "大辞林")
+        val values = fields.zip(NoteTypes.fill(Family.LAPIS, fields, content(other, jitendex, daijirin), dictionaryFields = given).toList()).toMap()
+        assertEquals("光ること", values["MainDefinition"])
+        assertEquals("光", values["Expression"])
+        val without = fields.zip(NoteTypes.fill(Family.LAPIS, fields, content(other, jitendex), dictionaryFields = given).toList()).toMap()
+        assertEquals("", without["MainDefinition"])
+    }
 }

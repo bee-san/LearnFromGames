@@ -116,6 +116,7 @@ object SettingsIndex {
             setting("Note type", "Pick any AnkiDroid note type for your cards", "model template fields custom kiku lapis senren basic sentence translation")
             setting("Deck", "Pick which AnkiDroid deck cards go to", "flashcards deck custom")
             setting("Field mapping", "Choose which field each part of a card goes into", "map fields custom expression sentence picture audio glossary")
+            setting("One dictionary in a field", "A field that holds one dictionary's entry alone", "single glossary dictionary field main definition")
             setting("Find automatically", "Looks for a Kiku, Lapis or Senren note type and the deck with most of its notes", "find again detect search refresh")
             setting("Highlight known words", "Marks words in the game's text by their Anki card or your list", "known words highlight mark colour color overlay")
             setting("Check all AnkiDroid decks", "Known words checks any deck or note type", "look in all of anki known words mature learning colour every all decks note types")

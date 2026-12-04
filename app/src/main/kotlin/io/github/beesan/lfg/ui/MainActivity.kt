@@ -609,6 +609,8 @@ class MainActivity : ComponentActivity() {
                         page == Page.ANKI_FIELDS -> AnkiFieldsScreen(
                             target = setup.ankiTarget,
                             onSetField = model::setAnkiField,
+                            dictionaries = (dictionary as? io.github.beesan.lfg.dict.DictState.Ready)?.dictionaries.orEmpty().filter { it.terms > 0 }.map { it.title },
+                            onSetDictionary = model::setAnkiDictionaryField,
                             onReset = model::resetAnkiMapping,
                             onBack = ::back,
                         )

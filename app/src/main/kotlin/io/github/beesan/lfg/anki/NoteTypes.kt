@@ -212,6 +212,21 @@ object NoteTypes {
         translation: String = "",
         /** Optional `Slot.name -> fieldName` override; when empty on a built-in family, uses that family's standard fields. */
         mapping: Map<String, String> = emptyMap(),
+        /** Fields given one dictionary each (`fieldName -> dictionary title`): Yomitan's {single-glossary-…}. */
+        dictionaryFields: Map<String, String> = emptyMap(),
+    ): Array<String> {
+        val bySlot = fillSlots(family, fields, content, pictureHtml, wordAudio, explained, translation, mapping)
+        if (dictionaryFields.isEmpty()) return bySlot
+        return fields.mapIndexed { i, field ->
+            val title = dictionaryFields[field] ?: return@mapIndexed bySlot[i]
+            // That dictionary's entry alone, and nothing when it has none: whatever it is marked on cards.
+            definitionHtml(content.dictionaries.filter { it.dictionary == title }.flatMap { it.senses })
+        }.toTypedArray()
+    }
+
+    private fun fillSlots(
+        family: Family, fields: List<String>, content: CardContent, pictureHtml: String, wordAudio: String,
+        explained: String, translation: String, mapping: Map<String, String>,
     ): Array<String> {
         val split = CardDefinition.of(content)
         val definition = definitionHtml(split.main)
