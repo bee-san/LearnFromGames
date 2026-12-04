@@ -164,6 +164,9 @@ fun AnkiFieldsScreen(
     onSetField: (Slot, String?) -> Unit,
     onReset: () -> Unit,
     onBack: () -> Unit,
+    /** The dictionaries a field can be given, by title. */
+    dictionaries: List<String> = emptyList(),
+    onSetDictionary: (String, String?) -> Unit = { _, _ -> },
 ) = Page("Field mapping", onBack, actions = {
     if (target != null) LfgButton("Reset", onReset)
 }) {
@@ -226,4 +229,33 @@ fun AnkiFieldsScreen(
             }
         }
     }
+    if (dictionaries.isEmpty()) return@Page
+    var givingTo by rememberSaveable { mutableStateOf<String?>(null) }
+    Group("One dictionary in a field") {
+        target.fields.forEach { field ->
+            val current = target.dictionaryFields[field]
+            val open = givingTo == field
+            Card(field, if (current == null) "As mapped above" else "Only this dictionary") {
+                LfgButton(current ?: "None", { givingTo = if (open) null else field }, primary = open, compact = true)
+            }
+            if (open) {
+                Plain {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (listOf<String?>(null) + dictionaries).forEach { title ->
+                            LfgButton(
+                                title ?: "None",
+                                {
+                                    onSetDictionary(field, title)
+                                    givingTo = null
+                                },
+                                primary = current == title,
+                                compact = true,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Hint("A field given a dictionary holds its entry alone, or nothing when it has none.")
 }

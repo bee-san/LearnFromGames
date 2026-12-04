@@ -312,11 +312,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _setup.update { it.copy(ankiTarget = chosen, ankiError = null) }
     }
 
+    /** Gives a field of the note type one dictionary's entry alone, or takes it back when [title] is null. */
+    fun setAnkiDictionaryField(field: String, title: String?) {
+        val current = app.anki.target ?: return
+        val next = LinkedHashMap(current.dictionaryFields)
+        if (title == null) next.remove(field) else next[field] = title
+        val chosen = current.copy(dictionaryFields = next, custom = true)
+        app.anki.saveTarget(chosen)
+        _setup.update { it.copy(ankiTarget = chosen, ankiError = null) }
+    }
+
     /** Resets field mappings for the current note type back to its defaults. */
     fun resetAnkiMapping() {
         val current = app.anki.target ?: return
         val next = if (current.family == Family.CUSTOM) NoteTypes.defaultMapping(Family.CUSTOM, current.fields) else emptyMap()
-        val chosen = current.copy(mapping = next)
+        val chosen = current.copy(mapping = next, dictionaryFields = emptyMap())
         app.anki.saveTarget(chosen)
         _setup.update { it.copy(ankiTarget = chosen, ankiError = null) }
     }

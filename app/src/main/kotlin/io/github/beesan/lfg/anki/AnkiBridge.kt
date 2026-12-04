@@ -30,6 +30,8 @@ data class AnkiTarget(
     val mapping: Map<String, String> = emptyMap(),
     /** True when the user explicitly chose the note type, deck or field mapping (never auto-replaced). */
     val custom: Boolean = false,
+    /** Fields that take one dictionary's entry alone, `fieldName -> dictionary title`; it wins over [mapping] there. */
+    val dictionaryFields: Map<String, String> = emptyMap(),
 )
 
 /** One note type installed in AnkiDroid, for the Settings › Anki picker. */

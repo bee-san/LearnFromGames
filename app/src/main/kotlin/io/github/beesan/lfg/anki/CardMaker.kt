@@ -155,7 +155,7 @@ class CardMaker(
         }
         val line = db.lines().byId(card.lineId)
         val translation = line?.translation.orEmpty()
-        val fields = NoteTypes.fill(target.family, target.fields, content, pictureHtml, soundTag, explained(card.lineId), translation, target.mapping)
+        val fields = NoteTypes.fill(target.family, target.fields, content, pictureHtml, soundTag, explained(card.lineId), translation, target.mapping, target.dictionaryFields)
         // The game's name as it is now: a card that waited for AnkiDroid may have outlasted a rename.
         val gameName = line?.gameName ?: content.gameName
         val noteId = anki.addNote(target, fields, setOfNotNull("LFG", NoteTypes.gameTag(gameName), "Kanji".takeIf { content.kanji }))
