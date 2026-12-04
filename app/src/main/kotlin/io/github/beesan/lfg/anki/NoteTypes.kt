@@ -79,7 +79,11 @@ object NoteTypes {
     const val OWN_DECK = "LFG"
     val OWN_FIELDS = listOf(
         "Expression", "ExpressionReading", "MainDefinition", "Sentence", "Picture", "SentenceAudio", "Glossary", "MiscInfo",
+        "SentenceTranslation",
     )
+
+    /** What makes a note type called LFG the app's own: the fields it had before SentenceTranslation, so an older one is still used, not made again. */
+    val OWN_CORE = OWN_FIELDS - "SentenceTranslation"
 
     private val KIKU_LAPIS = mapOf(
         "Expression" to Slot.EXPRESSION, "ExpressionReading" to Slot.READING, "ExpressionFurigana" to Slot.FURIGANA,
@@ -355,6 +359,7 @@ object NoteTypes {
 <div class="reading" lang="ja">{{ExpressionReading}}</div>
 <hr id="answer">
 <div class="sentence" lang="ja">{{Sentence}}</div>
+{{#SentenceTranslation}}<div class="translation">{{SentenceTranslation}}</div>{{/SentenceTranslation}}
 <div class="definition">{{MainDefinition}}</div>
 {{#Glossary}}<div class="definition">{{Glossary}}</div>{{/Glossary}}
 {{#SentenceAudio}}<div>{{SentenceAudio}}</div>{{/SentenceAudio}}
@@ -366,6 +371,7 @@ object NoteTypes {
 .word { font-size: 44px; font-weight: 650; line-height: 1.2; }
 .reading { color: #aaa8b2; }
 .sentence b { color: #b1a5ee; }
+.translation { color: #aaa8b2; font-size: 15px; }
 .definition { text-align: left; display: inline-block; max-width: 34em; }
 .picture img { max-width: 100%; max-height: 50vh; }
 .misc { color: #aaa8b2; font-size: 12px; text-align: left; display: inline-block; max-width: 44em; }

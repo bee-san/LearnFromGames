@@ -103,6 +103,15 @@ class NoteTypesTest {
     }
 
     @Test
+    fun theAppsOwnNoteTypeKeepsTheLinesTranslation() {
+        val filled = NoteTypes.fill(Family.OWN, NoteTypes.OWN_FIELDS, content, translation = "I saw a strange light.")
+        assertEquals("I saw a strange light.", filled[NoteTypes.OWN_FIELDS.indexOf("SentenceTranslation")])
+        assertEquals(NoteTypes.OWN_FIELDS.indexOf("SentenceTranslation"), NoteTypes.translationField(Family.OWN, NoteTypes.OWN_FIELDS))
+        // One made before it had the field is still the app's own, with nowhere to put it.
+        assertNull(NoteTypes.translationField(Family.OWN, NoteTypes.OWN_CORE))
+    }
+
+    @Test
     fun aNoteTypeWithOnlyAGlossaryFieldStillGetsTheDefinition() {
         val fields = listOf("word", "reading", "sentence", "glossary")
         val byName = fields.zip(NoteTypes.fill(Family.SENREN, fields, content.copy(senses = listOf("light"))).toList()).toMap()
