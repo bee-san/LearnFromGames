@@ -33,6 +33,7 @@ import io.github.beesan.lfg.core.DialogueBox
 import io.github.beesan.lfg.core.GameStats
 import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.ReadingStats
+import io.github.beesan.lfg.core.SearchHistory
 import io.github.beesan.lfg.data.Game
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.data.LineStore
@@ -606,6 +607,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Bumped each time Search is opened from the wheel, so the page starts empty even if it was left open. */
     val searchFresh = MutableStateFlow(0)
+
+    /** The words last looked up on Search in the language being learnt, newest first. */
+    val searchHistory = MutableStateFlow(readSearchHistory())
+
+    private fun searchHistoryKey() = "search_history." + app.settings.prefs.value.learning.tag
+
+    private fun readSearchHistory(): List<String> = SearchHistory.read(ui.getString(searchHistoryKey(), null))
+
+    /** Search's list, read again for the language being learnt now. */
+    fun refreshSearchHistory() {
+        searchHistory.value = readSearchHistory()
+    }
+
+    /** [word] was looked up on Search: it goes first in the list. */
+    fun rememberSearch(word: String) {
+        val next = SearchHistory.add(readSearchHistory(), word)
+        ui.edit().putString(searchHistoryKey(), SearchHistory.write(next)).apply()
+        searchHistory.value = next
+    }
+
+    fun clearSearchHistory() {
+        ui.edit().remove(searchHistoryKey()).apply()
+        searchHistory.value = emptyList()
+    }
 
     fun updatePrefs(change: (Prefs) -> Prefs) = app.settings.update(change)
 

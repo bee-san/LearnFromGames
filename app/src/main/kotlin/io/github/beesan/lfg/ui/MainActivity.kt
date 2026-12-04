@@ -679,6 +679,10 @@ class MainActivity : ComponentActivity() {
                             },
                             onBack = ::back,
                             fresh = model.searchFresh.collectAsStateWithLifecycle().value,
+                            history = model.searchHistory.collectAsStateWithLifecycle().value,
+                            onRemember = model::rememberSearch,
+                            onClearHistory = model::clearSearchHistory,
+                            onOpen = model::refreshSearchHistory,
                         )
                         page == Page.RECOGNITION -> RecognitionScreen(
                             reader, ScreenAi.available(), { model.downloadScreenAi() }, prefs.interfaceApart, model::setInterfaceApart,
