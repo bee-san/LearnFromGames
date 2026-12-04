@@ -506,6 +506,7 @@ class MainActivity : ComponentActivity() {
                                     EntryLink.NOTE -> Unit
                                     EntryLink.KANJI -> model.lineLookup.lookUpKanji(index)
                                     EntryLink.BACK -> model.lineLookup.backToWord()
+                                    EntryLink.SENSE -> model.lineLookup.pickSense(index)
                                 }
                             },
                             translation = translation,
@@ -679,6 +680,7 @@ class MainActivity : ComponentActivity() {
                                     EntryLink.AUDIO -> model.lineLookup.playAudio(index)
                                     EntryLink.KANJI -> model.lineLookup.lookUpKanji(index)
                                     EntryLink.BACK -> model.lineLookup.backToWord()
+                                    EntryLink.SENSE -> model.lineLookup.pickSense(index)
                                     else -> Unit
                                 }
                             },

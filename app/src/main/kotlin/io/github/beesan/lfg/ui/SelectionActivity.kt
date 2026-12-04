@@ -145,6 +145,7 @@ class SelectionActivity : ComponentActivity() {
                             EntryLink.AUDIO -> controller.playAudio(index)
                             EntryLink.KANJI -> controller.lookUpKanji(index)
                             EntryLink.BACK -> controller.backToWord()
+                            EntryLink.SENSE -> controller.pickSense(index)
                             // Not shown here: a note belongs to a game's line.
                             EntryLink.NOTE -> Unit
                         }

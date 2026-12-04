@@ -65,6 +65,15 @@ data class CardDefinition(
 ) {
     companion object {
         fun of(content: CardContent): CardDefinition {
+            val split = unpicked(content)
+            if (content.selected.isEmpty()) return split
+            // What was picked is the definition, and the glossary has the whole entry: the names stay where they were.
+            val whole = if (content.dictionaries.isEmpty()) content.senses
+            else content.dictionaries.filter { DictionaryKind.of(it.kind).let { k -> k != DictionaryKind.OFF && k != DictionaryKind.NAMES } }.flatMap { it.senses }
+            return split.copy(main = content.selected, rest = whole.ifEmpty { split.main }, names = if (whole.isEmpty()) emptyList() else split.names)
+        }
+
+        private fun unpicked(content: CardContent): CardDefinition {
             val all = content.dictionaries
             if (all.isEmpty()) return CardDefinition(content.senses, null, emptyList(), emptyList())
             val kept = all.filter { DictionaryKind.of(it.kind) != DictionaryKind.OFF && it.senses.isNotEmpty() }

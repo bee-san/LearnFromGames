@@ -108,6 +108,7 @@ internal fun OverlayHost.onEntryLink(link: EntryLink, index: Int) {
         EntryLink.NOTE -> startNote(index)
         EntryLink.KANJI -> controller.lookUpKanji(index)
         EntryLink.BACK -> controller.backToWord()
+        EntryLink.SENSE -> controller.pickSense(index)
     }
 }
 
@@ -167,7 +168,7 @@ internal fun OverlayHost.endNote() {
 }
 
 internal fun OverlayHost.showEntries(view: EntryWebView, state: LookupState) =
-    view.showList(state.entries, styles(), state.buttons.map { it.htmlState() }, state.entryIndex, state.message, Ink.palette, back = state.kanjiFrom)
+    view.showList(state.entries, styles(), state.buttons.map { it.htmlState() }, state.entryIndex, state.message, Ink.palette, back = state.kanjiFrom, picked = state.picked)
 
 /** Invisible. A tap inside lands on a character; taps anywhere else never reach it. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")

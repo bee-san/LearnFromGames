@@ -19,14 +19,16 @@ import io.github.beesan.lfg.dict.EntryHtml
 import io.github.beesan.lfg.dict.FoldedDictionaries
 import io.github.beesan.lfg.lookup.CardButton
 import io.github.beesan.lfg.lookup.LookupState
+import io.github.beesan.lfg.lookup.SensePicks
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.ByteArrayInputStream
 
 /**
  * What a button in the list of entries asks for, with the entry's place in the list;
  * for [KANJI], the tapped kanji's code point instead. [BACK] goes from a kanji's entry back to the word's.
+ * [SENSE] is a sense tapped to pick it for the card, the entry and the sense in one number ([SensePicks.link]).
  */
-enum class EntryLink { CARD, AUDIO, NOTE, KANJI, BACK }
+enum class EntryLink { CARD, AUDIO, NOTE, KANJI, BACK, SENSE }
 
 /** A card button's state as the entry page's script names it. */
 fun CardButton.htmlState() = when (this) {
@@ -106,6 +108,12 @@ class EntryWebView(
                 object {
                     @android.webkit.JavascriptInterface
                     fun fold(dictionary: String, folded: Boolean) = FoldedDictionaries.set(context, dictionary, folded)
+
+                    // Called off the main thread.
+                    @android.webkit.JavascriptInterface
+                    fun pick(entry: Int, place: Int) {
+                        post { onLink?.invoke(EntryLink.SENSE, SensePicks.link(entry, place)) }
+                    }
                 },
                 "lfgApp",
             )
@@ -165,7 +173,7 @@ class EntryWebView(
      */
     fun showList(
         entries: List<Entry>, styles: List<EntryHtml.Style>, states: List<String>, current: Int, message: String?, palette: Palette,
-        notes: Boolean = true, back: String? = null,
+        notes: Boolean = true, back: String? = null, picked: Map<Int, Set<Int>> = emptyMap(),
     ) {
         ground(palette)
         val scroll = entries === listed && current != listedCurrent
@@ -178,7 +186,7 @@ class EntryWebView(
         }
         val head = Perf.measure("entry.head") { EntryHtml.listHead(styles, palette, glass) }
         val body = Perf.measure("entry.html") { EntryHtml.listBody(entries, notes, back) { audio?.has(it) == true } }
-        val state = EntryHtml.foldScript(FoldedDictionaries.get(context)) + "lfgState([" + states.joinToString(",") { "'$it'" } + "],$current,$scroll)"
+        val state = EntryHtml.foldScript(FoldedDictionaries.get(context)) + EntryHtml.pickedScript(picked) + "lfgState([" + states.joinToString(",") { "'$it'" } + "],$current,$scroll)"
         val script = when {
             head != listHead -> {
                 // New styles or colours: the whole page, once.
@@ -300,7 +308,7 @@ fun EntryList(
 ) {
     AndroidView(
         factory = { EntryWebView(it, media, onLink).also { view -> scroller?.view = view } },
-        update = { it.showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, Lfg.palette, notes, back = state.kanjiFrom) },
+        update = { it.showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, Lfg.palette, notes, back = state.kanjiFrom, picked = state.picked) },
         modifier = modifier,
     )
 }

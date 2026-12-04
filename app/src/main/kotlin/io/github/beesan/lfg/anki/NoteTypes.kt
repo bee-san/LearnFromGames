@@ -32,6 +32,8 @@ data class CardContent(
     val kanji: Boolean = false,
     /** Each dictionary's senses, in lookup order, with its kind ([DictionaryKind]); empty for a card made before, or a kanji's. */
     val dictionaries: List<DictionarySenses> = emptyList(),
+    /** Senses picked in the entry before the card was made: its main definition, with the whole entry in the glossary. */
+    val selected: List<String> = emptyList(),
     /** The note type and deck the card went to, once it has: a later change of picture or explanation fills its fields, not another type's. */
     val sentTo: AnkiTarget? = null,
 )

@@ -107,6 +107,9 @@ class ControllerInput(
             KeyEvent.KEYCODE_BUTTON_SELECT -> if (!down && !chordActive()) onBox()
             KeyEvent.KEYCODE_BUTTON_L1 -> if (!down && !chordActive()) controller.previousEntry()
             KeyEvent.KEYCODE_BUTTON_R1 -> if (!down && !chordActive()) controller.nextEntry()
+            // A sense at a time picked for the card: the next, or the one before.
+            KeyEvent.KEYCODE_BUTTON_R2 -> if (!down && !chordActive()) controller.stepSense(+1)
+            KeyEvent.KEYCODE_BUTTON_L2 -> if (!down && !chordActive()) controller.stepSense(-1)
             else -> return KeyEvent.isGamepadButton(event.keyCode)
         }
         return true
