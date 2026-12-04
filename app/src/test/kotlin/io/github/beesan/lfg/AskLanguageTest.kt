@@ -3,12 +3,14 @@ package io.github.beesan.lfg
 import io.github.beesan.lfg.ask.Asker
 import io.github.beesan.lfg.ask.Explainer
 import io.github.beesan.lfg.ask.LineAsker
+import io.github.beesan.lfg.ask.PromptContext
 import io.github.beesan.lfg.ask.Recapper
 import io.github.beesan.lfg.ask.Translator
 import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.data.GameLine
 import java.time.ZoneOffset
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -156,5 +158,19 @@ class AskLanguageTest {
         for (language in Language.entries) {
             assertTrue(language.title, Explainer.system("English", language).contains("Leave punctuation out of the parts"))
         }
+    }
+
+    @Test
+    fun translateIsToldTheCastAndTheWordsReadings() = runBlocking {
+        val extra = object : PromptContext {
+            override suspend fun cast(gameId: String, lines: List<String>) = "\n\n<cast>${lines.joinToString("|")}</cast>"
+            override suspend fun words(line: GameLine) = "\n\n<words>${line.lineText}</words>"
+        }
+        assertEquals(
+            Translator.prompt("Quest", listOf("a"), "x") + "\n\n<cast>a|x</cast>\n\n<words>x</words>",
+            Translator.fullPrompt(extra, line("x"), listOf("a"), Language.JAPANESE),
+        )
+        // Told nothing, the prompt is the one pinned above.
+        assertEquals(Translator.prompt("Quest", emptyList(), "x"), Translator.fullPrompt(PromptContext.None, line("x"), emptyList(), Language.JAPANESE))
     }
 }
