@@ -47,6 +47,7 @@ enum class Slot(val label: String, val detail: String) {
     GLOSSARY("Glossary", "Full definition list"),
     MONOLINGUAL("Monolingual dictionary", "First monolingual entry"),
     BILINGUAL("Bilingual dictionary", "First bilingual entry"),
+    NAMES("Names dictionary", "Who a name belongs to"),
     SENTENCE("Sentence", "Game line with word highlighted"),
     TRANSLATION("Sentence translation", "The line in your language"),
     PICTURE("Picture", "Screenshot or animated AVIF"),
@@ -103,6 +104,7 @@ object NoteTypes {
         Slot.GLOSSARY to listOf("glossary", "fullglossary", "definitions"),
         Slot.MONOLINGUAL to listOf("monolingualdictionary", "monolingual", "monolingualdefinition"),
         Slot.BILINGUAL to listOf("bilingualdictionary", "bilingual", "bilingualdefinition"),
+        Slot.NAMES to listOf("nameglossary", "namesdictionary", "namedictionary", "names", "character"),
         Slot.SENTENCE to listOf("sentence", "example", "examplesentence", "context"),
         Slot.TRANSLATION to listOf("sentencetranslation", "translation", "sentencemeaning", "sentenceenglish", "englishsentence"),
         Slot.PICTURE to listOf("picture", "image", "screenshot", "img", "snapshot"),
@@ -213,19 +215,25 @@ object NoteTypes {
     ): Array<String> {
         val split = CardDefinition.of(content)
         val definition = definitionHtml(split.main)
+        // Without a field of their own, a name's entries end the glossary, set apart.
+        val namesHaveAField = (mapping.isNotEmpty() || family == Family.CUSTOM) && effectiveMapping(family, fields, mapping)[Slot.NAMES] != null
         fun valueFor(slot: Slot, skipGlossary: Boolean): String = when (slot) {
             Slot.EXPRESSION -> Sentence.escapeHtml(content.expression)
             Slot.READING -> Sentence.escapeHtml(content.reading)
             Slot.FURIGANA -> Sentence.escapeHtml(Sentence.furiganaPlain(content.expression, content.reading))
             Slot.DEFINITION -> definition
             // With dictionaries marked, the main definition is theirs and the glossary the rest: both are filled.
-            Slot.GLOSSARY -> when {
-                split.rest != null -> definitionHtml(split.rest)
-                skipGlossary -> ""
-                else -> definition
-            }
+            Slot.GLOSSARY -> listOf(
+                when {
+                    split.rest != null -> definitionHtml(split.rest)
+                    skipGlossary -> ""
+                    else -> definition
+                },
+                if (namesHaveAField) "" else namesHtml(split.names),
+            ).filter { it.isNotEmpty() }.joinToString("<br>")
             Slot.MONOLINGUAL -> definitionHtml(split.monolingual)
             Slot.BILINGUAL -> definitionHtml(split.bilingual)
+            Slot.NAMES -> namesHtml(split.names)
             Slot.SENTENCE -> if (family == Family.SENREN) {
                 "<span class=\"group\">" + Sentence.mark(
                     content.sentence, content.spanStart, content.spanEnd, "<span class=\"highlight\">", "</span>",
@@ -307,6 +315,9 @@ object NoteTypes {
     /** Which field of the note type takes the sentence's sound, if it has one. */
     fun audioField(family: Family, fields: List<String>, mapping: Map<String, String> = emptyMap()): Int? =
         slotIndex(family, fields, mapping, Slot.AUDIO)
+
+    /** The names dictionaries' entry, marked so a card's style can set it apart. */
+    fun namesHtml(senses: List<String>): String = if (senses.isEmpty()) "" else "<div class=\"names\">${definitionHtml(senses)}</div>"
 
     fun definitionHtml(senses: List<String>): String = when (senses.size) {
         0 -> ""

@@ -113,7 +113,7 @@ fun DictionariesScreen(
             }
         }
     }
-    if (list.any { it.terms > 0 }) Hint("On a card, the first monolingual and bilingual dictionary with the word make the main definition")
+    if (list.any { it.terms > 0 }) Hint("On a card, the first monolingual and bilingual dictionary with the word make the main definition. Names go last, apart")
     Group("Options") {
         val kanjiChoices = if (japanese) list.filter { it.terms > 0 } else emptyList()
         if (kanjiChoices.isNotEmpty()) {

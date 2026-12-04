@@ -107,7 +107,9 @@ class DictionaryRepository(
         }
     } ?: emptyMap()
 
-    fun kindOf(title: String): DictionaryKind = _kinds.value[title] ?: DictionaryKind.defaultFor(title)
+    fun kindOf(title: String): DictionaryKind = _kinds.value[title]
+        // A visual novel's cast, built by LFG, is always names.
+        ?: if (everything().any { it.title == title && it.vndb != null }) DictionaryKind.NAMES else DictionaryKind.defaultFor(title)
 
     /** [title] is [kind] on cards from now on. */
     fun setKind(title: String, kind: DictionaryKind) {
