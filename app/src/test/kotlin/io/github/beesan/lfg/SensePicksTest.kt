@@ -9,6 +9,7 @@ import io.github.beesan.lfg.dict.EntryHtml
 import io.github.beesan.lfg.dict.Glossary
 import io.github.beesan.lfg.lookup.SensePicks
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,13 +29,24 @@ class SensePicksTest {
     @Test
     fun onlyMeaningsArePickedAndThePadStepsOneAtATime() {
         assertEquals(listOf(1, 2, 4), SensePicks.choosable(entry))
-        val all = SensePicks.choosable(entry)
-        assertEquals(setOf(1), SensePicks.step(all, emptySet(), +1))
-        assertEquals(setOf(2), SensePicks.step(all, setOf(1), +1))
-        assertEquals(setOf(4), SensePicks.step(all, emptySet(), -1))
-        // Past either end, nothing is picked.
-        assertEquals(emptySet<Int>(), SensePicks.step(all, setOf(4), +1))
-        assertEquals(emptySet<Int>(), SensePicks.step(all, setOf(1), -1))
+        // The pad stops at each dictionary's name, then its meanings: A on a name folds it away or opens it.
+        val name = { dictionary: String -> SensePicks.Stop.Name(dictionary) }
+        val sense = { place: Int -> SensePicks.Stop.Sense(place) }
+        val all = SensePicks.stops(entry)
+        assertEquals(listOf(name("JMdict"), sense(1), sense(2), name(Entry.MY_NOTES), name("大辞林"), sense(4)), all)
+        assertEquals(name("JMdict"), SensePicks.step(all, null, +1))
+        assertEquals(sense(1), SensePicks.step(all, name("JMdict"), +1))
+        assertEquals(name(Entry.MY_NOTES), SensePicks.step(all, sense(2), +1))
+        assertEquals(sense(4), SensePicks.step(all, null, -1))
+        // Past either end, nothing.
+        assertNull(SensePicks.step(all, sense(4), +1))
+        assertNull(SensePicks.step(all, name("JMdict"), -1))
+        // A dictionary folded away is its name alone: its meanings are out of sight, and not stopped at.
+        val folded = SensePicks.stops(entry, setOf("JMdict"))
+        assertEquals(listOf(name("JMdict"), name(Entry.MY_NOTES), name("大辞林"), sense(4)), folded)
+        assertEquals(name(Entry.MY_NOTES), SensePicks.step(folded, name("JMdict"), +1))
+        // A sense picked in a dictionary since folded away is no stop: the pad starts again from an end.
+        assertEquals(name("JMdict"), SensePicks.step(folded, sense(1), +1))
         assertEquals(setOf(1, 4), SensePicks.toggle(setOf(1), 4))
         assertEquals(setOf(4), SensePicks.toggle(setOf(1, 4), 1))
         assertEquals(listOf("light", "光ること"), SensePicks.senses(entry, setOf(4, 1)))
@@ -49,6 +61,10 @@ class SensePicksTest {
         assertTrue(html.contains("data-e=\"0\" data-g=\"2\" onclick=\"lfgPick(this)\""))
         assertTrue(!html.contains("data-g=\"0\"") && !html.contains("data-g=\"3\""))
         assertEquals("lfgPicked([\"0:1\",\"2:4\"]);", EntryHtml.pickedScript(mapOf(0 to setOf(1), 2 to setOf(4))))
+        // Where the pad is: a dictionary's name, or the one sense picked; several picked by touch are no place.
+        assertEquals("lfgAt(1,\"大辞林\",-1);", EntryHtml.atScript(1, "大辞林", emptySet()))
+        assertEquals("lfgAt(0,null,4);", EntryHtml.atScript(0, null, setOf(4)))
+        assertEquals("lfgAt(0,null,-1);", EntryHtml.atScript(0, null, setOf(1, 4)))
     }
 
     @Test

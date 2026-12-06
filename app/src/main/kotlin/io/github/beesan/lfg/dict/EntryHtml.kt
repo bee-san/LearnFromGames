@@ -515,7 +515,8 @@ object EntryHtml {
      * scrolls to it when asked. `lfgFold(names)` folds those dictionaries
      * away in every entry, leaving their names; a tap on a name (`lfgToggle`)
      * folds or unfolds it and tells the app (`lfgApp.fold`), which keeps it for
-     * every list. Dictionary content never carries script: [glossary] keeps
+     * every list. `lfgAt(entry, name, place)` marks the dictionary's name the
+     * pad stopped at ([atScript]). Dictionary content never carries script: [glossary] keeps
      * only [TAGS] and data, style, lang and title attributes, and the one
      * `onclick` it writes itself, on a link to another word.
      */
@@ -533,7 +534,19 @@ object EntryHtml {
         "function lfgPick(l){if(window.lfgApp)lfgApp.pick(+l.dataset.e,+l.dataset.g);}" +
         "function lfgPicked(p){var l=document.querySelectorAll('li[data-g]');for(var i=0;i<l.length;i++){" +
         "var k=l[i].dataset.e+':'+l[i].dataset.g;if(p.indexOf(k)>=0)l[i].setAttribute('data-picked','');else l[i].removeAttribute('data-picked');}}" +
-        "function lfgShow(h){document.body.innerHTML=h;lfgFolds();window.scrollTo(0,0);}"
+        "var LFG_AT='';function lfgAt(e,n,g){var o=document.querySelectorAll('.lfg-fold[data-on]');for(var i=0;i<o.length;i++)o[i].removeAttribute('data-on');" +
+        "var t=null,b=document.getElementById('e'+e);if(b&&n!=null){var d=b.querySelectorAll('.lfg-dict');" +
+        "for(var i=0;i<d.length;i++)if(d[i].dataset.dictionary===n){t=d[i].firstElementChild;break;}if(t)t.setAttribute('data-on','');}" +
+        "else if(b&&g>=0){var l=b.querySelectorAll('li[data-g]');for(var i=0;i<l.length;i++)if(+l[i].dataset.g===g){t=l[i];break;}}" +
+        "var k=t?e+(n!=null?':n:'+n:':g:'+g):'';if(t&&k!==LFG_AT&&t.scrollIntoView)t.scrollIntoView({block:'nearest'});LFG_AT=k;}" +
+        "function lfgShow(h){document.body.innerHTML=h;lfgFolds();LFG_AT='';window.scrollTo(0,0);}"
+
+    /**
+     * The call that marks where the pad is in the controller's [entry] and brings it into sight when it has moved:
+     * the dictionary [name] it stopped at, or with none the one sense [picked] there.
+     */
+    fun atScript(entry: Int, name: String?, picked: Set<Int>): String =
+        "lfgAt($entry," + (name?.let { JsonPrimitive(it).toString() } ?: "null") + "," + (picked.singleOrNull() ?: -1) + ");"
 
     /** The call that marks the senses picked for each entry's card ([io.github.beesan.lfg.lookup.SensePicks]). */
     fun pickedScript(picked: Map<Int, Set<Int>>): String =
@@ -619,6 +632,7 @@ body{margin:0;padding:10px 12px 14px;overflow-wrap:anywhere}
 .lfg-source{display:inline-block;font-size:.68em;font-weight:700;letter-spacing:.02em;line-height:1.65;color:var(--accent);background:var(--soft);border-radius:5px;padding:0 .55em}
 .lfg-fold{display:flex;align-items:center;justify-content:space-between;margin:-7px -10px -4px;padding:7px 10px 4px;min-height:30px;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 .lfg-fold:active{background:var(--soft);border-radius:10px}
+.lfg-fold[data-on]{background:var(--soft);box-shadow:inset 0 0 0 2px var(--accent);border-radius:10px}
 .lfg-chevron{flex:none;width:18px;height:18px;fill:none;stroke:var(--dim);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transform:rotate(180deg)}
 .lfg-dict[data-folded]{padding-bottom:7px}
 .lfg-dict[data-folded]>.lfg-fold{margin-bottom:-7px;padding-bottom:7px}

@@ -107,6 +107,7 @@ internal fun OverlayHost.hintsText(context: Context): String {
         stickWords = prefs().stickWords,
         box = gameInFront && !asking,
         update = state.button == CardButton.IN_ANKI,
+        onName = state.onName != null,
     )
 }
 
@@ -180,7 +181,7 @@ internal fun OverlayHost.endNote() {
 }
 
 internal fun OverlayHost.showEntries(view: EntryWebView, state: LookupState) =
-    view.showList(state.entries, styles(), state.buttons.map { it.htmlState() }, state.entryIndex, state.message, Ink.palette, back = state.backTo, picked = state.picked)
+    view.showList(state.entries, styles(), state.buttons.map { it.htmlState() }, state.entryIndex, state.message, Ink.palette, back = state.backTo, picked = state.picked, onName = state.onName)
 
 /** Invisible. A tap inside lands on a character; taps anywhere else never reach it. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
