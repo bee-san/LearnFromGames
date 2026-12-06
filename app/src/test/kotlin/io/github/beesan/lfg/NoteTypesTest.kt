@@ -179,4 +179,47 @@ class NoteTypesTest {
         assertNull(NoteTypes.translationField(Family.LAPIS, lapis))
         assertEquals("Translation", NoteTypes.defaultMapping(Family.CUSTOM, listOf("Front", "Back", "Translation"))[Slot.TRANSLATION.name])
     }
+
+    @Test
+    fun aCardGivenAnotherLineTakesTheLinesFieldsAndKeepsTheWords() {
+        val kiku = lapis + "SentenceTranslation"
+        fun names(fields: List<String>, places: List<Int>) = places.map { fields[it] }.toSet()
+        assertEquals(
+            setOf("Sentence", "SentenceAudio", "Picture", "MiscInfo", "SentenceTranslation"),
+            names(kiku, NoteTypes.lineFields(Family.KIKU, kiku)),
+        )
+        // A line with no picture leaves the card the one it has; meanings picked for it are its definition.
+        assertEquals(
+            setOf("Sentence", "SentenceAudio", "MiscInfo", "MainDefinition"),
+            names(lapis, NoteTypes.lineFields(Family.LAPIS, lapis, picture = false, definition = true)),
+        )
+        assertEquals(setOf("sentence", "sentenceTranslation", "sentenceAudio", "picture", "miscInfo"), names(senren, NoteTypes.lineFields(Family.SENREN, senren)))
+        // A field of the note type's that the mapping gives to a line's slot, and one given a single dictionary, which keeps what it has.
+        val fields = listOf("Front", "Back", "Example", "Shot", "Daijirin")
+        val mapping = mapOf(Slot.EXPRESSION.name to "Front", Slot.DEFINITION.name to "Back", Slot.SENTENCE.name to "Example", Slot.PICTURE.name to "Shot", Slot.MISC.name to "Daijirin")
+        assertEquals(listOf(2, 3), NoteTypes.lineFields(Family.CUSTOM, fields, mapping, dictionaryFields = mapOf("Daijirin" to "大辞林")))
+        // A field holding the sentence with the word's own things is taken whole, the word's sound with it.
+        val two = listOf("Front", "Back")
+        val onBack = mapOf(Slot.EXPRESSION.name to "Front", Slot.DEFINITION.name to "Back", Slot.SENTENCE.name to "Back", Slot.WORD_AUDIO.name to "Back")
+        assertEquals(listOf(1), NoteTypes.lineFields(Family.CUSTOM, two, onBack))
+        assertEquals(1, NoteTypes.wordAudioField(Family.CUSTOM, two, onBack))
+        assertTrue(NoteTypes.fill(Family.CUSTOM, two, content, wordAudio = "[sound:w.mp3]", mapping = onBack)[1].contains("[sound:w.mp3]"))
+        // What the card takes is what a new card of the line would have there.
+        val fresh = NoteTypes.fill(Family.KIKU, kiku, content, pictureHtml = "<img src=\"new.avif\">", translation = "I saw a light.")
+        val taken = NoteTypes.lineFields(Family.KIKU, kiku).associate { kiku[it] to fresh[it] }
+        assertEquals("森の奥で<b>不思議</b>な光を見たんだ。", taken["Sentence"])
+        assertEquals("<img src=\"new.avif\">", taken["Picture"])
+        assertEquals("I saw a light.", taken["SentenceTranslation"])
+        assertEquals("PPSSPP Gold", taken["MiscInfo"])
+        // Its voice comes after, as a new card's does: until then the field is empty, not the old line's.
+        assertEquals("", taken["SentenceAudio"])
+    }
+
+    @Test
+    fun aCardGivenAnotherLineIsTaggedWithThatLinesGame() {
+        assertEquals(setOf("Kanji", "mine", "LFG", "Game::Steins_Gate"), NoteTypes.tagsAfter(setOf("LFG", "Game::PPSSPP_Gold", "Kanji", "mine"), "Steins Gate"))
+        // A note made elsewhere is the app's too once it quotes a line of its; a game with no name has the bare tag.
+        assertEquals(setOf("yomitan", "LFG", "Game::Steins_Gate"), NoteTypes.tagsAfter(setOf("yomitan", "game::Other", "Game"), "Steins Gate"))
+        assertEquals(setOf("LFG", "Game"), NoteTypes.tagsAfter(emptySet(), " "))
+    }
 }

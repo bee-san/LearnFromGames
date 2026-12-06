@@ -317,6 +317,33 @@ object NoteTypes {
         return active.count { it.value == field } > 1
     }
 
+    /**
+     * Which fields of the note type a card takes from a line it is given in place of the one it had
+     * ([CardMaker.update]), by their places: the sentence's, its translation's, its voice's and the game's; the
+     * picture's when the line has one ([picture]), so a card keeps the picture it has rather than lose it; the
+     * main definition's when meanings were picked for it ([definition]). The rest are the word's and stay as they
+     * are, with whatever was written there by hand; so does a field given one dictionary ([dictionaryFields]).
+     * A field a mapping gives several things (the sentence and the definition both on Back) is taken whole.
+     */
+    fun lineFields(
+        family: Family, fields: List<String>, mapping: Map<String, String> = emptyMap(), dictionaryFields: Map<String, String> = emptyMap(),
+        picture: Boolean = true, definition: Boolean = false,
+    ): List<Int> {
+        val slots = listOfNotNull(Slot.SENTENCE, Slot.TRANSLATION, Slot.AUDIO, Slot.MISC, Slot.PICTURE.takeIf { picture }, Slot.DEFINITION.takeIf { definition })
+        val active = effectiveMapping(family, fields, mapping)
+        return slots.mapNotNull { active[it] }.filter { it !in dictionaryFields }.map { fields.indexOf(it) }.filter { it >= 0 }.distinct().sorted()
+    }
+
+    /**
+     * A note's tags once it quotes a line of [gameName]: that game's tag in place of the game's it had, and the
+     * app's own, which a note made elsewhere now carries too. Every other tag stays.
+     */
+    fun tagsAfter(tags: Set<String>, gameName: String): Set<String> =
+        tags.filterNotTo(LinkedHashSet()) { it.startsWith("Game::", ignoreCase = true) || it.equals("Game", ignoreCase = true) } + OWN_TAG + gameTag(gameName)
+
+    /** The tag of every card the app makes or gives a line. */
+    const val OWN_TAG = "LFG"
+
     /** Which field of the note type takes the game's name and the explanation, if it has one. */
     fun miscField(family: Family, fields: List<String>, mapping: Map<String, String> = emptyMap()): Int? =
         slotIndex(family, fields, mapping, Slot.MISC)
@@ -328,6 +355,10 @@ object NoteTypes {
     /** Whether the note type has a field for the word's own sound. */
     fun hasWordAudioField(family: Family, fields: List<String>, mapping: Map<String, String> = emptyMap()): Boolean =
         slotIndex(family, fields, mapping, Slot.WORD_AUDIO) != null
+
+    /** Which field of the note type takes the word's own sound, if it has one. */
+    fun wordAudioField(family: Family, fields: List<String>, mapping: Map<String, String> = emptyMap()): Int? =
+        slotIndex(family, fields, mapping, Slot.WORD_AUDIO)
 
     /** Which field of the note type takes the picture, if it has one. */
     fun pictureField(family: Family, fields: List<String>, mapping: Map<String, String> = emptyMap()): Int? =

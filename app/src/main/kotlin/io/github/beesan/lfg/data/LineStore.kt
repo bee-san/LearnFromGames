@@ -113,6 +113,13 @@ class LineStore(
         db.lines().setNoteIds(lineId, ids.distinct().joinToString(","), nowMs)
     }
 
+    /** The line is no longer the one [noteId]'s card quotes: the card was given another ([io.github.beesan.lfg.anki.CardMaker.update]). */
+    suspend fun detachNote(lineId: String, noteId: Long, nowMs: Long = System.currentTimeMillis()) {
+        val line = db.lines().byId(lineId) ?: return
+        val ids = line.noteIds.split(',').filter { it.isNotBlank() }
+        if (noteId.toString() in ids) db.lines().setNoteIds(lineId, (ids - noteId.toString()).joinToString(","), nowMs)
+    }
+
     companion object {
         const val SOURCE_OCR = "ocr"
 

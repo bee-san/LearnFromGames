@@ -18,6 +18,7 @@ import io.github.beesan.lfg.App
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.data.Notes
+import io.github.beesan.lfg.lookup.CardButton
 import io.github.beesan.lfg.lookup.LookupState
 import io.github.beesan.lfg.ui.EntryLink
 import io.github.beesan.lfg.ui.EntryWebView
@@ -105,6 +106,7 @@ internal fun OverlayHost.hintsText(context: Context): String {
         wholeWord = prefs().picking.wholeWord,
         stickWords = prefs().stickWords,
         box = gameInFront && !asking,
+        update = state.button == CardButton.IN_ANKI,
     )
 }
 
@@ -117,6 +119,8 @@ internal fun OverlayHost.onEntryLink(link: EntryLink, index: Int) {
         EntryLink.KANJI -> controller.lookUpKanji(index)
         EntryLink.BACK -> controller.backToWord()
         EntryLink.SENSE -> controller.pickSense(index)
+        EntryLink.FIND -> controller.followLink(index)
+        EntryLink.UPDATE -> controller.updateCard(index)
     }
 }
 
@@ -176,7 +180,7 @@ internal fun OverlayHost.endNote() {
 }
 
 internal fun OverlayHost.showEntries(view: EntryWebView, state: LookupState) =
-    view.showList(state.entries, styles(), state.buttons.map { it.htmlState() }, state.entryIndex, state.message, Ink.palette, back = state.kanjiFrom, picked = state.picked)
+    view.showList(state.entries, styles(), state.buttons.map { it.htmlState() }, state.entryIndex, state.message, Ink.palette, back = state.backTo, picked = state.picked)
 
 /** Invisible. A tap inside lands on a character; taps anywhere else never reach it. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")

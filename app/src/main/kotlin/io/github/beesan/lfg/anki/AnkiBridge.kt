@@ -245,6 +245,23 @@ class AnkiBridge(private val context: Context) {
         return api.updateNoteFields(noteId, fields)
     }
 
+    /**
+     * Gives a note that already exists new values for some of its fields ([values], by the field's place), the
+     * rest left as they are, and its tags as [tags] makes them from the ones it has: how a card takes another
+     * line. False when the note has gone or AnkiDroid refuses.
+     */
+    fun updateNote(noteId: Long, values: Map<Int, String>, tags: (Set<String>) -> Set<String>): Boolean {
+        val note = api.getNote(noteId) ?: return false
+        val fields = note.fields ?: return false
+        for ((index, value) in values) if (index in fields.indices) fields[index] = value
+        if (!api.updateNoteFields(noteId, fields)) return false
+        val had = note.tags.orEmpty()
+        val now = tags(had)
+        // The fields are what was asked for; tags that could not be set are not worth failing the card for.
+        if (now != had) runCatching { api.updateNoteTags(noteId, now) }
+        return true
+    }
+
     /** Appends [value] to a field shared with other slots, separated by `<br>` when already non-empty. */
     fun appendField(noteId: Long, index: Int, value: String): Boolean {
         val fields = api.getNote(noteId)?.fields ?: return false

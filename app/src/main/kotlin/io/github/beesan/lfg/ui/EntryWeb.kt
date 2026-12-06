@@ -25,10 +25,12 @@ import java.io.ByteArrayInputStream
 
 /**
  * What a button in the list of entries asks for, with the entry's place in the list;
- * for [KANJI], the tapped kanji's code point instead. [BACK] goes from a kanji's entry back to the word's.
- * [SENSE] is a sense tapped to pick it for the card, the entry and the sense in one number ([SensePicks.link]).
+ * for [KANJI], the tapped kanji's code point instead. [BACK] goes from a kanji's entry, or a linked word's, back to
+ * where it was reached from. [SENSE] is a sense tapped to pick it for the card, the entry and the sense in one
+ * number ([SensePicks.link]); [FIND] a link in a definition to another word, the entry and the word's place among
+ * its links ([EntryHtml.links]) in one number the same way. [UPDATE] puts this line on the card the word already has.
  */
-enum class EntryLink { CARD, AUDIO, NOTE, KANJI, BACK, SENSE }
+enum class EntryLink { CARD, AUDIO, NOTE, KANJI, BACK, SENSE, FIND, UPDATE }
 
 /** A card button's state as the entry page's script names it. */
 fun CardButton.htmlState() = when (this) {
@@ -128,7 +130,7 @@ class EntryWebView(
                 return WebResourceResponse(mime(url), null, ByteArrayInputStream(bytes))
             }
 
-            // Links in a dictionary point at other entries; nothing is ever navigated to.
+            // Nothing is ever navigated to: a button's link, or a dictionary's to another word, is handed to the app.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
                 val handler = onLink
@@ -136,9 +138,17 @@ class EntryWebView(
                     if (url.toString() == EntryHtml.AUDIO_URL) entry?.let { audio?.play(it) }
                     return true
                 }
+                val to = "${url.scheme}://${url.host}"
+                if (to == EntryHtml.FIND_URL) {
+                    // The entry, then the word's place among the entry's links.
+                    val at = url.pathSegments.mapNotNull { it.toIntOrNull() }
+                    if (at.size == 2 && url.pathSegments.size == 2) handler(EntryLink.FIND, SensePicks.link(at[0], at[1]))
+                    return true
+                }
                 val index = url.lastPathSegment?.toIntOrNull() ?: return true
-                when ("${url.scheme}://${url.host}") {
+                when (to) {
                     EntryHtml.CARD_URL -> handler(EntryLink.CARD, index)
+                    EntryHtml.UPDATE_URL -> handler(EntryLink.UPDATE, index)
                     EntryHtml.NOTE_URL -> handler(EntryLink.NOTE, index)
                     EntryHtml.KANJI_URL -> handler(EntryLink.KANJI, index)
                     EntryHtml.BACK_URL -> handler(EntryLink.BACK, index)
@@ -308,7 +318,7 @@ fun EntryList(
 ) {
     AndroidView(
         factory = { EntryWebView(it, media, onLink).also { view -> scroller?.view = view } },
-        update = { it.showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, Lfg.palette, notes, back = state.kanjiFrom, picked = state.picked) },
+        update = { it.showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, Lfg.palette, notes, back = state.backTo, picked = state.picked) },
         modifier = modifier,
     )
 }

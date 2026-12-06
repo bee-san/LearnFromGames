@@ -21,6 +21,18 @@ object EarlierLines {
     }
 }
 
+/** A word a definition's link pointed at, looked up ([LookupController.followLink]). */
+object Linked {
+    /**
+     * Of a lookup of a link's word, the entries that are that word's: those that matched most of it. A lookup also
+     * finds the shorter words its text starts with, which the link did not point at.
+     */
+    fun whole(entries: List<Entry>): List<Entry> {
+        val most = entries.maxOfOrNull { it.matched.length } ?: return emptyList()
+        return entries.filter { it.matched.length == most }
+    }
+}
+
 object SensePicks {
     /** The places that can be picked: meanings, not a word's written forms or the player's own notes. */
     fun choosable(entry: Entry): List<Int> {

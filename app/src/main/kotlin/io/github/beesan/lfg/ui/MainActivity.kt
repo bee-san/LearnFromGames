@@ -271,8 +271,8 @@ class MainActivity : ComponentActivity() {
             // In set-up, back is the question before.
             BackHandler(enabled = page == Page.HOME && settingUp && SetupFlow.previous(step, steps) != null) { SetupFlow.previous(step, steps)?.let(::goTo) }
             BackHandler(enabled = page != Page.HOME) {
-                // From a kanji's entry, B goes back to the word's first, as over a game.
-                if (page == Page.LINE && model.lineLookup.state.value.kanjiFrom != null) {
+                // From a kanji's entry, or a linked word's, B goes back to where it was reached from first, as over a game.
+                if (page == Page.LINE && model.lineLookup.state.value.backTo != null) {
                     model.lineLookup.backToWord()
                     return@BackHandler
                 }
@@ -514,6 +514,8 @@ class MainActivity : ComponentActivity() {
                                     EntryLink.KANJI -> model.lineLookup.lookUpKanji(index)
                                     EntryLink.BACK -> model.lineLookup.backToWord()
                                     EntryLink.SENSE -> model.lineLookup.pickSense(index)
+                                    EntryLink.FIND -> model.lineLookup.followLink(index)
+                                    EntryLink.UPDATE -> model.lineLookup.updateCard(index)
                                 }
                             },
                             translation = translation,
@@ -531,9 +533,10 @@ class MainActivity : ComponentActivity() {
                                 onStep = { forward -> model.lineLookup.move(if (forward) Move.RIGHT else Move.LEFT) },
                                 onCard = { model.lineLookup.addCard() },
                                 onAudio = { model.lineLookup.playAudio() },
-                                // X goes through the headword's kanji, as over a game.
+                                // X goes through the headword's kanji and the words its entry points at, as over a game.
                                 onNote = { model.lineLookup.stepKanji() },
                                 onEntry = { next -> if (next) model.lineLookup.nextEntry() else model.lineLookup.previousEntry() },
+                                onUpdate = { model.lineLookup.updateCard() },
                             ),
                         )
                         page == Page.STATS -> saved.SaveableStateProvider(Page.STATS) {
@@ -689,6 +692,8 @@ class MainActivity : ComponentActivity() {
                                     EntryLink.KANJI -> model.lineLookup.lookUpKanji(index)
                                     EntryLink.BACK -> model.lineLookup.backToWord()
                                     EntryLink.SENSE -> model.lineLookup.pickSense(index)
+                                    EntryLink.FIND -> model.lineLookup.followLink(index)
+                                    EntryLink.UPDATE -> model.lineLookup.updateCard(index)
                                     else -> Unit
                                 }
                             },
