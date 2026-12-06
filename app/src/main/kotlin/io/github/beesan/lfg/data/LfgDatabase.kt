@@ -221,26 +221,34 @@ interface CardDao {
     @Query("UPDATE cards SET audio_name = :name WHERE id = :id")
     suspend fun setAudio(id: Long, name: String)
 
-    /** When each card was made, added or still waiting; a failed one was never made, and the tutorial's is practice. */
-    @Query("SELECT created_at FROM cards WHERE state != 'failed' AND line_id NOT IN (SELECT id FROM game_lines WHERE source = 'practice')")
+    /**
+     * When each card was made, added or still waiting; a failed one was never made, one only given another line
+     * ([Card.STATE_UPDATED]) was made before, and the tutorial's is practice.
+     */
+    @Query("SELECT created_at FROM cards WHERE state NOT IN ('failed', 'updated') AND line_id NOT IN (SELECT id FROM game_lines WHERE source = 'practice')")
     suspend fun madeTimes(): List<Long>
 
     /** Each card made, and the game of the line it was made from. */
-    @Query("SELECT cards.created_at AS madeAt, game_lines.game_id AS gameId FROM cards JOIN game_lines ON game_lines.id = cards.line_id WHERE cards.state != 'failed' AND game_lines.source != 'practice'")
+    @Query("SELECT cards.created_at AS madeAt, game_lines.game_id AS gameId FROM cards JOIN game_lines ON game_lines.id = cards.line_id WHERE cards.state NOT IN ('failed', 'updated') AND game_lines.source != 'practice'")
     fun madeByGame(): Flow<List<GameStats.CardMade>>
 
-    @Query("SELECT cards.created_at AS madeAt, game_lines.game_id AS gameId FROM cards JOIN game_lines ON game_lines.id = cards.line_id WHERE cards.state != 'failed' AND game_lines.source != 'practice' AND cards.created_at >= :since")
+    @Query("SELECT cards.created_at AS madeAt, game_lines.game_id AS gameId FROM cards JOIN game_lines ON game_lines.id = cards.line_id WHERE cards.state NOT IN ('failed', 'updated') AND game_lines.source != 'practice' AND cards.created_at >= :since")
     suspend fun madeSince(since: Long): List<GameStats.CardMade>
 
     @Query("SELECT * FROM cards WHERE state = 'pending' ORDER BY created_at")
     suspend fun pending(): List<Card>
 
-    /** The card made last that is in AnkiDroid. */
-    @Query("SELECT * FROM cards WHERE state = 'added' AND note_id IS NOT NULL ORDER BY created_at DESC LIMIT 1")
+    /** The card made, or given its line, last that is in AnkiDroid. */
+    @Query("SELECT * FROM cards WHERE state IN ('added', 'updated') AND note_id IS NOT NULL ORDER BY created_at DESC LIMIT 1")
     suspend fun newestAdded(): Card?
 
-    @Query("SELECT * FROM cards WHERE line_id = :lineId AND state = 'added'")
+    /** The cards in AnkiDroid that quote this line. */
+    @Query("SELECT * FROM cards WHERE line_id = :lineId AND state IN ('added', 'updated')")
     suspend fun addedFor(lineId: String): List<Card>
+
+    /** Every row of one note in AnkiDroid: the line it was made from, and any it was given since. */
+    @Query("SELECT * FROM cards WHERE note_id = :noteId")
+    suspend fun forNote(noteId: Long): List<Card>
 
     @Query("SELECT * FROM cards WHERE line_id IN (:lineIds)")
     fun forLines(lineIds: List<String>): Flow<List<Card>>

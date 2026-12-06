@@ -17,6 +17,7 @@ import io.github.beesan.lfg.lookup.Move
  * goes the same four ways a character at a time and faster while held, one
  * face button adds the card and the other gives the controller back to the
  * game, the shoulder buttons change entry and the right stick scrolls it.
+ * Start gives the card a word already has this line.
  * With [stickWords] the D-pad and the left stick change places. Select draws
  * the game's dialogue box, as Rubi's Square does.
  *
@@ -97,19 +98,21 @@ class ControllerInput(
         val close = if (swapConfirm()) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B
         when (event.keyCode) {
             confirm, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (down && event.repeatCount == 0) controller.addCard()
-            // From a kanji's entry, back to the word's first.
+            // From a kanji's entry, or a linked word's, back to where it was reached from first.
             close, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> if (!down && !chordActive()) {
-                if (controller.state.value.kanjiFrom != null) controller.backToWord() else onClose()
+                if (controller.state.value.backTo != null) controller.backToWord() else onClose()
             }
             // On release, and not when the two were the shortcut being pressed.
             KeyEvent.KEYCODE_BUTTON_Y -> if (!down && !chordActive()) controller.playAudio()
             // On release: the note's field then takes the controller's keys, and must not get this one's up.
-            // Without word notes, X steps through the headword's kanji, as a tap on one does.
+            // Without word notes, X steps through the headword's kanji and then the words its entry points at, as a tap on one does.
             KeyEvent.KEYCODE_BUTTON_X -> if (!down && !chordActive()) {
                 if (io.github.beesan.lfg.data.Notes.WORD_NOTES) onNote() else controller.stepKanji()
             }
             // On release, and not when it was the shortcut being pressed with Start.
             KeyEvent.KEYCODE_BUTTON_SELECT -> if (!down && !chordActive()) onBox()
+            // The card the word already has takes this line; nothing for a word with none. On release, as Select.
+            KeyEvent.KEYCODE_BUTTON_START -> if (!down && !chordActive()) controller.updateCard()
             KeyEvent.KEYCODE_BUTTON_L1 -> if (!down && !chordActive()) controller.previousEntry()
             KeyEvent.KEYCODE_BUTTON_R1 -> if (!down && !chordActive()) controller.nextEntry()
             // A sense at a time picked for the card: the next, or the one before.

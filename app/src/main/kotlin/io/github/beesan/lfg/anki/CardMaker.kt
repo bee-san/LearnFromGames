@@ -28,6 +28,9 @@ sealed interface CardResult {
     data class Added(val noteId: Long) : CardResult
     data object Duplicate : CardResult
 
+    /** The card the word already had was given this line ([CardMaker.update]). */
+    data object Updated : CardResult
+
     /** Kept in the app; sent when AnkiDroid is there. */
     data class Waiting(val reason: String) : CardResult
     data class Failed(val reason: String) : CardResult
@@ -36,7 +39,8 @@ sealed interface CardResult {
 /**
  * Makes a card whole in one step. The tap already names the line, so there is
  * no polling of Anki and no sentence matching as on desktop: check for a
- * duplicate, store the picture, add the note, record it.
+ * duplicate, store the picture, add the note, record it. A word that has a
+ * card already can have that card given the line instead ([update]).
  */
 class CardMaker(
     private val anki: AnkiBridge,
@@ -80,6 +84,68 @@ class CardMaker(
             android.util.Log.w("LfgCards", "making a card failed", e)
             // Shown as failed, so it is added again by hand: left pending, a later flush would send it a second time.
             if (id != 0L) runCatching { db.cards().update(row.copy(id = id, state = Card.STATE_FAILED)) }
+            CardResult.Failed("AnkiDroid didn't respond. Open AnkiDroid once, then try again.")
+        }
+    }
+
+    /**
+     * The card [made]'s word already has in Anki takes this line for the one it had: its sentence, picture, voice,
+     * translation and game, and its main definition when meanings were picked for it ([NoteTypes.lineFields]).
+     * The rest of the note stays as it is, with whatever was written there by hand. A word that has no card
+     * after all gets one.
+     */
+    suspend fun update(lineId: String, made: CardContent): CardResult = withContext(Dispatchers.IO) {
+        if (anki.status() != AnkiStatus.READY) {
+            return@withContext CardResult.Failed(if (anki.status() == AnkiStatus.NOT_INSTALLED) "AnkiDroid isn't installed." else "AnkiDroid isn't connected.")
+        }
+        try {
+            val target = resolveTarget()
+            val noteId = anki.noteId(target, made.expression, made.kanji) ?: return@withContext add(lineId, made)
+            val content = made.copy(dictionaries = made.dictionaries.map { it.copy(kind = kindOf(it.dictionary)) })
+            val now = System.currentTimeMillis()
+            val pictureName = "lfg_$now"
+            val pictureHtml = picture(content, pictureName)
+            val line = db.lines().byId(lineId)
+            val translation = line?.translation.orEmpty()
+            val taken = NoteTypes.lineFields(
+                target.family, target.fields, target.mapping, target.dictionaryFields,
+                picture = pictureHtml.isNotEmpty(), definition = content.selected.isNotEmpty(),
+            )
+            // A field holding the sentence and the word's sound both is filled whole, so the sound is made again for it.
+            val shared = NoteTypes.wordAudioField(target.family, target.fields, target.mapping)?.let { it in taken } == true
+            val soundTag = if (shared) wordSound(content, target, "lfg_word_$now") else ""
+            // Filled as a new card's would be; only the line's own fields are taken from it.
+            val fresh = NoteTypes.fill(target.family, target.fields, content, pictureHtml, soundTag, explained(lineId), translation, target.mapping, target.dictionaryFields)
+            val gameName = line?.gameName ?: content.gameName
+            if (!anki.updateNote(noteId, taken.associateWith { fresh[it] }) { NoteTypes.tagsAfter(it, gameName) }) {
+                return@withContext CardResult.Failed("AnkiDroid couldn't update the card. Check your note type in Settings › Anki.")
+            }
+            // What the app remembers of the card moves to this line with it: an explanation or a translation of the
+            // line it had no longer reaches the note, and that line no longer shows as a card's.
+            val rows = db.cards().forNote(noteId)
+            for (row in rows) {
+                if (row.lineId == lineId) continue
+                db.cards().update(row.copy(noteId = null))
+                store.detachNote(row.lineId, noteId)
+            }
+            val payload = Json.encodeToString(content.copy(sentTo = target))
+            // A card of this same line, made or given it before, is the same row: it only has what is new.
+            val mine = rows.filter { it.lineId == lineId }.maxByOrNull { it.createdAt }
+            val card = if (mine != null) {
+                mine.copy(pictureName = pictureName.takeIf { pictureHtml.isNotEmpty() } ?: mine.pictureName, payload = payload).also { db.cards().update(it) }
+            } else {
+                val row = Card(
+                    lineId = lineId, noteId = noteId, term = content.expression, reading = content.reading, state = Card.STATE_UPDATED,
+                    pictureName = pictureName.takeIf { pictureHtml.isNotEmpty() }, createdAt = now, payload = payload,
+                )
+                row.copy(id = db.cards().insert(row))
+            }
+            store.attachNote(lineId, noteId)
+            media.audioFor(card, target, content.lineStartMs, content.fromApp)
+            translateBehind(line, translation, target)
+            CardResult.Updated
+        } catch (e: Exception) {
+            android.util.Log.w("LfgCards", "giving a card another line failed", e)
             CardResult.Failed("AnkiDroid didn't respond. Open AnkiDroid once, then try again.")
         }
     }
@@ -128,37 +194,14 @@ class CardMaker(
         val target = resolveTarget()
 
         val pictureName = "lfg_${card.createdAt}"
-        // A short moving picture of the line appearing, when that is switched on and the frames are there; else the still.
-        val trim = prefs().trimBars && !content.fromApp
-        val moving = if (prefs().animatedPicture && !content.fromApp) FrameRing.animation(content.lineStartMs, mediaDir, pictureName, trim) else null
-        val still = content.picturePath?.let(::File)?.takeIf { moving == null && it.isFile }
-        val made = still?.let { forCard(it, pictureName, trim) }
-        val picture = moving ?: made ?: still
-        // Made only to be handed to AnkiDroid: gone afterwards, whether it took them or not.
-        var sound: File? = null
-        val pictureHtml: String
-        val soundTag: String
-        try {
-            pictureHtml = picture?.let { anki.addPicture(it, pictureName) } ?: ""
-            // The word said by a person, from the word audio, when the note type has a field for it.
-            val soundName = "lfg_word_${card.createdAt}"
-            sound = if (wordAudio != null && !content.kanji && NoteTypes.hasWordAudioField(target.family, target.fields, target.mapping)) {
-                wordAudio.export(content.expression, content.reading, mediaDir, soundName)
-            } else {
-                null
-            }
-            soundTag = sound?.let { anki.addSound(it, soundName) } ?: ""
-        } finally {
-            moving?.delete()
-            made?.delete()
-            sound?.delete()
-        }
+        val pictureHtml = picture(content, pictureName)
+        val soundTag = wordSound(content, target, "lfg_word_${card.createdAt}")
         val line = db.lines().byId(card.lineId)
         val translation = line?.translation.orEmpty()
         val fields = NoteTypes.fill(target.family, target.fields, content, pictureHtml, soundTag, explained(card.lineId), translation, target.mapping, target.dictionaryFields)
         // The game's name as it is now: a card that waited for AnkiDroid may have outlasted a rename.
         val gameName = line?.gameName ?: content.gameName
-        val noteId = anki.addNote(target, fields, setOfNotNull("LFG", NoteTypes.gameTag(gameName), "Kanji".takeIf { content.kanji }))
+        val noteId = anki.addNote(target, fields, setOfNotNull(NoteTypes.OWN_TAG, NoteTypes.gameTag(gameName), "Kanji".takeIf { content.kanji }))
         if (noteId == null) {
             db.cards().update(card.copy(state = Card.STATE_FAILED))
             return CardResult.Failed("AnkiDroid couldn't add the card. Check your note type in Settings › Anki.")
@@ -170,11 +213,44 @@ class CardMaker(
         db.cards().update(added)
         store.attachNote(card.lineId, noteId)
         media.audioFor(added, target, content.lineStartMs, content.fromApp)
-        // A line not yet translated is translated now, with no internet too; the field takes it when it comes (refreshTranslation).
-        if (line != null && translation.isBlank() && NoteTypes.translationField(target.family, target.fields, target.mapping) != null) {
-            translator()?.let { t -> behind.launch { runCatching { t.forCard(line) }.onFailure { android.util.Log.w("LfgCards", "a card's translation failed", it) } } }
-        }
+        translateBehind(line, translation, target)
         return CardResult.Added(noteId)
+    }
+
+    /**
+     * The card's picture handed to AnkiDroid under [name], and the `<img>` tag for its field; empty when the line
+     * has none. A short moving picture of the line appearing, when that is switched on and the frames are there; else the still.
+     */
+    private fun picture(content: CardContent, name: String): String {
+        val trim = prefs().trimBars && !content.fromApp
+        val moving = if (prefs().animatedPicture && !content.fromApp) FrameRing.animation(content.lineStartMs, mediaDir, name, trim) else null
+        val still = content.picturePath?.let(::File)?.takeIf { moving == null && it.isFile }
+        val made = still?.let { forCard(it, name, trim) }
+        // Made only to be handed to AnkiDroid: gone afterwards, whether it took them or not.
+        return try {
+            (moving ?: made ?: still)?.let { anki.addPicture(it, name) } ?: ""
+        } finally {
+            moving?.delete()
+            made?.delete()
+        }
+    }
+
+    /** The word said by a person, from the word audio, handed to AnkiDroid under [name]: its tag for the field, empty when the note type has no field for it or there is no recording. */
+    private fun wordSound(content: CardContent, target: AnkiTarget, name: String): String {
+        if (wordAudio == null || content.kanji || !NoteTypes.hasWordAudioField(target.family, target.fields, target.mapping)) return ""
+        // Made only to be handed to AnkiDroid: gone afterwards, whether it took it or not.
+        val sound = wordAudio.export(content.expression, content.reading, mediaDir, name)
+        return try {
+            sound?.let { anki.addSound(it, name) } ?: ""
+        } finally {
+            sound?.delete()
+        }
+    }
+
+    /** A line not yet translated is translated now, with no internet too; the card's field takes it when it comes ([refreshTranslation]). */
+    private fun translateBehind(line: io.github.beesan.lfg.data.GameLine?, translation: String, target: AnkiTarget) {
+        if (line == null || translation.isNotBlank() || NoteTypes.translationField(target.family, target.fields, target.mapping) == null) return
+        translator()?.let { t -> behind.launch { runCatching { t.forCard(line) }.onFailure { android.util.Log.w("LfgCards", "a card's translation failed", it) } } }
     }
 
     /**

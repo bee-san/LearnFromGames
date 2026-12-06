@@ -449,6 +449,8 @@ class LinePad(
     val onAudio: () -> Unit,
     val onNote: () -> Unit,
     val onEntry: (Boolean) -> Unit,
+    /** Start: the card the word already has takes this line. */
+    val onUpdate: () -> Unit = {},
 )
 
 fun cardButtonLabel(button: CardButton) = when (button) {
@@ -499,6 +501,8 @@ fun LineLookupScreen(
                 Key.ButtonR2 -> if (down) entries.page(true)
                 // On release, as over a game: the note's fields must not get this key's up.
                 Key.ButtonX -> if (!down) pad.onNote()
+                // On release, as over a game.
+                Key.ButtonStart -> if (!down) pad.onUpdate()
                 else -> return@onKeyEvent false
             }
             true

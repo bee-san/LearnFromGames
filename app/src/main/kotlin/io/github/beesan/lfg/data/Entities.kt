@@ -128,7 +128,7 @@ data class Card(
     @ColumnInfo(name = "note_id") val noteId: Long? = null,
     val term: String,
     val reading: String,
-    /** [STATE_PENDING], [STATE_ADDED] or [STATE_FAILED]. */
+    /** [STATE_PENDING], [STATE_ADDED], [STATE_UPDATED] or [STATE_FAILED]. */
     val state: String,
     @ColumnInfo(name = "picture_name") val pictureName: String? = null,
     @ColumnInfo(name = "audio_name") val audioName: String? = null,
@@ -139,6 +139,12 @@ data class Card(
     companion object {
         const val STATE_PENDING = "pending"
         const val STATE_ADDED = "added"
+
+        /**
+         * A card already in Anki that was given this line in place of the one it had: in AnkiDroid as an added one
+         * is, but not a card made, so the stats and the cards-a-day goal do not count it.
+         */
+        const val STATE_UPDATED = "updated"
         const val STATE_FAILED = "failed"
     }
 }

@@ -240,12 +240,13 @@ internal fun LfgAccessibilityService.lineCard(line: LookupLine) {
         when (result) {
             is CardResult.Added, is CardResult.Waiting -> GameSounds.play(Heard.CARD_MADE)
             is CardResult.Failed -> GameSounds.play(Heard.CARD_FAILED)
-            CardResult.Duplicate -> Unit
+            // A line's card is only ever made new: its word is the line itself.
+            CardResult.Duplicate, CardResult.Updated -> Unit
         }
         overlays.say(
             when (result) {
                 is CardResult.Added -> "Card added"
-                CardResult.Duplicate -> "This line is already in Anki"
+                CardResult.Duplicate, CardResult.Updated -> "This line is already in Anki"
                 is CardResult.Waiting -> "${result.reason} The card is saved in LFG until AnkiDroid is ready."
                 is CardResult.Failed -> result.reason
             },

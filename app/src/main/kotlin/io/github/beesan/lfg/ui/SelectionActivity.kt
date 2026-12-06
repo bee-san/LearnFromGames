@@ -146,6 +146,8 @@ class SelectionActivity : ComponentActivity() {
                             EntryLink.KANJI -> controller.lookUpKanji(index)
                             EntryLink.BACK -> controller.backToWord()
                             EntryLink.SENSE -> controller.pickSense(index)
+                            EntryLink.FIND -> controller.followLink(index)
+                            EntryLink.UPDATE -> controller.updateCard(index)
                             // Not shown here: a note belongs to a game's line.
                             EntryLink.NOTE -> Unit
                         }

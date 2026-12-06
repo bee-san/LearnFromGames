@@ -15,6 +15,7 @@ import io.github.beesan.lfg.core.TextLine
 import io.github.beesan.lfg.core.rightToLeft
 import io.github.beesan.lfg.data.LineStore
 import io.github.beesan.lfg.dict.Entry
+import io.github.beesan.lfg.dict.EntryHtml
 import io.github.beesan.lfg.dict.KanjiEntry
 import io.github.beesan.lfg.dict.Pronunciation
 import io.github.beesan.lfg.dict.WordAudio
@@ -83,11 +84,20 @@ data class LookupState(
     val controllerMode: Boolean = false,
     /** The headword whose kanji the [entries] are, tapped there; null while they are the word's own. */
     val kanjiFrom: String? = null,
+    /**
+     * The word the [entries] are of when a link in another entry's definition led to them ([LookupController.followLink]),
+     * and [linkFrom] the headword of that entry; both null otherwise.
+     */
+    val linked: String? = null,
+    val linkFrom: String? = null,
     /** Senses picked for the card ([SensePicks]), by entry: they hold only for the [entries] they were picked in ([picksOf]). */
     val picks: Map<Int, Set<Int>> = emptyMap(),
     val picksOf: List<Entry>? = null,
 ) {
     val picked: Map<Int, Set<Int>> get() = if (picksOf === entries) picks else emptyMap()
+
+    /** The headword the [entries] were reached from, one of its kanji or a link in its entry followed: where Back goes. Null for the word's own. */
+    val backTo: String? get() = kanjiFrom ?: linkFrom
     val entry: Entry? get() = entries.getOrNull(entryIndex)
     val button: CardButton get() = buttons.getOrNull(entryIndex) ?: CardButton.ADD
     val selected: Boolean get() = line in lines.indices
@@ -185,8 +195,11 @@ class LookupController(
      */
     private var away: LookupLine? = null
 
-    /** The word's lookup as it was when one of its kanji was tapped, to go back to. */
-    private var word: LookupState? = null
+    /**
+     * The lookups gone out from to reach what is shown, a kanji's entry or a linked word's: each as it was
+     * when it was left, the last of them what Back shows again.
+     */
+    private val trail = ArrayList<LookupState>()
 
     private fun onScreen(state: LookupState) = if (away != null) state.lines.dropLast(1) else state.lines
 
@@ -240,7 +253,7 @@ class LookupController(
         selecting?.cancel()
         resting?.cancel()
         cursor = null
-        word = null
+        trail.clear()
         // An earlier line looked into, its word still on its way, stays beside the new text, as it does once the entry has come.
         away = away?.takeIf { asked?.line === it }
         val next = lines + listOfNotNull(away)
@@ -320,7 +333,7 @@ class LookupController(
         val byWord = selection().wordStart
         val index = if (byWord) Selectable.wordStart(target.text, at) else at
         selecting?.cancel()
-        word = null
+        trail.clear()
         landed = false
         pending = Spot(target, line, at)
         selecting = scope.launch {
@@ -341,7 +354,7 @@ class LookupController(
                     entries = entries, entryIndex = 0,
                     buttons = entries.map { e -> done[target.lineId to e.expression] ?: CardButton.ADD },
                     message = if (first == null) "No entry" else null,
-                    kanjiFrom = null,
+                    kanjiFrom = null, linked = null, linkFrom = null,
                 )
             }
             // Its line changed under it on the way, so none of it was shown: nothing is kept or checked for it.
@@ -360,20 +373,42 @@ class LookupController(
     fun lookUpKanji(codePoint: Int) = lookUpKanji(codePoint, null)
 
     /**
-     * X with a controller: the kanji of the headword one at a time, in its order, and after the last the word again.
+     * X with a controller: the headword's kanji one at a time, in its order, then each word its entry points
+     * at ([EntryHtml.links]), and after the last the word again.
      */
     fun stepKanji() {
         val s = _state.value
-        val headword = s.kanjiFrom ?: s.entry?.expression ?: return
-        val kanji = SensePicks.kanjiOf(headword)
-        if (kanji.isEmpty()) return
-        if (s.kanjiFrom == null) return lookUpKanji(kanji[0], headword)
-        val at = kanji.indexOf(s.entries.firstOrNull()?.expression?.codePointAt(0) ?: -1)
-        if (at + 1 in kanji.indices) lookUpKanji(kanji[at + 1], headword) else backToWord()
+        val from = s.backTo
+        // What is stepped through belongs to the entry gone out from: the one shown, or the one Back goes to.
+        val level = if (from == null) s else trail.lastOrNull() ?: return
+        val entry = level.entry?.takeIf { from == null || it.expression == from } ?: level.entries.firstOrNull { it.expression == from } ?: return backToWord()
+        val kanji = SensePicks.kanjiOf(entry.expression)
+        val links = EntryHtml.links(entry)
+        val at = when {
+            s.kanjiFrom != null -> kanji.indexOf(s.entries.firstOrNull()?.expression?.codePointAt(0) ?: -1)
+            s.linked != null -> links.indexOf(s.linked).let { if (it < 0) it else kanji.size + it }
+            else -> -1
+        }
+        // Somewhere X does not go (a kanji of another entry, tapped): back, as after the last.
+        if (from != null && at < 0) return backToWord()
+        stepTo(entry.expression, kanji, links, at + 1)
     }
 
-    /** [headword]: the word whose kanji is looked up, when known; else the first entry with the kanji in it. */
-    private fun lookUpKanji(codePoint: Int, headword: String?) {
+    /** X's stop at [place] among a headword's kanji and then its links. One with no entry is passed over; past the last, the word again. */
+    private fun stepTo(headword: String, kanji: List<Int>, links: List<String>, place: Int) {
+        val next = { stepTo(headword, kanji, links, place + 1) }
+        when {
+            place < kanji.size -> lookUpKanji(kanji[place], headword, next)
+            place < kanji.size + links.size -> find(links[place - kanji.size], headword, stepping = true, onNone = next)
+            else -> backToWord()
+        }
+    }
+
+    /**
+     * [headword]: the word whose kanji is looked up, when known; else the first entry with the kanji in it.
+     * [onNone] in place of saying that the kanji dictionary has no such kanji.
+     */
+    private fun lookUpKanji(codePoint: Int, headword: String?, onNone: (() -> Unit)? = null) {
         if (!Character.isValidCodePoint(codePoint)) return
         val kanji = String(Character.toChars(codePoint))
         val before = _state.value
@@ -386,10 +421,11 @@ class LookupController(
             val shown = _state.value
             if (shown.line != before.line || shown.spanStart != before.spanStart || shown.selectedLine?.text != line.text) return@launch
             if (entries.isEmpty()) {
-                _state.update { it.copy(message = "$kanji is not in the kanji dictionary.") }
+                if (onNone != null) onNone() else _state.update { it.copy(message = "$kanji is not in the kanji dictionary.") }
                 return@launch
             }
-            val from = word ?: shown.also { word = it }
+            // From one kanji to the next the way back stays the word's; from anything else, what is shown is where Back goes.
+            val from = if (shown.kanjiFrom != null) trail.lastOrNull() ?: shown else shown.also { trail += it }
             _state.update {
                 it.copy(
                     entries = entries, entryIndex = 0,
@@ -397,27 +433,72 @@ class LookupController(
                     buttons = entries.map { e -> done[line.lineId to KANJI + e.expression] ?: CardButton.ADD },
                     message = null,
                     kanjiFrom = headword ?: from.entries.firstOrNull { kanji in it.expression }?.expression ?: from.entry?.expression ?: kanji,
+                    linked = null, linkFrom = null,
                 )
             }
             for (entry in entries.distinctBy { it.expression }) checkDuplicate(line, entry, kanji = true)
         }
     }
 
-    /** Back from a kanji's entry to the word's. */
+    /**
+     * A link in an entry's definition was tapped ([io.github.beesan.lfg.ui.EntryLink.FIND]): the word it points at
+     * takes the entries' place, with a way back ([backToWord]). A link in what a link led to goes one further in,
+     * and Back comes out the same way.
+     */
+    fun followLink(link: Int) {
+        val entry = _state.value.entries.getOrNull(SensePicks.entryOf(link)) ?: return
+        val word = EntryHtml.links(entry).getOrNull(SensePicks.placeOf(link)) ?: return
+        find(word, entry.expression)
+    }
+
+    /**
+     * [word] looked up as a link from [from]'s entry points at it. [stepping]: X is going from one of an entry's
+     * links to the next, so the way back stays the entry's. [onNone] in place of saying that no dictionary has the word.
+     */
+    private fun find(word: String, from: String, stepping: Boolean = false, onNone: (() -> Unit)? = null) {
+        val before = _state.value
+        val line = before.selectedLine ?: return
+        selecting?.cancel()
+        // A word on its way is let go for the one the link points at.
+        pending = null
+        selecting = scope.launch {
+            val entries = Linked.whole(decorate(lookup(word, line.gameId)))
+            val shown = _state.value
+            if (shown.line != before.line || shown.spanStart != before.spanStart || shown.selectedLine?.text != line.text) return@launch
+            if (entries.isEmpty()) {
+                if (onNone != null) onNone() else _state.update { it.copy(message = "No entry for $word") }
+                return@launch
+            }
+            if (!stepping || shown.backTo == null) trail += shown
+            _state.update {
+                it.copy(
+                    entries = entries, entryIndex = 0,
+                    buttons = entries.map { e -> done[line.lineId to e.expression] ?: CardButton.ADD },
+                    message = null, kanjiFrom = null, linked = word, linkFrom = from,
+                )
+            }
+            for (entry in entries.distinctBy { it.expression }) checkDuplicate(line, entry)
+        }
+    }
+
+    /** Back from a kanji's entry, or a linked word's, to the entries it was reached from. */
     fun backToWord() {
-        val back = word ?: return
-        word = null
+        if (trail.isEmpty()) return
+        val back = trail.removeAt(trail.lastIndex)
         selecting?.cancel()
         val lineId = _state.value.selectedLine?.lineId
         _state.update {
             it.copy(
                 entries = back.entries, entryIndex = back.entryIndex,
                 buttons = back.entries.mapIndexed { i, e ->
-                    val key = lineId to e.expression
+                    // As [done] has it: a kanji's card apart from the one-kanji word's.
+                    val key = lineId to (if (back.kanjiFrom != null) KANJI + e.expression else e.expression)
                     // Left Adding by a card that has come back since, and failed: it can be asked for again.
                     done[key] ?: back.buttons.getOrElse(i) { CardButton.ADD }.let { b -> if (b == CardButton.ADDING && key !in making) CardButton.ADD else b }
                 },
-                message = null, kanjiFrom = null,
+                message = null, kanjiFrom = back.kanjiFrom, linked = back.linked, linkFrom = back.linkFrom,
+                // The senses picked there are picked again: what was picked on the way does not go back with it.
+                picks = back.picks, picksOf = back.picksOf,
             )
         }
     }
@@ -460,7 +541,8 @@ class LookupController(
     private fun withEntry(state: LookupState, index: Int): LookupState {
         val matched = state.entries.getOrNull(index)?.matched.orEmpty()
         val text = state.lines.getOrNull(state.line)?.text
-        if (state.kanjiFrom != null || matched.isEmpty() || text == null) return state.copy(entryIndex = index)
+        // A kanji's entry, or a linked word's, matched nothing in the line: the word marked there stays.
+        if (state.backTo != null || matched.isEmpty() || text == null) return state.copy(entryIndex = index)
         val end = (state.spanStart + matched.length).coerceAtMost(text.length)
         return state.copy(entryIndex = index, spanEnd = end, markEnd = if (selection().wholeWord) end else state.markEnd)
     }
@@ -516,6 +598,29 @@ class LookupController(
             CardButton.ADD -> Unit
             else -> return
         }
+        make(state, index, entry, shown, update = false)
+    }
+
+    /**
+     * The second card button of a shown entry, the controller's by default, there while the word is in Anki: the
+     * card it has takes this line for the one it had, with the line's picture, voice and translation
+     * ([CardMaker.update]). Nothing for a word with no card.
+     */
+    fun updateCard(index: Int = _state.value.entryIndex) {
+        val state = _state.value
+        val entry = state.entries.getOrNull(index) ?: return
+        val shown = state.selectedLine ?: return
+        if (state.buttons.getOrNull(index) != CardButton.IN_ANKI) return
+        // In the tutorial the card is one of the player's own: the practice line is not put on it.
+        if (alreadyInAnki()) {
+            _state.update { it.copy(message = "This word is already in your Anki deck.") }
+            return
+        }
+        make(state, index, entry, shown, update = true)
+    }
+
+    /** The card of [entry] from the line [shown]: a new one, or with [update] the one its word has, given this line. */
+    private fun make(state: LookupState, index: Int, entry: Entry, shown: LookupLine, update: Boolean) {
         setButtons(entry.expression, CardButton.ADDING)
         heard(Heard.CARD_ASKED)
         _state.update { it.copy(message = null) }
@@ -523,6 +628,8 @@ class LookupController(
         // As [done] has it: a kanji's card apart from the one-kanji word's.
         val headword = if (kanji) KANJI + entry.expression else entry.expression
         val asked = shown.lineId to headword
+        // What the button goes back to when nothing came of it.
+        val unmade = if (update) CardButton.IN_ANKI else CardButton.ADD
         making += asked
         scope.launch {
             var saved: Pair<String?, String>? = null
@@ -533,7 +640,7 @@ class LookupController(
                 }
                 val lineId = line.lineId ?: run {
                     heard(Heard.CARD_FAILED)
-                    if ((_state.value.kanjiFrom != null) == kanji) setButtons(entry.expression, CardButton.ADD, message = "The line could not be saved.")
+                    if ((_state.value.kanjiFrom != null) == kanji) setButtons(entry.expression, unmade, message = "The line could not be saved.")
                     return@launch
                 }
                 saved = (lineId to headword).takeIf { it != asked }?.also { making += it }
@@ -542,8 +649,9 @@ class LookupController(
                     reading = if (kanji) KanjiEntry.reading(entry) else entry.reading,
                     sentence = line.text,
                     // The entry picked marks as much of the sentence as it matched, not the first entry's whole span.
+                    // A kanji's entry, or a linked word's, matched nothing there: the word looked up stays marked.
                     spanStart = state.spanStart,
-                    spanEnd = if (kanji || entry.matched.isEmpty()) state.spanEnd else (state.spanStart + entry.matched.length).coerceAtMost(line.text.length),
+                    spanEnd = if (state.backTo != null || entry.matched.isEmpty()) state.spanEnd else (state.spanStart + entry.matched.length).coerceAtMost(line.text.length),
                     senses = if (kanji) KanjiEntry.senses(entry) else entry.senses(),
                     dictionaries = if (kanji) emptyList() else sensesByDictionary(entry),
                     selected = if (kanji) emptyList() else SensePicks.senses(entry, state.picked[index].orEmpty()),
@@ -553,16 +661,16 @@ class LookupController(
                     gameName = line.gameName, picturePath = line.framePath, lineStartMs = line.appearedAtMs.takeUnless { line.fromApp },
                     fromApp = line.fromApp, kanji = kanji,
                 )
-                val result = cards.add(lineId, content)
+                val result = if (update) cards.update(lineId, content) else cards.add(lineId, content)
                 val key = lineId to headword
                 when (result) {
-                    is CardResult.Added, CardResult.Duplicate -> done[key] = CardButton.IN_ANKI
+                    is CardResult.Added, CardResult.Duplicate, CardResult.Updated -> done[key] = CardButton.IN_ANKI
                     is CardResult.Waiting -> done[key] = CardButton.WAITING
                     is CardResult.Failed -> Unit
                 }
                 // Heard whichever word is shown by now: the card was made, or was not.
                 when (result) {
-                    is CardResult.Added, is CardResult.Waiting -> heard(Heard.CARD_MADE)
+                    is CardResult.Added, is CardResult.Waiting, CardResult.Updated -> heard(Heard.CARD_MADE)
                     is CardResult.Failed -> heard(Heard.CARD_FAILED)
                     CardResult.Duplicate -> Unit
                 }
@@ -572,9 +680,10 @@ class LookupController(
                 if (now.selectedLine?.lineId != lineId || (now.kanjiFrom != null) != kanji) return@launch
                 when (result) {
                     is CardResult.Added -> setButtons(entry.expression, CardButton.IN_ANKI, message = "Card added")
+                    CardResult.Updated -> setButtons(entry.expression, CardButton.IN_ANKI, message = "Card updated")
                     CardResult.Duplicate -> setButtons(entry.expression, CardButton.IN_ANKI)
                     is CardResult.Waiting -> setButtons(entry.expression, CardButton.WAITING, message = result.reason + " The card is kept here until it is.")
-                    is CardResult.Failed -> setButtons(entry.expression, CardButton.ADD, message = result.reason)
+                    is CardResult.Failed -> setButtons(entry.expression, unmade, message = result.reason)
                 }
             } finally {
                 making -= asked
@@ -597,12 +706,12 @@ class LookupController(
         resting?.cancel()
         // A lookup let go is never asked again for new text.
         pending = null
-        word = null
+        trail.clear()
         _state.update {
             // The earlier line looked into goes with its word: the lines are the screen's again.
             it.copy(
                 lines = onScreen(it), line = -1, spanStart = 0, spanEnd = 0, markEnd = 0,
-                entries = emptyList(), entryIndex = 0, message = null, buttons = emptyList(), kanjiFrom = null,
+                entries = emptyList(), entryIndex = 0, message = null, buttons = emptyList(), kanjiFrom = null, linked = null, linkFrom = null,
             )
         }
         if (away != null) {
@@ -732,11 +841,11 @@ class LookupController(
         val text = state.lines[to.line].text
         val character = to.index + Character.charCount(text.codePointAt(to.index))
         selecting?.cancel()
-        word = null
+        trail.clear()
         _state.update {
             it.copy(
                 line = to.line, spanStart = to.index, spanEnd = character, markEnd = character,
-                entries = emptyList(), entryIndex = 0, message = null, buttons = emptyList(), kanjiFrom = null,
+                entries = emptyList(), entryIndex = 0, message = null, buttons = emptyList(), kanjiFrom = null, linked = null, linkFrom = null,
             )
         }
         rest(to.line, to.index)

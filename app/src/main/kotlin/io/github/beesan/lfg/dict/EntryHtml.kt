@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.net.URLDecoder
 import java.net.URLEncoder
 
 /**
@@ -35,8 +36,14 @@ object EntryHtml {
     /** A kanji of a headword in a list, with `/<code point>` after it: looks the kanji up in the kanji dictionary. */
     const val KANJI_URL = "$MEDIA_SCHEME://kanji"
 
-    /** Above a kanji's entry, with `/0` after it: back to the word's entries. */
+    /** Above a kanji's entry or a linked word's, with `/0` after it: back to the entries it was reached from. */
     const val BACK_URL = "$MEDIA_SCHEME://back"
+
+    /** A link in a definition to another word, in a list, with `/<entry>/<the word's place in [links]>` after it: looks that word up. */
+    const val FIND_URL = "$MEDIA_SCHEME://find"
+
+    /** An entry's second card button in a list, with `/<index>` after it: the card its word already has takes this line. */
+    const val UPDATE_URL = "$MEDIA_SCHEME://update"
 
     private val TAGS = setOf(
         "br", "ruby", "rt", "rp", "table", "thead", "tbody", "tfoot", "tr", "td", "th",
@@ -98,7 +105,7 @@ object EntryHtml {
 
     /**
      * The entries of a lookup, the inside of the list's body. [back] is the
-     * word whose kanji the entries are, to go back to.
+     * word whose kanji the entries are, or whose entry pointed at them, to go back to.
      */
     fun listBody(entries: List<Entry>, notes: Boolean = true, back: String? = null, audio: (Entry) -> Boolean): String = buildString {
         if (back != null) {
@@ -125,7 +132,7 @@ object EntryHtml {
 
     /**
      * The entry alone: headword with its reading as furigana, the pitch graph,
-     * the audio button (and, in the popup's list, the card button), frequencies
+     * the audio button (and, in the popup's list, the card buttons), frequencies
      * and accents, the inflection path, then each dictionary's glossaries.
      * [index] is the entry's place in the popup's list, or null in a page of
      * one entry.
@@ -147,6 +154,9 @@ object EntryHtml {
         if (index != null) {
             append("<a class=\"lfg-button lfg-card\" id=\"c").append(index).append("\" href=\"").append(CARD_URL).append('/').append(index)
             append("\" data-state=\"add\" aria-label=\"Add card\" title=\"Add card\">").append(CARD_ICONS).append("</a>")
+            // Shown beside it only while the word is in Anki (the page's CSS): its card takes this line for the one it had.
+            append("<a class=\"lfg-button lfg-update\" href=\"").append(UPDATE_URL).append('/').append(index)
+            append("\" aria-label=\"").append(UPDATE_NAME).append("\" title=\"").append(UPDATE_NAME).append("\">").append(REFRESH).append("</a>")
         }
         append("</span></div>")
         if (entry.frequencies.isNotEmpty() || accents.isNotEmpty()) {
@@ -166,7 +176,8 @@ object EntryHtml {
         if (entry.path.isNotEmpty()) append("<div class=\"lfg-path\">").append(escape(entry.path)).append("</div>")
         // In a list a meaning is tapped to pick it for the card ([STATE_SCRIPT]'s lfgPick): its place among the glossaries.
         val meanings = if (index != null) entry.meanings.toSet() else emptySet()
-        for ((dictionary, glossaries) in entry.glossaries.withIndex().groupBy { it.value.dictionary }) {
+        val links = Links(index)
+        for ((dictionary, glossaries) in byDictionary(entry)) {
             append("<div class=\"lfg-dict\" data-dictionary=\"").append(escape(dictionary)).append("\">")
             if (index != null) {
                 // In a list the dictionary's name folds it away, in every entry, and unfolds it ([STATE_SCRIPT]'s lfgToggle).
@@ -185,15 +196,60 @@ object EntryHtml {
                     tags.forEach { append("<span class=\"lfg-tag\">").append(escape(it)).append("</span>") }
                     append("</span>")
                 }
-                append(glossary(g.glossary, dictionary))
+                append(glossary(g.glossary, dictionary, links))
                 append("</li>")
             }
             append("</ol></div>")
         }
     }
 
+    /** An entry's glossaries by dictionary, in the order they are written out. */
+    private fun byDictionary(entry: Entry) = entry.glossaries.withIndex().groupBy { it.value.dictionary }
+
+    /**
+     * The words an entry's definitions point at, each once, in the order they come: "see also", another spelling,
+     * a kanji's example words. A link's place here is what its [FIND_URL] carries, and X steps through them.
+     */
+    fun links(entry: Entry): List<String> {
+        val links = Links(null)
+        for ((dictionary, glossaries) in byDictionary(entry)) for ((_, g) in glossaries) glossary(g.glossary, dictionary, links)
+        return links.found
+    }
+
+    /**
+     * The word a dictionary's link points at: Yomitan's `?query=…` form, a search for that word. Null for a
+     * link to anywhere else (a web page), which is never followed.
+     */
+    fun linkQuery(href: String): String? {
+        if (!href.startsWith("?")) return null
+        val value = href.substring(1).split('&').firstOrNull { it.substringBefore('=') == "query" }?.substringAfter('=', "") ?: return null
+        val word = try {
+            URLDecoder.decode(value, "UTF-8")
+        } catch (_: IllegalArgumentException) {
+            // A bare % in a word: it is the word as written.
+            value
+        }
+        return word.trim().takeIf { it.isNotEmpty() }
+    }
+
+    /** The links of one entry as it is written out: [entry] is its place in a list, or null where links are not followed. */
+    private class Links(val entry: Int?) {
+        val found = ArrayList<String>()
+
+        /** The place among [found] of the word [href] points at, or null when it points at no word. */
+        fun place(href: String): Int? {
+            val word = linkQuery(href) ?: return null
+            val at = found.indexOf(word)
+            if (at >= 0) return at
+            found += word
+            return found.lastIndex
+        }
+    }
+
     /** One glossary (a JSON array of definitions) as HTML. */
-    fun glossary(json: String, dictionary: String): String {
+    fun glossary(json: String, dictionary: String): String = glossary(json, dictionary, null)
+
+    private fun glossary(json: String, dictionary: String, links: Links?): String {
         val root = try {
             DictJson.parseToJsonElement(json)
         } catch (_: Exception) {
@@ -207,8 +263,8 @@ object EntryHtml {
                 item is JsonPrimitive -> plain += item.content
                 item is JsonObject && item.text("type") == "text" -> plain += item.text("text")
                 item is JsonObject && item.text("type") == "image" -> image(item, dictionary, rich)
-                item is JsonObject && item.text("type") == "structured-content" -> item["content"]?.let { node(it, dictionary, rich) }
-                else -> node(item, dictionary, rich)
+                item is JsonObject && item.text("type") == "structured-content" -> item["content"]?.let { node(it, dictionary, rich, links) }
+                else -> node(item, dictionary, rich, links)
             }
         }
         val out = StringBuilder()
@@ -221,15 +277,15 @@ object EntryHtml {
         return out.append(rich).toString()
     }
 
-    private fun node(node: JsonElement, dictionary: String, out: StringBuilder) {
+    private fun node(node: JsonElement, dictionary: String, out: StringBuilder, links: Links?) {
         when (node) {
             is JsonPrimitive -> out.append(escape(node.content))
-            is JsonArray -> node.forEach { node(it, dictionary, out) }
+            is JsonArray -> node.forEach { node(it, dictionary, out, links) }
             is JsonObject -> {
                 val tag = node.text("tag")
                 if (tag !in TAGS) {
                     // Unknown elements keep their text and lose their markup.
-                    node["content"]?.let { node(it, dictionary, out) }
+                    node["content"]?.let { node(it, dictionary, out, links) }
                     return
                 }
                 when (tag) {
@@ -239,11 +295,20 @@ object EntryHtml {
                         out.append('<').append(tag).append(" class=\"gloss-sc-").append(tag).append('"')
                         attributes(node, out)
                         if (tag == "a") {
-                            // Links inside dictionaries point at other entries; they are not followed here.
-                            out.append(" data-href=\"").append(escape(node.text("href"))).append('"')
+                            val href = node.text("href")
+                            out.append(" data-href=\"").append(escape(href)).append('"')
+                            // A link to another word is followed in a list ([FIND_URL]); a page of one entry has nowhere
+                            // to go, and a link to anywhere else is never followed.
+                            val place = links?.place(href)
+                            val entry = links?.entry
+                            if (place != null && entry != null) {
+                                out.append(" href=\"").append(FIND_URL).append('/').append(entry).append('/').append(place)
+                                // A tap on it is not also a tap on the meaning it is in, which would pick that for the card.
+                                out.append("\" onclick=\"event.stopPropagation()\"")
+                            }
                         }
                         out.append('>')
-                        node["content"]?.let { node(it, dictionary, out) }
+                        node["content"]?.let { node(it, dictionary, out, links) }
                         out.append("</").append(tag).append('>')
                     }
                 }
@@ -433,6 +498,11 @@ object EntryHtml {
 
     private const val SPEAKER = """<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>"""
 
+    /** What the second card button is called: it is there only for a word that has a card. */
+    const val UPDATE_NAME = "Put this line on the card"
+
+    private const val REFRESH = """<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4M5 4v3.5h3.5M4 13a8 8 0 0 0 14.3 4M19 20v-3.5h-3.5"/></svg>"""
+
     // Stroke icons for the card button's four states; the page's CSS shows the one for its `data-state`.
     private const val CARD_ICONS = """<svg class="lfg-i-add" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>""" +
         """<svg class="lfg-i-adding" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 8 8"/></svg>""" +
@@ -446,7 +516,8 @@ object EntryHtml {
      * away in every entry, leaving their names; a tap on a name (`lfgToggle`)
      * folds or unfolds it and tells the app (`lfgApp.fold`), which keeps it for
      * every list. Dictionary content never carries script: [glossary] keeps
-     * only [TAGS] and data, style, lang and title attributes.
+     * only [TAGS] and data, style, lang and title attributes, and the one
+     * `onclick` it writes itself, on a link to another word.
      */
     private const val STATE_SCRIPT = "var LFG_NAMES={'add':'Add card','adding':'Adding…','in-anki':'Open in AnkiDroid','waiting':'Waiting for AnkiDroid'};" +
         "function lfgState(s,c,go){for(var i=0;i<s.length;i++){var b=document.getElementById('c'+i);" +
@@ -528,6 +599,9 @@ body{margin:0;padding:10px 12px 14px;overflow-wrap:anywhere}
 .lfg-card[data-state="adding"]{border-style:dashed}
 .lfg-card[data-state="in-anki"]{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
 .lfg-card[data-state="waiting"]{border-color:var(--border);background:var(--surface);color:var(--dim)}
+.lfg-update{display:none;border:1px solid var(--border-strong);color:var(--text)}
+.lfg-card[data-state="in-anki"]+.lfg-update{display:inline-flex}
+.lfg-update svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .lfg-entry+.lfg-entry{border-top:1px solid var(--border-strong);margin-top:16px;padding-top:12px}
 .lfg-entry[data-current] .lfg-term{color:var(--accent)}
 .lfg-meta{display:flex;flex-wrap:wrap;gap:4px;margin:.45em 2px .1em}
@@ -564,7 +638,9 @@ ul[data-sc-content="glossary"]>li{display:inline}
 ul[data-sc-content="glossary"]>li:not(:last-child)::after{content:"; "}
 .gloss-sc-table{border-collapse:collapse;margin:.3em 0}
 .gloss-sc-td,.gloss-sc-th{border:1px solid var(--border);padding:.15em .45em}
-.gloss-sc-a{color:var(--accent);text-decoration:underline}
+.gloss-sc-a{color:inherit;text-decoration:none}
+.gloss-sc-a[href]{color:var(--accent);text-decoration:underline;border-radius:4px;-webkit-tap-highlight-color:transparent}
+.gloss-sc-a[href]:active{background:var(--soft)}
 .gloss-image{max-width:100%;height:auto}
 """
 }
