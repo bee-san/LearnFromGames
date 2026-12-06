@@ -40,6 +40,7 @@ import io.github.beesan.lfg.overlay.earlierLine
 import io.github.beesan.lfg.ui.GameSounds
 import io.github.beesan.lfg.ui.GameWelcomeActivity
 import io.github.beesan.lfg.ui.MainActivity
+import io.github.beesan.lfg.widget.StatsWidgets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -339,6 +340,7 @@ class LfgAccessibilityService : AccessibilityService() {
             onTile = { slice, line -> wheelTile(slice, line) },
             tileWhyNot = { slice, line -> tileWhyNot(slice, line) },
             tileNote = { tileNote(it) },
+            onWheelOpened = { scope.launch { overlays.onToday(StatsWidgets.load(app).brief) } },
             onAskLine = { id, slice ->
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {

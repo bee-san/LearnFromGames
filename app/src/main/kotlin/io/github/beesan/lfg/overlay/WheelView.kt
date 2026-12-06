@@ -25,6 +25,7 @@ import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.core.WheelAim
 import io.github.beesan.lfg.core.WheelSize
 import io.github.beesan.lfg.core.WheelSlice
+import io.github.beesan.lfg.widget.WidgetData
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -132,6 +133,14 @@ internal class WheelView(
             invalidate()
         }
 
+    /** Today so far, as the widget's rings count it, said small in the top right corner; null for nothing there. */
+    var today: WidgetData.Brief? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     /** What a slice says in the middle in place of what it does: whether a switch is on. Null for what it does. */
     var note: (WheelSlice) -> String? = { null }
 
@@ -172,6 +181,7 @@ internal class WheelView(
     private val about = text(12f)
     private val number = text(11f, bold = true).apply { textAlign = Paint.Align.CENTER }
     private val tagText = text(12f, bold = true).apply { textAlign = Paint.Align.CENTER }
+    private val figure = text(12f, bold = true)
     private val dashed = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = context.dp(1.5f).toFloat()
@@ -278,6 +288,7 @@ internal class WheelView(
         hole.color = Ink.ACCENT
         for (b in lit) canvas.drawRoundRect(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad, corner, corner, hole)
         boxes.forEachIndexed { i, b -> if (b != null) drawBoxTag(canvas, b, i + 1, on = pointed == i + 1, pad, corner) }
+        drawToday(canvas, lit, pad)
 
         if (actions.isEmpty()) {
             dashed.color = Ink.BORDER_STRONG
@@ -347,6 +358,44 @@ internal class WheelView(
             val above = cy - outer - context.dp(22f)
             canvas.drawText(said, cx, if (above > about.textSize) above else cy + outer + context.dp(22f) + about.textSize, about)
             about.textAlign = Paint.Align.LEFT
+        }
+    }
+
+    /**
+     * Today's time, characters and cards in the top right corner, each figure in its ring's colour.
+     * In the bottom right corner when the line left undimmed ([lit]) is where it would go.
+     */
+    private fun drawToday(canvas: Canvas, lit: List<Box>, pad: Float) {
+        val t = today ?: return
+        val parts = listOf(
+            Triple("Time", t.time, Ink.palette.ringTime),
+            Triple("Characters", t.chars, Ink.palette.ringChars),
+            Triple("Anki", t.cards, Ink.palette.ringCards),
+        )
+        val space = about.measureText(" ")
+        val between = context.dp(12f).toFloat()
+        val inX = context.dp(10f).toFloat()
+        val inY = context.dp(6f).toFloat()
+        val edgeGap = context.dp(10f).toFloat()
+        val w = parts.sumOf { (name, value, _) -> (about.measureText(name) + space + figure.measureText(value)).toDouble() }.toFloat() +
+            between * (parts.size - 1) + 2 * inX
+        val h = figure.descent() - figure.ascent() + 2 * inY
+        val left = width - edgeGap - w
+        val covers = { top: Float -> lit.any { it.left - pad < left + w && it.right + pad > left && it.top - pad < top + h && it.bottom + pad > top } }
+        val top = if (covers(edgeGap)) height - edgeGap - h else edgeGap
+        fill.color = Ink.SURFACE
+        edge.color = Ink.BORDER_STRONG
+        canvas.drawRoundRect(left, top, left + w, top + h, h / 2, h / 2, fill)
+        canvas.drawRoundRect(left, top, left + w, top + h, h / 2, h / 2, edge)
+        about.color = Ink.DIM
+        var x = left + inX
+        val y = top + inY - figure.ascent()
+        for ((name, value, color) in parts) {
+            canvas.drawText(name, x, y, about)
+            x += about.measureText(name) + space
+            figure.color = color
+            canvas.drawText(value, x, y, figure)
+            x += figure.measureText(value) + between
         }
     }
 

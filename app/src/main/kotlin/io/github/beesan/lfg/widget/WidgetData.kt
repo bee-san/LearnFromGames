@@ -64,6 +64,12 @@ data class WidgetData(
 
     val cardsMet: Boolean get() = cardGoal > 0 && cards >= cardGoal
 
+    /** Today's three figures alone, as the wheel says them in its corner: "1 h 5 min", "1,234", "3". */
+    data class Brief(val time: String, val chars: String, val cards: String)
+
+    val brief: Brief
+        get() = Brief(timeParts(today.seconds).joinToString(" ") { (n, unit) -> "$n $unit" }, "%,d".format(today.chars), "$cards")
+
     enum class Ring { TIME, CHARS, CARDS }
 
     companion object {

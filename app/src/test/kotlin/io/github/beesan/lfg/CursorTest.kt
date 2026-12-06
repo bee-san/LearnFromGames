@@ -470,6 +470,9 @@ class CursorTest {
         assertEquals(listOf(0, 0, 0, 0, 1, 0, 3), carded.weekCards)
         assertEquals(0.25f to WidgetData.Ring.CARDS, carded.weekRings[4][2])
         assertFalse(carded.cardsMet)
+        // The wheel's corner says today's three figures, goal or none.
+        assertEquals(WidgetData.Brief("30 min", "%,d".format(2000), "3"), carded.brief)
+        assertEquals("0", timed.brief.cards)
         assertEquals(timed.rings, WidgetData.of(days, ReadingGoals(minutes = 60, chars = 5000), today, cardDays).rings) // no goal, no ring
     }
 
