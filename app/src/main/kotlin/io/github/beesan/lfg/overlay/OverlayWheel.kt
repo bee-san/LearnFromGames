@@ -27,6 +27,7 @@ internal fun OverlayHost.openWheelImpl(): Boolean {
     wheelPath.clear()
     showLevel(WheelSet.TOP)
     sound(GameSounds.Sound.OPEN)
+    onWheelOpened()
     aimAfresh = false
     // Lookup under the wheel stops where it is: nothing may keep stepping while the wheel has the controller.
     input.release()
@@ -233,6 +234,7 @@ internal fun OverlayHost.useRecent(line: GameLine) {
     wheelSet = wheels()
     wheelPath.clear()
     showLevel(WheelSet.TOP)
+    onWheelOpened()
     aimAfresh = false
     render()
     bringController()

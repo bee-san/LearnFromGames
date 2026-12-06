@@ -36,6 +36,7 @@ import io.github.beesan.lfg.names.VnQuestion
 import io.github.beesan.lfg.ui.Lfg
 import io.github.beesan.lfg.ui.MainActivity
 import io.github.beesan.lfg.ui.palette
+import io.github.beesan.lfg.widget.WidgetData
 
 /**
  * Everything the app draws over a game, all as accessibility overlay windows:
@@ -117,6 +118,8 @@ class OverlayHost(
     internal val onAskLine: (lineId: String, slice: WheelSlice) -> Unit,
     /** The question over a new game answered: yes, it is this visual novel, or no. */
     private val onVnAnswer: (VnQuestion, Boolean) -> Unit,
+    /** The wheel has opened: today's figures for its corner are counted afresh, and come back through [onToday]. */
+    internal val onWheelOpened: () -> Unit = {},
 ) {
     /** What the lines' screen can ask the model about a line. */
     enum class Ask { TRANSLATE, EXPLAIN }
@@ -188,6 +191,9 @@ class OverlayHost(
 
     /** The newest kept line of the game in front, however long ago it was read: what Recap and the like are of. */
     internal var frontLine: GameLine? = null
+
+    /** Today's figures as last counted, said in the wheel's corner; null before the first count. */
+    internal var today: WidgetData.Brief? = null
 
     internal var ownApp: Set<Int> = emptySet()
 
@@ -608,6 +614,12 @@ class OverlayHost(
         panelView?.refresh()
     }
 
+    /** Today's time, characters and cards, as the widget's rings count them: the wheel says them in its corner. */
+    fun onToday(brief: WidgetData.Brief) {
+        today = brief
+        if (wheelOpen) focusView()?.wheel?.today = brief
+    }
+
     /** The session still going: its game and its stats; null when there is none. */
     fun onSession(game: String?, stats: String?, front: GameLine? = frontLine) {
         // A game in front with no session going (just opened, or after a break) is still named; a game
@@ -780,6 +792,7 @@ class OverlayHost(
                 wheel.always = alwaysBoxes()
                 wheel.whyNot = { wheelWhyNot(it) }
                 wheel.note = { wheelNote(it) }
+                wheel.today = today
             }
         }
         renderCard(other)

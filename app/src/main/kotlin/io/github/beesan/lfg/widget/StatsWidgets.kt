@@ -109,19 +109,22 @@ object StatsWidgets {
 
     private fun placed(app: Context) = ids(app, TodayWidget::class.java).isNotEmpty() || ids(app, WeekWidget::class.java).isNotEmpty()
 
+    /** Today and the week before it, from the saved lines and cards: what the widgets draw, and the wheel's corner says. */
+    suspend fun load(app: App): WidgetData = withContext(Dispatchers.Default) {
+        val zone = ZoneId.systemDefault()
+        val left = if (app.settings.prefs.value.appsInReadingTime) emptySet() else app.database.games().appIds().first().toSet()
+        val stamps = app.database.lines().stamps().first().filter { it.gameId !in left }
+        val days = ReadingStats.byDay(stamps.map { ReadingStats.Stamp(it.timestamp, ReadingStats.characters(it.text), it.gameId) }, zone)
+        val cardDays = app.database.cards().madeTimes().map { ReadingStats.dayOf(it / 1000.0, zone) }
+        val prefs = app.settings.prefs.value
+        WidgetData.of(days, prefs.goals, ReadingStats.dayOf(System.currentTimeMillis() / 1000.0, zone), cardDays, prefs.goalCards)
+    }
+
     suspend fun update(app: App) {
         val today = ids(app, TodayWidget::class.java)
         val week = ids(app, WeekWidget::class.java)
         if (today.isEmpty() && week.isEmpty()) return
-        val data = withContext(Dispatchers.Default) {
-            val zone = ZoneId.systemDefault()
-            val left = if (app.settings.prefs.value.appsInReadingTime) emptySet() else app.database.games().appIds().first().toSet()
-            val stamps = app.database.lines().stamps().first().filter { it.gameId !in left }
-            val days = ReadingStats.byDay(stamps.map { ReadingStats.Stamp(it.timestamp, ReadingStats.characters(it.text), it.gameId) }, zone)
-            val cardDays = app.database.cards().madeTimes().map { ReadingStats.dayOf(it / 1000.0, zone) }
-            val prefs = app.settings.prefs.value
-            WidgetData.of(days, prefs.goals, ReadingStats.dayOf(System.currentTimeMillis() / 1000.0, zone), cardDays, prefs.goalCards)
-        }
+        val data = load(app)
         colours = app.palette(app.settings.prefs.value)
         val manager = AppWidgetManager.getInstance(app)
         val open = PendingIntent.getActivity(
