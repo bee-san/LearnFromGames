@@ -46,7 +46,7 @@ if(NOT LFG_HOST_TESTS)
 
   add_library(lfg SHARED lfg_jni.cpp lfg_screenai.cpp lfg_webp.cpp lfg_pixels.cpp)
   target_include_directories(lfg PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/libwebp/src)
-  target_link_libraries(lfg PRIVATE lfg_dict lfg_vocr libwebpmux webp jnigraphics dl)
+  target_link_libraries(lfg PRIVATE lfg_dict lfg_vocr libwebpmux webp jnigraphics nativewindow dl)
   target_link_options(lfg PRIVATE -Wl,-z,max-page-size=16384)
 
   # AVIF for card pictures (avif.cmake: libavif over libaom's encoder). A library of its own, loaded only

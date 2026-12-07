@@ -198,9 +198,11 @@ class ReadingPipeline(
         }
     }
 
-    /** [bitmap]'s pixels into [pixels]: read where Android keeps them when that is exact, else by getPixels. */
-    private fun pixelsOf(bitmap: Bitmap, pixels: IntArray) {
-        if (!Pixels.argb(bitmap, pixels)) bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    /** A Bitmap of [pixels], or null when there is no memory for one. */
+    private fun bitmapOf(pixels: IntArray, width: Int, height: Int): Bitmap? = try {
+        Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+    } catch (_: Throwable) {
+        null
     }
 
     /** Set by [readNext]; handed to the detector once the first frame's resets are past. */
@@ -213,6 +215,13 @@ class ReadingPipeline(
 
     /** Whether new text has been seen that is still waited for to hold still. */
     val settling: Boolean get() = detector.pending
+
+    /**
+     * Whether the next look must take a picture even of a screen known not to have changed: text is
+     * waited on to hold still (which a second picture of it shows), was asked for, or what was on the
+     * screen was forgotten or never seen.
+     */
+    val wantsPicture: Boolean get() = eager || forgetting || detector.pending || lastSignature == null
 
     /** What [watch] goes by: the picture last watched, what of ours was on it, and the text around ours as last read and at the last look. */
     private var watchHash = 0L
@@ -258,7 +267,7 @@ class ReadingPipeline(
      * only go from the screen when that differs as well.
      */
     suspend fun watch(
-        hash: Long, picture: () -> Bitmap?, offsetX: Int = 0, offsetY: Int = 0, areas: List<Box> = emptyList(), ours: List<Box>,
+        hash: Long, picture: Picture, offsetX: Int = 0, offsetY: Int = 0, areas: List<Box> = emptyList(), ours: List<Box>,
     ): Boolean {
         val engine = reader() ?: return false
         forgetNow()
@@ -273,11 +282,10 @@ class ReadingPipeline(
             }
             if (!watchChanged(watchLast ?: return false)) return false
         }
-        val bitmap = picture() ?: return false
-        val size = bitmap.width * bitmap.height
+        val size = picture.width * picture.height
         val pixels = watchBuffer?.takeIf { it.size == size } ?: IntArray(size).also { watchBuffer = it }
-        val whole = Frame(bitmap.width, bitmap.height, pixels)
-        val cut = cutFor(areas, offsetX, offsetY, bitmap.width, bitmap.height)
+        val whole = Frame(picture.width, picture.height, pixels)
+        val cut = cutFor(areas, offsetX, offsetY, picture.width, picture.height)
         // Where the lines being looked up are: those of the last clean picture that are lines, not a menu's text.
         val story = _latest.value?.let { reading ->
             reading.lines.filterIndexed { i, _ -> reading.saved.getOrNull(i)?.interfaceText != true }
@@ -303,7 +311,8 @@ class ReadingPipeline(
                 return telling(Look(rows.joinToString("\n") { it.text }, null, rows.map { Seen(it.text, it.box) }), story, dx, dy)
             }
             return Perf.measure("watch.read") {
-                pixelsOf(bitmap, pixels)
+                // No pixels to read: taken as the same text, so ours stay where they are.
+                if (!picture.pixelsInto(pixels)) return@measure true
                 val now = text()
                 System.arraycopy(clean, 0, pixels, 0, size)
                 sameLetters(now, text())
@@ -331,7 +340,7 @@ class ReadingPipeline(
                 telling(look, story, dx, dy)
             }
         }
-        pixelsOf(bitmap, pixels)
+        if (!picture.pixelsInto(pixels)) return false
         val look = Perf.measure("watch") { probe().look(withoutOurs()) }
         val now = telling(look, story, dx, dy)
         watchLastFound = look.found
@@ -399,13 +408,13 @@ class ReadingPipeline(
     suspend fun onFrame(
         bitmap: Bitmap, game: Game, displayId: Int, nowMs: Long, offsetX: Int = 0, offsetY: Int = 0,
         covered: List<Box> = emptyList(), ours: List<Box> = emptyList(),
-    ): Boolean = onFrame(0L, { bitmap }, game, displayId, nowMs, offsetX, offsetY, covered, emptyList(), ours)
+    ): Boolean = onFrame(0L, Picture.of(bitmap), game, displayId, nowMs, offsetX, offsetY, covered, emptyList(), ours)
 
     /**
      * The same, for a picture not yet copied out of graphics memory: [hash] is
-     * its fingerprint (Thumbnails), or 0 for none, and [picture] copies it out,
-     * which is done only when its pixels are needed. A screen found as it was
-     * is never copied.
+     * its fingerprint (Thumbnails), or 0 for none, and [picture] gives its pixels
+     * only when they are needed, and a Bitmap of it only when its lines are kept.
+     * A screen found as it was is never copied.
      *
      * [areas] are the game's dialogue box and any box read beside it, in the display's pixels, or
      * none for a game read on its whole screen: only text in them is looked for and read.
@@ -415,7 +424,7 @@ class ReadingPipeline(
      * running through it is kept.
      */
     suspend fun onFrame(
-        hash: Long, picture: () -> Bitmap?, game: Game, displayId: Int, nowMs: Long, offsetX: Int = 0, offsetY: Int = 0,
+        hash: Long, picture: Picture, game: Game, displayId: Int, nowMs: Long, offsetX: Int = 0, offsetY: Int = 0,
         covered: List<Box> = emptyList(), areas: List<Box> = emptyList(), ours: List<Box> = emptyList(),
     ): Boolean {
         val engine = reader() ?: return false
@@ -441,41 +450,40 @@ class ReadingPipeline(
             detector.settleNext()
             eager = false
         }
-        val fingerprint = if (hash != 0L) hash else picture()?.let { Perf.measure("same?") { Pixels.rowsHash(it, 4) } } ?: return false
+        val fingerprint = if (hash != 0L) hash else picture.bitmap()?.let { Perf.measure("same?") { Pixels.rowsHash(it, 4) } } ?: return false
         val still = unchanged(fingerprint)
         val known = lastSignature
         // The same picture has the same text: only the clock has moved. Nothing is copied or probed
         // unless that text has now been still long enough to read.
         if (still && known != null && !detector.offer(known, nowMs)) return true
-        val bitmap = picture() ?: run {
-            // Not copied out after all: the next picture is looked at afresh, and text that had just held still
+        val width = picture.width
+        val height = picture.height
+        val size = width * height
+        val fresh = !(still && known != null)
+        // A fresh picture goes where the one before last was, and the last becomes the previous one.
+        val pixels = (if (fresh) previous else buffer)?.takeIf { it.size == size } ?: IntArray(size)
+        if (!Perf.measure("pixels") { picture.pixelsInto(pixels) }) {
+            // Not read after all: the next picture is looked at afresh, and text that had just held still
             // on this one settles again, so that it is read.
             lastHash = 0L
             if (still && known != null) detector.reset()
             return still
         }
-        val size = bitmap.width * bitmap.height
-        val fresh = !(still && known != null)
         if (fresh) {
-            val spare = previous
             previous = buffer
             previousAtMs = bufferAtMs
-            buffer = spare
             bufferAtMs = nowMs
         }
-        val pixels = buffer?.takeIf { it.size == size } ?: IntArray(size).also { buffer = it }
-        val whole = Frame(bitmap.width, bitmap.height, pixels)
+        buffer = pixels
+        val whole = Frame(width, height, pixels)
         // What is probed and read: the whole picture, or the part the game's dialogue box is in.
-        val cut = cutFor(areas, offsetX, offsetY, bitmap.width, bitmap.height)
+        val cut = cutFor(areas, offsetX, offsetY, width, height)
         val frame by lazy(LazyThreadSafetyMode.NONE) {
             if (cut == null) whole else Perf.measure("cut") {
                 cut.of(whole, cutBuffer).also { cutBuffer = it.argb }
             }
         }
-        Perf.measure("pixels") {
-            pixelsOf(bitmap, pixels)
-            for (box in ours) blank(whole, box.moved(-offsetX, -offsetY))
-        }
+        for (box in ours) blank(whole, box.moved(-offsetX, -offsetY))
         if (fresh) {
             Perf.measure("ring") { FrameRing.offer(whole, nowMs) }
             val look = Perf.measure("probe") { probe().look(frame) }
@@ -487,7 +495,7 @@ class ReadingPipeline(
             if (signature.isEmpty()) {
                 // The text has gone (a scene change, a menu): nothing is on screen to tap.
                 detector.offer(signature, nowMs)
-                readMissed(engine, game, displayId, bitmap.width, bitmap.height, offsetX, offsetY, covered, cut, areas, ours)
+                readMissed(engine, game, displayId, width, height, offsetX, offsetY, covered, cut, areas, ours)
                 interfaceText.onReading(emptyList())
                 if (!forgetting && _latest.value?.lines?.isNotEmpty() == true) _latest.value = Reading(game, displayId, emptyList(), emptyList(), null, nowMs)
                 // A game going on with no text in it, as at the look before, is as good as a still screen
@@ -495,17 +503,24 @@ class ReadingPipeline(
                 return known != null && known.isEmpty()
             }
             val settled = detector.offer(signature, nowMs)
-            readMissed(engine, game, displayId, bitmap.width, bitmap.height, offsetX, offsetY, covered, cut, areas, ours)
+            readMissed(engine, game, displayId, width, height, offsetX, offsetY, covered, cut, areas, ours)
             if (!settled) return false
         }
         // How long the settled text waited to be read: since it last changed, or since it began for text that never held still.
         if (detector.restless) Perf.add("settle.restless", (nowMs - detector.changeStartedMs) * 1_000_000)
         else Perf.add("settle.still", (nowMs - detector.stillSinceMs) * 1_000_000)
         val appearedNow = detector.changeStartedMs.takeIf { it in 1..nowMs } ?: nowMs
-        keep(
-            engine, frame, lastFound, bitmap, game, displayId, nowMs, appearedNow, offsetX, offsetY, covered, cut, areas, ours,
-            detector.confirming, publish = true,
-        )
+        // Only now is a Bitmap made, to save the picture the lines came from. Without one, the pixels read
+        // stand in for it, with ours painted out of them.
+        val made = if (picture.bitmap() == null) bitmapOf(pixels, width, height) else null
+        try {
+            keep(
+                engine, frame, lastFound, picture.bitmap() ?: made ?: return still, game, displayId, nowMs, appearedNow, offsetX, offsetY,
+                covered, cut, areas, ours, detector.confirming, publish = true,
+            )
+        } finally {
+            made?.recycle()
+        }
         val read = readBuffer?.takeIf { it.size == size } ?: IntArray(size).also { readBuffer = it }
         System.arraycopy(pixels, 0, read, 0, size)
         return still
@@ -536,11 +551,7 @@ class ReadingPipeline(
         val pixels = previous?.takeIf { it.size == width * height } ?: return
         val whole = Frame(width, height, pixels)
         val frame = if (cut == null) whole else cut.of(whole, null)
-        val picture = try {
-            Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
-        } catch (_: Throwable) {
-            return
-        }
+        val picture = bitmapOf(pixels, width, height) ?: return
         try {
             keep(
                 engine, frame, previousFound, picture, game, displayId, previousAtMs, previousAtMs, offsetX, offsetY, covered, cut, areas, ours,

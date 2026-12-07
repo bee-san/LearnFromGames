@@ -250,7 +250,7 @@ internal fun LfgAccessibilityService.startContinuous(game: Game, target: LfgAcce
                     // Furigana and the known words' strokes: when the text under them changes, they go until the new
                     // text is read, as over a game.
                     val changed = withContext(Dispatchers.Default) {
-                        regional.watch(0L, { cut }, left + shot.offsetX, top + shot.offsetY, emptyList(), drawn + notice)
+                        regional.watch(0L, Picture.of(cut), left + shot.offsetX, top + shot.offsetY, emptyList(), drawn + notice)
                     }
                     if (changed) {
                         regionMarksAside = true

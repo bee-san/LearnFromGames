@@ -2,6 +2,8 @@
 package io.github.beesan.lfg.capture
 
 import android.graphics.Bitmap
+import android.graphics.ColorSpace
+import android.hardware.HardwareBuffer
 import android.util.Log
 
 /** A screen's pixels read where Android keeps them (lfg_pixels.cpp), without a copy into Java. */
@@ -48,6 +50,64 @@ object Pixels {
         return true
     }
 
+    /**
+     * A screenshot's pixels read from its graphics buffer into [out], as [argb] reads a Bitmap's,
+     * with no Bitmap made: one picture of the screen copied out is 8 MB at 1080p. False when the
+     * buffer cannot be read this way; the caller then copies it out as before.
+     *
+     * The first buffer of a run is also copied out and read the old way: when the two differ, or
+     * reading the buffer is the slower (graphics memory the processor reads uncached), buffers are
+     * not read again this run. What was found is logged.
+     */
+    fun argb(buffer: HardwareBuffer, colorSpace: ColorSpace?, out: IntArray): Boolean {
+        if (!bufferReads) return false
+        val started = System.nanoTime()
+        val kind = try {
+            nativeBufferArgb(buffer, out)
+        } catch (e: Throwable) {
+            Log.w(TAG, "could not read a screenshot's buffer", e)
+            0
+        }
+        val took = System.nanoTime() - started
+        if (kind == 0) {
+            bufferReads = false
+            Log.i(TAG, "screenshots are copied out: their buffer cannot be read (format ${buffer.format}, usage ${buffer.usage})")
+            return false
+        }
+        if (!bufferCompared) {
+            bufferCompared = true
+            val before = System.nanoTime()
+            val copy = try {
+                Bitmap.wrapHardwareBuffer(buffer, colorSpace)?.let { hardware -> hardware.copy(Bitmap.Config.ARGB_8888, false).also { hardware.recycle() } }
+            } catch (_: Exception) {
+                null
+            }
+            val proof = IntArray(buffer.width * buffer.height)
+            val read = copy != null && argb(copy, proof)
+            val slow = System.nanoTime() - before
+            copy?.recycle()
+            if (read) {
+                val differ = proof.indices.count { proof[it] != out[it] }
+                bufferReads = differ == 0 && took <= slow
+                // This picture is read as it always was.
+                if (differ != 0) System.arraycopy(proof, 0, out, 0, proof.size)
+                Log.i(
+                    TAG,
+                    "%d x %d: buffer read in %.1f ms, copied out and read in %.1f ms, %d pixels differ: %s".format(
+                        buffer.width, buffer.height, took / 1e6, slow / 1e6, differ, if (bufferReads) "buffers are read" else "screenshots are copied out",
+                    ),
+                )
+            }
+        }
+        return true
+    }
+
+    @Volatile
+    private var bufferReads = true
+
+    @Volatile
+    private var bufferCompared = false
+
     private const val TAG = "LfgPixels"
 
     @Volatile
@@ -67,6 +127,9 @@ object Pixels {
 
     @JvmStatic
     private external fun nativeArgb(bitmap: Bitmap, out: IntArray): Int
+
+    @JvmStatic
+    private external fun nativeBufferArgb(buffer: HardwareBuffer, out: IntArray): Int
 
     @JvmStatic
     private external fun nativeEncodeWebp(bitmap: Bitmap, quality: Int, method: Int): ByteArray?

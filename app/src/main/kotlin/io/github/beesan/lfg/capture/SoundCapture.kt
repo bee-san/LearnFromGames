@@ -256,6 +256,7 @@ class SoundService : Service() {
 
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
+    private var videoRing: VideoRing? = null
     private var videoThread: HandlerThread? = null
     private var videoSize: Pair<Int, Int>? = null
     private var lastFrameUptime = 0L
@@ -337,8 +338,9 @@ class SoundService : Service() {
             }, main)
 
             getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, main)
-            FrameRing.onEnabledChanged = { on -> main.post { if (on) startVideo() else stopVideo() } }
-            if (FrameRing.enabled) startVideo()
+            // The screen is captured whether or not its frames are kept: its changes spare the reader screenshots.
+            FrameRing.onEnabledChanged = { on -> main.post { videoRing?.keeping = on } }
+            startVideo()
 
             SoundCapture.setRunning(true)
             val canRecordAudio = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -387,54 +389,89 @@ class SoundService : Service() {
         return w to h
     }
 
+    /**
+     * The default screen captured, small, into the phone's video encoder ([VideoRing]), or where there is
+     * none into an [ImageReader] whose frames are copied while animated pictures are on. Either way each
+     * frame tells [ScreenChanges] the screen changed. Called again when the screen's size changes: the
+     * same virtual display is kept and given the new size, as Android 14 lets a consent make only one.
+     */
     private fun startVideo() {
-        stopVideo()
         val granted = projection ?: return
-        if (!FrameRing.enabled) return
+        val (w, h) = videoDimensions()
+        val dpi = resources.displayMetrics.densityDpi.coerceAtLeast(160)
+        val thread = videoThread ?: HandlerThread("lfg-frames").apply { start() }.also { videoThread = it }
+        val handler = Handler(thread.looper)
         try {
-            val (w, h) = videoDimensions()
-            val dpi = resources.displayMetrics.densityDpi.coerceAtLeast(160)
-            val thread = HandlerThread("lfg-frames").apply { start() }
-            val handler = Handler(thread.looper)
-            val reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
-            lastFrameUptime = 0L
-            reader.setOnImageAvailableListener({ r ->
-                val image = runCatching { r.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
-                try {
-                    val now = SystemClock.uptimeMillis()
-                    if (!FrameRing.enabled || FrameRing.paused || now - lastFrameUptime < FrameRing.FRAME_INTERVAL_MS) return@setOnImageAvailableListener
-                    lastFrameUptime = now
-                    val plane = image.planes.firstOrNull() ?: return@setOnImageAvailableListener
-                    FrameRing.offerProjection(plane.buffer, image.width, image.height, plane.rowStride, plane.pixelStride, System.currentTimeMillis())
-                } catch (e: Exception) {
-                    Log.w(TAG, "reading a video frame failed", e)
-                } finally {
-                    image.close()
-                }
-            }, handler)
-            val display = granted.createVirtualDisplay(
-                "lfg-frames", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, handler,
+            ScreenChanges.watching = false
+            FrameRing.video = null
+            virtualDisplay?.setSurface(null)
+            stopSinks()
+            val ring = VideoRing.start(w, h, handler)
+            val surface = if (ring != null) {
+                ring.keeping = FrameRing.enabled
+                ring.onChange = ScreenChanges::changed
+                videoRing = ring
+                ring.surface
+            } else {
+                imageReaderFor(w, h, handler).surface
+            }
+            val (sw, sh) = ring?.let { it.width to it.height } ?: (w to h)
+            val display = virtualDisplay?.apply {
+                resize(sw, sh, dpi)
+                setSurface(surface)
+            } ?: granted.createVirtualDisplay(
+                "lfg-frames", sw, sh, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, handler,
             )
             if (display == null) {
-                reader.close()
-                thread.quitSafely()
+                stopVideo()
                 return
             }
-            videoThread = thread
-            imageReader = reader
             virtualDisplay = display
             videoSize = w to h
+            FrameRing.video = ring
+            ScreenChanges.watching = true
         } catch (e: Exception) {
-            Log.w(TAG, "could not start smooth animation capture", e)
+            Log.w(TAG, "could not start capturing the screen", e)
             stopVideo()
         }
     }
 
-    private fun stopVideo() {
-        runCatching { virtualDisplay?.release() }
-        virtualDisplay = null
+    /** Frames copied at 10 fps while animated pictures are on, for a phone with no encoder for the screen. */
+    private fun imageReaderFor(w: Int, h: Int, handler: Handler): ImageReader {
+        val reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
+        lastFrameUptime = 0L
+        reader.setOnImageAvailableListener({ r ->
+            val image = runCatching { r.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+            try {
+                ScreenChanges.changed()
+                val now = SystemClock.uptimeMillis()
+                if (!FrameRing.enabled || FrameRing.paused || now - lastFrameUptime < FrameRing.FRAME_INTERVAL_MS) return@setOnImageAvailableListener
+                lastFrameUptime = now
+                val plane = image.planes.firstOrNull() ?: return@setOnImageAvailableListener
+                FrameRing.offerProjection(plane.buffer, image.width, image.height, plane.rowStride, plane.pixelStride, System.currentTimeMillis())
+            } catch (e: Exception) {
+                Log.w(TAG, "reading a video frame failed", e)
+            } finally {
+                image.close()
+            }
+        }, handler)
+        imageReader = reader
+        return reader
+    }
+
+    private fun stopSinks() {
+        FrameRing.video = null
+        videoRing?.release()
+        videoRing = null
         runCatching { imageReader?.close() }
         imageReader = null
+    }
+
+    private fun stopVideo() {
+        ScreenChanges.watching = false
+        runCatching { virtualDisplay?.release() }
+        virtualDisplay = null
+        stopSinks()
         runCatching { videoThread?.quitSafely() }
         videoThread = null
         videoSize = null

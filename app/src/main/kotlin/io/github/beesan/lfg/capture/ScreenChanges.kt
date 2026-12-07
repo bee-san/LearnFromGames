@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.beesan.lfg.capture
+
+import android.os.SystemClock
+
+/**
+ * When the default screen last changed, as screen capture ([SoundService]) sees it: Android
+ * composes the capture's display only when something on the screen moved. While it [watching],
+ * a look at a screen that has not changed since the last picture need take no picture.
+ */
+internal object ScreenChanges {
+    /** True while a capture of the default screen is running and saying when it changes. */
+    @Volatile
+    var watching = false
+        set(value) {
+            field = value
+            // Whatever happened while no one watched is taken for a change.
+            changed()
+        }
+
+    /** Uptime of the last change seen; a change is told a moment after it is on the screen, never before. */
+    @Volatile
+    var changedAt = 0L
+        private set
+
+    fun changed() {
+        changedAt = SystemClock.uptimeMillis()
+    }
+}
