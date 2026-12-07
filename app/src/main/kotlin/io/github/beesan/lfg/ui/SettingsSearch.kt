@@ -73,7 +73,7 @@ object SettingsIndex {
         },
         page(Page.APPEARANCE, "Appearance", "Colours, light or dark, and sounds", "look style display") {
             setting("Theme", "Light, dark, or match system", "dark mode night black white")
-            setting("Colours", "Pink, mono, amber, teal or purple", "colors color colour scheme palette accent")
+            setting("Colours", "Pink, Miku, Bunko and seven more", "colors color colour scheme palette accent mono amber teal purple phantom sheikah island")
             setting("Button sounds", "Buttons click when you press them", "click audio mute sfx")
             setting("Wheel and lookup sounds", "A tick as you move, a thock when you pick", "audio sfx mute tick click radial ring menu")
             setting("Sound volume", "How loud LFG's own sounds are", "audio loud quiet level sfx")

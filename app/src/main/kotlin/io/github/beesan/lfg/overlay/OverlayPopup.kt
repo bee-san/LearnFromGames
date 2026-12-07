@@ -19,6 +19,7 @@ import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.data.Notes
 import io.github.beesan.lfg.lookup.CardButton
+import io.github.beesan.lfg.lookup.EntryPager
 import io.github.beesan.lfg.lookup.LookupState
 import io.github.beesan.lfg.ui.EntryLink
 import io.github.beesan.lfg.ui.EntryWebView
@@ -94,8 +95,6 @@ internal fun OverlayHost.renderPopup(host: Pair<Context, WindowManager>, span: B
         handler.postDelayed({ if (popup?.shown == true) view.entry.toTop() }, 80)
     }
 }
-
-internal fun OverlayHost.hints(context: Context): TextView = context.keyHints(hintsText(context))
 
 /** The hints as Settings has the buttons now: read each time they show, since Controls can change under them. */
 internal fun OverlayHost.hintsText(context: Context): String {
@@ -179,8 +178,11 @@ internal fun OverlayHost.endNote() {
     }
 }
 
-internal fun OverlayHost.showEntries(view: EntryWebView, state: LookupState) =
-    view.showList(state.entries, styles(), state.buttons.map { it.htmlState() }, state.entryIndex, state.message, Ink.palette, back = state.backTo, picked = state.picked)
+/** With [pad], the controller's entry has the controller's buttons written on its own: only while the controller drives, never for touch. */
+internal fun OverlayHost.showEntries(view: EntryWebView, state: LookupState, pad: Boolean = false) = view.showList(
+    state.entries, styles(), state.buttons.map { it.htmlState() }, state.entryIndex, state.message, Ink.palette,
+    back = state.backTo, picked = state.picked, keys = if (pad) padKeys() else null,
+)
 
 /** Invisible. A tap inside lands on a character; taps anywhere else never reach it. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
@@ -349,6 +351,11 @@ internal class OverlayReadButtonView(private val host: OverlayHost, context: Con
  * the same HTML as the app's entry page. Its ground lets a little of the
  * game through, as Hachidori's popup does, and its shadow is the window
  * under it ([OverlayHost.shade]).
+ *
+ * While the controller drives, its buttons are written where they act, as
+ * Furoshiki's popup has them: L1 and R1 along the top with the entries they
+ * step through ([pager]), and the rest on the entry's own buttons
+ * ([OverlayHost.showEntries]). Touch shows none of it.
  */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 internal class OverlayPopupView(private val host: OverlayHost, context: Context) : LinearLayout(context) {
@@ -360,7 +367,7 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
     /** The earlier line a word was picked in, with the word marked: it is not on screen to be seen. */
     private val line = context.label(16f, Ink.TEXT)
     private val message = context.label(12.5f, Ink.DIM)
-    private val hints = host.hints(context)
+    private val pager = EntryPagerView(context)
     private val note = NoteEditor(context, { text, keep -> host.saveNote(text, keep) }, { host.endNote(); host.render() })
 
     init {
@@ -373,14 +380,14 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
         line.setPadding(side, context.dp(10f), side, context.dp(6f))
         line.visibility = View.GONE
         addView(line)
+        pager.visibility = View.GONE
+        addView(pager, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(entry, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         note.visibility = View.GONE
         addView(note, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         val text = context.dp(14f)
         message.setPadding(text, context.dp(4f), text, 0)
         addView(message)
-        hints.setPadding(text, context.dp(4f), text, context.dp(2f))
-        addView(hints)
         // A tap outside closes it.
         setOnTouchListener { _, event ->
             if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) host.outsideTouch()
@@ -399,7 +406,7 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
         line.visibility = View.GONE
         entry.visibility = View.GONE
         message.visibility = View.GONE
-        hints.visibility = View.GONE
+        pager.visibility = View.GONE
         note.visibility = View.VISIBLE
         note.open(heading)
     }
@@ -411,7 +418,7 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
 
     fun show(state: LookupState) {
         if (note.visibility == View.VISIBLE) return
-        host.showEntries(entry, state)
+        host.showEntries(entry, state, pad = state.controllerMode)
         val away = state.selectedLine?.takeIf { state.selected && it.geometry == null }
         line.visibility = if (away == null) View.GONE else View.VISIBLE
         if (away != null) {
@@ -425,7 +432,8 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
         }
         message.text = state.message.takeIf { state.entries.isNotEmpty() } ?: ""
         message.visibility = if (message.text.isEmpty()) View.GONE else View.VISIBLE
-        if (state.controllerMode) hints.text = host.hintsText(context)
-        hints.visibility = if (state.controllerMode) View.VISIBLE else View.GONE
+        val row = if (state.controllerMode) EntryPager.row(state.entries, state.entryIndex) else null
+        if (row != null) pager.show(row, EntryPager.count(state.entries, state.entryIndex))
+        pager.visibility = if (row == null) View.GONE else View.VISIBLE
     }
 }

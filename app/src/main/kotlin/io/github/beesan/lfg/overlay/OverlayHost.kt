@@ -21,6 +21,7 @@ import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.ask.Explainer
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.LineMarks
+import io.github.beesan.lfg.core.PadKeys
 import io.github.beesan.lfg.core.TapGate
 import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.core.WheelSet
@@ -660,18 +661,26 @@ class OverlayHost(
 
     private var controllerSeen = false
     private var controllerSeenAt = 0L
+    private var controllerVendor = 0
 
     /** Whether the device has a controller, built in or connected. Asked on every drawing, so looked up at most every few seconds. */
     internal fun hasController(): Boolean {
         val now = SystemClock.uptimeMillis()
         if (controllerSeenAt == 0L || now - controllerSeenAt > 3_000) {
             controllerSeenAt = now
-            controllerSeen = InputDevice.getDeviceIds().any { id ->
-                val device = InputDevice.getDevice(id) ?: return@any false
-                !device.isVirtual && device.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD
+            val pad = InputDevice.getDeviceIds().asList().firstNotNullOfOrNull { id ->
+                InputDevice.getDevice(id)?.takeIf { !it.isVirtual && it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD }
             }
+            controllerSeen = pad != null
+            controllerVendor = pad?.vendorId ?: 0
         }
         return controllerSeen
+    }
+
+    /** What the pad's buttons are called: the pad last pressed in lookup mode, or before any press, the first one there is. */
+    internal fun padKeys(): PadKeys {
+        hasController()
+        return PadKeys.of(input.vendor.takeIf { it != 0 } ?: controllerVendor, prefs().swapConfirm)
     }
 
     // ── drawing ──────────────────────────────────────────────────────────────
