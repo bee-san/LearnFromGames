@@ -5,6 +5,7 @@ import io.github.beesan.lfg.anki.Avif
 import io.github.beesan.lfg.core.BlackBars
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.ocr.Frame
+import android.os.SystemClock
 import java.io.File
 import java.nio.ByteBuffer
 
@@ -12,10 +13,15 @@ import java.nio.ByteBuffer
  * The last few seconds of the game at up to 10 fps, downscaled, for the
  * animated AVIF on a card: the line appearing, as it happened.
  *
- * When screen capture consent is active ([SoundCapture]), frames arrive smoothly
- * from a downscaled VirtualDisplay at 10 fps. Without it (or on a secondary
- * screen), frames fall back to what the reader captures (~3 fps). Nothing is
- * kept unless animated pictures are switched on.
+ * When screen capture consent is active ([SoundCapture]), the downscaled
+ * VirtualDisplay feeds the phone's own video encoder ([VideoRing]): the last
+ * seconds are kept as H.264, and decoded only when a card is made. Where there
+ * is no such encoder its frames are copied here at 10 fps instead. Without the
+ * consent (or on a secondary screen), frames fall back to what the reader
+ * captures (~3 fps). Nothing is kept unless animated pictures are switched on.
+ *
+ * A frame the same as the last is never kept twice: the one before is only
+ * shown for longer. Arrays of frames that left the ring are used again.
  */
 object FrameRing {
     @Volatile
@@ -36,7 +42,8 @@ object FrameRing {
     var onEnabledChanged: ((Boolean) -> Unit)? = null
 
     /** Target capture cadence for smooth animation (~10 fps). */
-    const val FRAME_INTERVAL_MS = 100L
+    const val FPS = 10
+    const val FRAME_INTERVAL_MS = 1000L / FPS
 
     /** Maximum width of captured animation frames (kept even for YUV420). */
     const val MAX_WIDTH = 480
@@ -47,6 +54,9 @@ object FrameRing {
 
     /** Rolling buffer capacity (~8 seconds of continuous 10 fps motion). */
     private const val FRAMES = 80
+
+    /** Arrays kept for frames to come. */
+    private const val SPARE = 4
 
     /** Maximum frames encoded into one animated AVIF (keeps encoding fast and files small). */
     internal const val MAX_CLIP_FRAMES = 50
@@ -59,10 +69,31 @@ object FrameRing {
     private val frames = ArrayDeque<Small>()
     private var projectionAtMs = 0L
 
+    /** The screen's video, while [SoundService] has one; its frames are then the ones used. */
+    @Volatile
+    internal var video: VideoRing? = null
+
+    /** Arrays of frames that left the ring, for the next frames of the same size. */
+    private val spare = ArrayDeque<ByteArray>()
+
     @Synchronized
     fun clear() {
-        frames.clear()
+        while (frames.isNotEmpty()) recycle(frames.removeFirst().rgb)
         projectionAtMs = 0L
+        video?.clear()
+    }
+
+    private fun recycle(rgb: ByteArray) {
+        if (spare.size < SPARE) spare.addLast(rgb)
+    }
+
+    /** An array for a frame of [size] bytes: one used before when there is one. */
+    private fun take(size: Int): ByteArray {
+        while (spare.isNotEmpty()) {
+            val array = spare.removeLast()
+            if (array.size == size) return array
+        }
+        return ByteArray(size)
     }
 
     /**
@@ -72,15 +103,17 @@ object FrameRing {
     @Synchronized
     fun offer(frame: Frame, atMs: Long) {
         if (!enabled) {
-            frames.clear()
+            clear()
             return
         }
+        // The screen's video has every change already, the ones the reader saw among them.
+        if (video?.keeping == true) return
         if (projectionAtMs != 0L && atMs - projectionAtMs < PROJECTION_FRESH_MS) return
         val factor = ((frame.width + MAX_WIDTH - 1) / MAX_WIDTH).coerceAtLeast(1)
         val w = (frame.width / factor) and 1.inv()
         val h = (frame.height / factor) and 1.inv()
         if (w < 2 || h < 2) return
-        val rgb = ByteArray(w * h * 3)
+        val rgb = take(w * h * 3)
         var dst = 0
         for (y in 0 until h) {
             val row = y * factor * frame.width
@@ -104,13 +137,16 @@ object FrameRing {
         val h = height and 1.inv()
         if (w < 2 || h < 2 || pixelStride < 3) return
         projectionAtMs = atMs
-        val rgb = ByteArray(w * h * 3)
-        val row = ByteArray(rowStride)
+        val rgb = take(w * h * 3)
+        val row = rowBuffer?.takeIf { it.size >= rowStride } ?: ByteArray(rowStride).also { rowBuffer = it }
         var dst = 0
         for (y in 0 until h) {
             rgba.position(y * rowStride)
             val toRead = minOf(rowStride, rgba.remaining())
-            if (toRead < w * pixelStride) return
+            if (toRead < w * pixelStride) {
+                recycle(rgb)
+                return
+            }
             rgba.get(row, 0, toRead)
             var src = 0
             for (x in 0 until w) {
@@ -123,12 +159,29 @@ object FrameRing {
         push(w, h, rgb, atMs)
     }
 
+    /** How many frames are kept: for tests. */
+    internal val kept: Int @Synchronized get() = frames.size
+
+    /** One row of a projection frame, read before its pixels are picked out. */
+    private var rowBuffer: ByteArray? = null
+
     private fun push(w: Int, h: Int, rgb: ByteArray, atMs: Long) {
-        frames.lastOrNull()?.let { if (it.width != w || it.height != h) frames.clear() }
+        frames.lastOrNull()?.let { if (it.width != w || it.height != h) clear() }
         // A frame identical to the last adds nothing: a static line waiting to be read must not evict how it arrived.
-        if (frames.lastOrNull()?.rgb?.contentEquals(rgb) == true) return
+        if (frames.lastOrNull()?.rgb?.contentEquals(rgb) == true) {
+            recycle(rgb)
+            return
+        }
         frames.addLast(Small(w, h, rgb, atMs))
-        while (frames.size > FRAMES) frames.removeFirst()
+        while (frames.size > FRAMES) recycle(frames.removeFirst().rgb)
+    }
+
+    /** The frames from [fromMs] to [toMs] (wall clock), decoded from the screen's video; empty when there is none. */
+    private fun fromVideo(fromMs: Long, toMs: Long): List<Small> {
+        val ring = video?.takeIf { it.keeping } ?: return emptyList()
+        // The video's clock is the uptime one.
+        val offset = System.currentTimeMillis() - SystemClock.uptimeMillis()
+        return ring.frames(fromMs - offset, toMs - offset).map { (at, rgb) -> Small(ring.width, ring.height, rgb, at + offset) }
     }
 
     /**
@@ -138,10 +191,12 @@ object FrameRing {
      */
     fun animation(fromMs: Long?, dir: File, name: String, trimBars: Boolean = false): File? {
         if (fromMs == null) return null
-        val snapshot = synchronized(this) {
+        val decoded = fromVideo(fromMs - BEFORE_MS, fromMs + AFTER_MS)
+        val snapshot = if (decoded.size >= 2) subsample(decoded, MAX_CLIP_FRAMES) else synchronized(this) {
+            // Copied, as the ring's arrays are used again once their frames leave it.
             val chosen = frames.filter { it.atMs >= fromMs - BEFORE_MS && it.atMs <= fromMs + AFTER_MS }
             if (chosen.size < 2) return null
-            subsample(chosen, MAX_CLIP_FRAMES)
+            subsample(chosen, MAX_CLIP_FRAMES).map { Small(it.width, it.height, it.rgb.copyOf(), it.atMs) }
         }
         val durations = frameDurations(snapshot.map { it.atMs })
         val last = snapshot.last()
