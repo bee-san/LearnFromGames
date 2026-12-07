@@ -4,6 +4,7 @@ package io.github.beesan.lfg.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
+import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -42,6 +43,41 @@ fun CardButton.htmlState() = when (this) {
 }
 
 /**
+ * What shows dictionary entries: [EntryNativeView], drawn by LFG, or [EntryWebView]; Settings › Controls › Draw entries
+ * chooses ([io.github.beesan.lfg.Prefs.nativeEntries]). Both take the same page and do the same with its links.
+ */
+interface EntryDisplay {
+    val view: View
+
+    /** The popup over a game: the page is clear, so the popup's own see-through ground shows. Set before the first page. */
+    var glass: Boolean
+
+    /** The text's size, as a percentage. */
+    var textZoom: Int
+
+    fun show(entry: Entry?, styles: List<EntryHtml.Style>, message: String?, palette: Palette)
+
+    fun showList(
+        entries: List<Entry>, styles: List<EntryHtml.Style>, states: List<String>, current: Int, message: String?, palette: Palette,
+        notes: Boolean = true, back: String? = null, picked: Map<Int, Set<Int>> = emptyMap(), keys: PadKeys? = null,
+    )
+
+    fun prewarm(styles: List<EntryHtml.Style>, palette: Palette)
+
+    fun toTop()
+
+    fun scrollBy(x: Int, y: Int)
+
+    companion object {
+        /** The one the settings ask for. */
+        fun make(context: Context, media: (String, String) -> ByteArray?, onLink: ((EntryLink, Int) -> Unit)? = null): EntryDisplay {
+            val native = (context.applicationContext as? App)?.settings?.prefs?.value?.nativeEntries ?: true
+            return if (native) EntryNativeView(context, media, onLink) else EntryWebView(context, media, onLink)
+        }
+    }
+}
+
+/**
  * A WebView that shows dictionary entries in full: pictures, tables and
  * each dictionary's own styling. It loads nothing from the network; pictures
  * come from the dictionary's own files. The audio button is a link the view
@@ -57,12 +93,20 @@ class EntryWebView(
     context: Context,
     private val media: (dictionary: String, path: String) -> ByteArray?,
     private val onLink: ((EntryLink, Int) -> Unit)? = null,
-) : WebView(context) {
+) : WebView(context), EntryDisplay {
+    override val view: View get() = this
+
     /**
      * The popup over a game: the page is clear, so the popup's own see-through
      * ground shows behind the entries. Set before the first page is shown.
      */
-    var glass = false
+    override var glass = false
+
+    override var textZoom: Int
+        get() = settings.textZoom
+        set(value) {
+            settings.textZoom = value
+        }
     private var shown: String? = null
     private var entry: Entry? = null
     private val audio = (context.applicationContext as? App)?.wordAudio
@@ -167,7 +211,7 @@ class EntryWebView(
         }
     }
 
-    fun show(entry: Entry?, styles: List<EntryHtml.Style>, message: String?, palette: Palette) {
+    override fun show(entry: Entry?, styles: List<EntryHtml.Style>, message: String?, palette: Palette) {
         this.entry = entry
         listHead = null
         ground(palette)
@@ -183,9 +227,9 @@ class EntryWebView(
      * another entry, the list scrolls to it. With [keys], the controller's
      * entry has the controller's buttons written on its own.
      */
-    fun showList(
+    override fun showList(
         entries: List<Entry>, styles: List<EntryHtml.Style>, states: List<String>, current: Int, message: String?, palette: Palette,
-        notes: Boolean = true, back: String? = null, picked: Map<Int, Set<Int>> = emptyMap(), keys: PadKeys? = null,
+        notes: Boolean, back: String?, picked: Map<Int, Set<Int>>, keys: PadKeys?,
     ) {
         ground(palette)
         val scroll = entries === listed && current != listedCurrent
@@ -233,7 +277,7 @@ class EntryWebView(
      * swaps its entries in (about 30 ms) instead of starting the page from
      * nothing (200-570 ms on the emulator). Does nothing once a page is up.
      */
-    fun prewarm(styles: List<EntryHtml.Style>, palette: Palette) {
+    override fun prewarm(styles: List<EntryHtml.Style>, palette: Palette) {
         if (shown != null) return
         ground(palette)
         val head = Perf.measure("entry.head") { EntryHtml.listHead(styles, palette, glass) }
@@ -244,7 +288,7 @@ class EntryWebView(
     }
 
     /** Back to the top of the page: when the popup comes back from being parked, where its page was laid out one pixel wide. */
-    fun toTop() {
+    override fun toTop() {
         scrollTo(0, 0)
         if (loaded) evaluateJavascript("window.scrollTo(0,0)", null)
     }
@@ -293,7 +337,7 @@ class EntryWebView(
 
 /** Scrolls an [EntryList] from outside it: the pad's shoulder triggers, a page at a time. */
 class EntryScroller {
-    internal var view: EntryWebView? = null
+    internal var view: EntryDisplay? = null
 
     /** By [dy] pixels, as the controller's stick scrolls it. */
     fun scrollBy(dy: Int) {
@@ -303,7 +347,7 @@ class EntryScroller {
     /** A good part of a page down, or up. */
     fun page(down: Boolean) {
         val view = view ?: return
-        view.scrollBy(0, (if (down) 0.7f else -0.7f).times(view.height).toInt())
+        view.scrollBy(0, (if (down) 0.7f else -0.7f).times(view.view.height).toInt())
     }
 }
 
@@ -319,8 +363,8 @@ fun EntryList(
     scroller: EntryScroller? = null,
 ) {
     AndroidView(
-        factory = { EntryWebView(it, media, onLink).also { view -> scroller?.view = view } },
-        update = { it.showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, Lfg.palette, notes, back = state.backTo, picked = state.picked) },
+        factory = { EntryDisplay.make(it, media, onLink).also { view -> scroller?.view = view }.view },
+        update = { (it as EntryDisplay).showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, Lfg.palette, notes, back = state.backTo, picked = state.picked) },
         modifier = modifier,
     )
 }
@@ -334,8 +378,8 @@ fun EntryWeb(
     modifier: Modifier = Modifier,
 ) {
     AndroidView(
-        factory = { EntryWebView(it, media) },
-        update = { it.show(entry, styles, message, Lfg.palette) },
+        factory = { EntryDisplay.make(it, media).view },
+        update = { (it as EntryDisplay).show(entry, styles, message, Lfg.palette) },
         modifier = modifier,
     )
 }

@@ -49,6 +49,11 @@ data class Prefs(
     val entryPlace: String = ENTRY_OVER_GAME,
     /** How much of the game shows through the popup over it, as a percentage: 0 is solid. */
     val popupSeeThrough: Int = 12,
+    /**
+     * Dictionary entries are drawn by LFG itself ([io.github.beesan.lfg.ui.EntryNativeView]) from the same page
+     * a WebView would show; off, by a WebView ([io.github.beesan.lfg.ui.EntryWebView]).
+     */
+    val nativeEntries: Boolean = true,
     /** [SELECT_WORD] or [SELECT_CHARACTER]: what a lookup marks, and how far the D-pad's Right goes. Rubi for Vita's Selection mode. */
     val selection: String = SELECT_WORD,
     /** The cursor and a tap land only on kana and kanji. Off, on Latin letters and digits too; punctuation is always passed over. */
@@ -225,7 +230,7 @@ data class Prefs(
         backupPictures = from.backupPictures, backupLast = from.backupLast, backupLastSize = from.backupLastSize, gsmFile = from.gsmFile,
         cocoonFolder = from.cocoonFolder, esdeFolder = from.esdeFolder, retroArchFolder = from.retroArchFolder, edenFolder = from.edenFolder,
         keepScreensDays = from.keepScreensDays, wifiOnly = from.wifiOnly, updateDictionaries = from.updateDictionaries, updateApp = from.updateApp,
-        widgetSize = from.widgetSize, interfaceApart = from.interfaceApart,
+        widgetSize = from.widgetSize, interfaceApart = from.interfaceApart, nativeEntries = from.nativeEntries,
     )
 
     val picking: io.github.beesan.lfg.core.Selection
@@ -298,6 +303,7 @@ class Settings(context: Context) {
             appOnSecondScreen = store.getBoolean("appOnSecondScreen", d.appOnSecondScreen),
             entryPlace = store.getString("entryPlace", d.entryPlace) ?: d.entryPlace,
             popupSeeThrough = store.getInt("popupSeeThrough", d.popupSeeThrough),
+            nativeEntries = store.getBoolean("nativeEntries", d.nativeEntries),
             selection = store.getString("selection", d.selection) ?: d.selection,
             japaneseOnly = store.getBoolean("japaneseOnly", d.japaneseOnly),
             sentenceAudio = store.getBoolean("sentenceAudio", d.sentenceAudio),
@@ -395,6 +401,7 @@ class Settings(context: Context) {
             .putBoolean("appOnSecondScreen", next.appOnSecondScreen)
             .putString("entryPlace", next.entryPlace)
             .putInt("popupSeeThrough", next.popupSeeThrough)
+            .putBoolean("nativeEntries", next.nativeEntries)
             .putString("selection", next.selection)
             .putBoolean("japaneseOnly", next.japaneseOnly)
             .putBoolean("sentenceAudio", next.sentenceAudio)
