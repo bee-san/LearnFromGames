@@ -309,7 +309,7 @@ class EntryNativeView(
         DECODER.execute {
             val bytes = media(segments[0], segments.drop(1).joinToString("/")) ?: return@execute
             val d: Drawable? = try {
-                val head = String(bytes, 0, min(bytes.size, 256), Charsets.UTF_8).trimStart('﻿', ' ', '\n', '\r', '\t')
+                val head = String(bytes, 0, min(bytes.size, 256), Charsets.UTF_8).trimStart('\uFEFF', ' ', '\n', '\r', '\t')
                 if (src.endsWith(".svg", ignoreCase = true) || head.startsWith("<svg") || (head.startsWith("<?xml") && "<svg" in String(bytes, Charsets.UTF_8))) {
                     SvgDrawable.parse(String(bytes, Charsets.UTF_8), dark)
                 } else {
