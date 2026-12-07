@@ -75,7 +75,7 @@ internal class VideoRing private constructor(
                             config = data
                         } else {
                             onChange?.invoke()
-                            if (keeping) add(Sample(data, info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0, FrameRing.paused))
+                            if (keeping) add(Sample(data, uptimeUs(info.presentationTimeUs), info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0, FrameRing.paused))
                         }
                     }
                 }
@@ -101,6 +101,21 @@ internal class VideoRing private constructor(
         }
     }
 
+    /** What is added to the encoder's times to make them uptime; null until its first frame. */
+    private var shiftUs: Long? = null
+
+    /**
+     * A frame's time as uptime (µs). Frames from a display carry the uptime clock's time already; an
+     * encoder that counts from its own start instead is put right by its first frame's arrival.
+     */
+    private fun uptimeUs(ptsUs: Long): Long {
+        val shift = shiftUs ?: run {
+            val now = SystemClock.uptimeMillis() * 1000
+            (if (kotlin.math.abs(now - ptsUs) > CLOCK_SLACK_US) now - ptsUs else 0L).also { shiftUs = it }
+        }
+        return ptsUs + shift
+    }
+
     @Synchronized
     private fun add(sample: Sample) {
         samples.addLast(sample)
@@ -120,7 +135,7 @@ internal class VideoRing private constructor(
         return -1
     }
 
-    /** What was kept goes; the next frame is a key frame, so nothing after it needs what went. */
+    /** What was kept is not shown again; the next frame is a key frame, so nothing after it needs what came before. */
     @Synchronized
     fun clear() {
         notBeforeUs = SystemClock.uptimeMillis() * 1000
@@ -292,6 +307,9 @@ internal class VideoRing private constructor(
         private const val MAX_BYTES = 8L shl 20
 
         private const val WAIT_US = 10_000L
+
+        /** An encoder's times further than this from the uptime clock are its own count. */
+        private const val CLOCK_SLACK_US = 60_000_000L
         private const val DECODE_MS = 10_000L
 
         /**

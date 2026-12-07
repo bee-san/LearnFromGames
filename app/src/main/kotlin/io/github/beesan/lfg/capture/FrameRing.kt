@@ -71,7 +71,7 @@ object FrameRing {
 
     /** The screen's video, while [SoundService] has one; its frames are then the ones used. */
     @Volatile
-    var video: VideoRing? = null
+    internal var video: VideoRing? = null
 
     /** Arrays of frames that left the ring, for the next frames of the same size. */
     private val spare = ArrayDeque<ByteArray>()
