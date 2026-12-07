@@ -42,6 +42,10 @@ class ControllerInput(
     private val pad = Repeater(characters = { stickWords() })
     private val stick = Repeater(characters = { !stickWords() }, fast = KeyRepeat.stick())
     private var scrollSpeed = 0f
+
+    /** The maker of the pad last pressed in lookup mode, 0 before any: a PlayStation pad's buttons are shapes ([io.github.beesan.lfg.core.PadKeys]). */
+    var vendor = 0
+        private set
     /** The D-pad as the HAT axes last said it: a move of the sticks alone must not let go of a direction held as a key. */
     private var lastHat: Move? = null
     private val scroller = object : Runnable {
@@ -82,6 +86,7 @@ class ControllerInput(
     /** Returns true when the event was used; in lookup mode nothing reaches the game either way. */
     fun onKey(event: KeyEvent): Boolean {
         val down = event.action == KeyEvent.ACTION_DOWN
+        if (KeyEvent.isGamepadButton(event.keyCode)) event.device?.let { vendor = it.vendorId }
         val move = when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> Move.LEFT
             KeyEvent.KEYCODE_DPAD_RIGHT -> Move.RIGHT

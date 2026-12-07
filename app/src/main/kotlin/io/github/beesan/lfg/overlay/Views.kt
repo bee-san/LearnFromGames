@@ -112,6 +112,60 @@ internal fun Context.keyHints(text: String): TextView = label(12.5f, Ink.DIM).ap
     setPadding(0, dp(6f), 0, 0)
 }
 
+/** A controller's button as the legend on a key cap: filled in the text's colour, its name cut out in the ground's. */
+internal fun Context.keyCap(name: String) = label(11f, Ink.BG, bold = true).apply {
+    text = name
+    gravity = Gravity.CENTER
+    minWidth = dp(22f)
+    minHeight = dp(20f)
+    setPadding(dp(6f), 0, dp(6f), 0)
+    background = rounded(Ink.TEXT, Ink.TEXT, dp(10f).toFloat(), strokeWidth = 0)
+}
+
+/**
+ * L1 and R1 with the lookup's headwords between them, the controller's one
+ * marked, and "2 of 5": which entry a shoulder button steps to. Along the top
+ * of the popup while the controller drives ([io.github.beesan.lfg.lookup.EntryPager]).
+ */
+@SuppressLint("ViewConstructor")
+internal class EntryPagerView(context: Context) : LinearLayout(context) {
+    private val words = context.label(14f, Ink.DIM)
+    private val count = context.label(12f, Ink.DIM)
+
+    init {
+        orientation = VERTICAL
+        val row = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val side = context.dp(14f)
+        row.setPadding(side, context.dp(8f), side, context.dp(8f))
+        row.addView(context.keyCap("L1"), wrap())
+        words.maxLines = 1
+        words.ellipsize = android.text.TextUtils.TruncateAt.END
+        row.addView(words, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = context.dp(10f); rightMargin = context.dp(10f) })
+        row.addView(count, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = context.dp(10f) })
+        row.addView(context.keyCap("R1"), wrap())
+        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(android.view.View(context).apply { setBackgroundColor(Ink.BORDER) }, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(1f)))
+    }
+
+    fun show(row: io.github.beesan.lfg.lookup.EntryPager.Row, counted: String) {
+        val text = android.text.SpannableStringBuilder()
+        row.words.forEachIndexed { i, word ->
+            if (i > 0) text.append("   ")
+            val from = text.length
+            text.append(word)
+            if (i == row.current) {
+                text.setSpan(ForegroundColorSpan(Ink.ACCENT), from, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                text.setSpan(android.text.style.StyleSpan(Typeface.BOLD), from, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        words.text = text
+        count.text = counted
+    }
+}
+
 /** A button as the app draws one: filled for the main action, outlined for the rest. */
 internal fun Context.pill(text: String, primary: Boolean, sizeSp: Float = 14f, onPress: () -> Unit) = TextView(this).apply {
     this.text = text

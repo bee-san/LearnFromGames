@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.beesan.lfg.dict
 
+import io.github.beesan.lfg.core.PadKeys
 import io.github.beesan.lfg.core.Palette
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -145,7 +146,9 @@ object EntryHtml {
         append("<span class=\"lfg-actions\">")
         if (audio) {
             append("<a class=\"lfg-button lfg-audio\" href=\"").append(AUDIO_URL).append(if (index != null) "/$index" else "")
-            append("\" aria-label=\"Listen\" title=\"Listen\">").append(SPEAKER).append("</a>")
+            append("\" aria-label=\"Listen\" title=\"Listen\">").append(SPEAKER)
+            if (index != null) append(key("listen"))
+            append("</a>")
         }
         if (index != null && notes && io.github.beesan.lfg.data.Notes.WORD_NOTES) {
             append("<a class=\"lfg-button lfg-note\" href=\"").append(NOTE_URL).append('/').append(index)
@@ -153,10 +156,10 @@ object EntryHtml {
         }
         if (index != null) {
             append("<a class=\"lfg-button lfg-card\" id=\"c").append(index).append("\" href=\"").append(CARD_URL).append('/').append(index)
-            append("\" data-state=\"add\" aria-label=\"Add card\" title=\"Add card\">").append(CARD_ICONS).append("</a>")
+            append("\" data-state=\"add\" aria-label=\"Add card\" title=\"Add card\">").append(CARD_ICONS).append(key("card")).append("</a>")
             // Shown beside it only while the word is in Anki (the page's CSS): its card takes this line for the one it had.
             append("<a class=\"lfg-button lfg-update\" href=\"").append(UPDATE_URL).append('/').append(index)
-            append("\" aria-label=\"").append(UPDATE_NAME).append("\" title=\"").append(UPDATE_NAME).append("\">").append(REFRESH).append("</a>")
+            append("\" aria-label=\"").append(UPDATE_NAME).append("\" title=\"").append(UPDATE_NAME).append("\">").append(REFRESH).append(key("update")).append("</a>")
         }
         append("</span></div>")
         if (entry.frequencies.isNotEmpty() || accents.isNotEmpty()) {
@@ -202,6 +205,12 @@ object EntryHtml {
             append("</ol></div>")
         }
     }
+
+    /**
+     * Where a controller's button is written on the button of the page that it presses, as the
+     * legend on a key cap (after Furoshiki's popup). Empty and unseen until `lfgPad` fills it.
+     */
+    private fun key(name: String) = "<span class=\"lfg-key\" data-k=\"$name\" aria-hidden=\"true\"></span>"
 
     /** An entry's glossaries by dictionary, in the order they are written out. */
     private fun byDictionary(entry: Entry) = entry.glossaries.withIndex().groupBy { it.value.dictionary }
@@ -515,7 +524,8 @@ object EntryHtml {
      * scrolls to it when asked. `lfgFold(names)` folds those dictionaries
      * away in every entry, leaving their names; a tap on a name (`lfgToggle`)
      * folds or unfolds it and tells the app (`lfgApp.fold`), which keeps it for
-     * every list. Dictionary content never carries script: [glossary] keeps
+     * every list. `lfgPad(keys)` writes the controller's buttons on the page's own
+     * while the controller drives, and takes them off for `null`. Dictionary content never carries script: [glossary] keeps
      * only [TAGS] and data, style, lang and title attributes, and the one
      * `onclick` it writes itself, on a link to another word.
      */
@@ -533,11 +543,20 @@ object EntryHtml {
         "function lfgPick(l){if(window.lfgApp)lfgApp.pick(+l.dataset.e,+l.dataset.g);}" +
         "function lfgPicked(p){var l=document.querySelectorAll('li[data-g]');for(var i=0;i<l.length;i++){" +
         "var k=l[i].dataset.e+':'+l[i].dataset.g;if(p.indexOf(k)>=0)l[i].setAttribute('data-picked','');else l[i].removeAttribute('data-picked');}}" +
-        "function lfgShow(h){document.body.innerHTML=h;lfgFolds();window.scrollTo(0,0);}"
+        "function lfgShow(h){document.body.innerHTML=h;lfgFolds();window.scrollTo(0,0);}" +
+        "function lfgPad(k){var r=document.documentElement;if(k)r.setAttribute('data-pad','');else r.removeAttribute('data-pad');" +
+        "var s=document.querySelectorAll('.lfg-key');for(var i=0;i<s.length;i++)s[i].textContent=k?(k[s[i].dataset.k]||''):'';}"
 
     /** The call that marks the senses picked for each entry's card ([io.github.beesan.lfg.lookup.SensePicks]). */
     fun pickedScript(picked: Map<Int, Set<Int>>): String =
         "lfgPicked(" + JsonArray(picked.flatMap { (e, places) -> places.map { JsonPrimitive("$e:$it") } }) + ");"
+
+    /**
+     * The call that marks the page's buttons with the controller's ([keys]), or takes the marks off (null):
+     * the audio button, the card button, and the second card button, which is always Start.
+     */
+    fun padScript(keys: PadKeys?): String = if (keys == null) "lfgPad(null);" else
+        "lfgPad(" + JsonObject(mapOf("listen" to JsonPrimitive(keys.listen), "card" to JsonPrimitive(keys.confirm), "update" to JsonPrimitive("Start"))) + ");"
 
     /** The call that folds the dictionaries named [folded], and unfolds the rest. */
     fun foldScript(folded: Set<String>): String = "lfgFold(" + JsonArray(folded.sorted().map { JsonPrimitive(it) }) + ");"
@@ -588,7 +607,7 @@ body{margin:0;padding:10px 12px 14px;overflow-wrap:anywhere}
 .lfg-graph circle{fill:currentColor}
 .lfg-graph circle.lfg-particle{fill:var(--bg);stroke:currentColor;stroke-width:2}
 .lfg-actions{display:flex;gap:6px;margin-left:auto;align-self:center}
-.lfg-button{display:inline-flex;width:42px;height:42px;border-radius:11px;align-items:center;justify-content:center;box-sizing:border-box;outline:none;-webkit-tap-highlight-color:transparent}
+.lfg-button{position:relative;display:inline-flex;width:42px;height:42px;border-radius:11px;align-items:center;justify-content:center;box-sizing:border-box;outline:none;-webkit-tap-highlight-color:transparent}
 .lfg-audio,.lfg-note{border:1px solid var(--border-strong);color:var(--text)}
 .lfg-audio svg{width:20px;height:20px;fill:currentColor}
 .lfg-note svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -602,6 +621,10 @@ body{margin:0;padding:10px 12px 14px;overflow-wrap:anywhere}
 .lfg-update{display:none;border:1px solid var(--border-strong);color:var(--text)}
 .lfg-card[data-state="in-anki"]+.lfg-update{display:inline-flex}
 .lfg-update svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.lfg-key{display:none;position:absolute;right:-6px;bottom:-6px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;place-items:center;background:var(--text);color:var(--bg);box-shadow:0 0 0 2px var(--bg);font:700 11px/1 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+.lfg-key[data-k="update"]{font-size:9.5px}
+html[data-pad] .lfg-entry[data-current] .lfg-key:not(:empty){display:grid}
+html[data-pad] .lfg-actions{gap:10px}
 .lfg-entry+.lfg-entry{border-top:1px solid var(--border-strong);margin-top:16px;padding-top:12px}
 .lfg-entry[data-current] .lfg-term{color:var(--accent)}
 .lfg-meta{display:flex;flex-wrap:wrap;gap:4px;margin:.45em 2px .1em}
