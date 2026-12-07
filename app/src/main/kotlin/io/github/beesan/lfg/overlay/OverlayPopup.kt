@@ -22,7 +22,7 @@ import io.github.beesan.lfg.lookup.CardButton
 import io.github.beesan.lfg.lookup.EntryPager
 import io.github.beesan.lfg.lookup.LookupState
 import io.github.beesan.lfg.ui.EntryLink
-import io.github.beesan.lfg.ui.EntryWebView
+import io.github.beesan.lfg.ui.EntryDisplay
 import io.github.beesan.lfg.ui.GameSounds
 import io.github.beesan.lfg.ui.MainActivity
 import io.github.beesan.lfg.ui.htmlState
@@ -179,7 +179,7 @@ internal fun OverlayHost.endNote() {
 }
 
 /** With [pad], the controller's entry has the controller's buttons written on its own: only while the controller drives, never for touch. */
-internal fun OverlayHost.showEntries(view: EntryWebView, state: LookupState, pad: Boolean = false) = view.showList(
+internal fun OverlayHost.showEntries(view: EntryDisplay, state: LookupState, pad: Boolean = false) = view.showList(
     state.entries, styles(), state.buttons.map { it.htmlState() }, state.entryIndex, state.message, Ink.palette,
     back = state.backTo, picked = state.picked, keys = if (pad) padKeys() else null,
 )
@@ -359,10 +359,10 @@ internal class OverlayReadButtonView(private val host: OverlayHost, context: Con
  */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 internal class OverlayPopupView(private val host: OverlayHost, context: Context) : LinearLayout(context) {
-    val entry = EntryWebView(context, host.media) { link, i -> host.onEntryLink(link, i) }.apply {
+    val entry = EntryDisplay.make(context, host.media) { link, i -> host.onEntryLink(link, i) }.apply {
         glass = true
         // Read from the game's distance, not a page's.
-        settings.textZoom = 112
+        textZoom = 112
     }
     /** The earlier line a word was picked in, with the word marked: it is not on screen to be seen. */
     private val line = context.label(16f, Ink.TEXT)
@@ -382,7 +382,7 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
         addView(line)
         pager.visibility = View.GONE
         addView(pager, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        addView(entry, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(entry.view, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         note.visibility = View.GONE
         addView(note, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         val text = context.dp(14f)
@@ -404,7 +404,7 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
 
     fun showNote(heading: String) {
         line.visibility = View.GONE
-        entry.visibility = View.GONE
+        entry.view.visibility = View.GONE
         message.visibility = View.GONE
         pager.visibility = View.GONE
         note.visibility = View.VISIBLE
@@ -413,7 +413,7 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
 
     fun hideNote() {
         note.visibility = View.GONE
-        entry.visibility = View.VISIBLE
+        entry.view.visibility = View.VISIBLE
     }
 
     fun show(state: LookupState) {

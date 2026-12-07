@@ -85,6 +85,12 @@ On 2026-11-22 the Thor was running a build of a local branch with 49 commits tha
 - **A dialogue box is offered once a game** (`core/BoxSuggestion.kt`, `offerBox` in `ServiceRegionRead.kt`): after six lines read on the whole screen, if most sit in one place, that place is shown lit in the box picker with Keep or No (`PickFor.offered`). Asked once whatever the answer (`DialogueBoxes.offered`); a game whose text moves about is given up on after twelve lines. Not over lookup, the wheel, a box being drawn or the VNDB question.
 - `Blocks.follows` joins rows up to 0.9 of a row's height apart. Wider was tried for Pokémon's low rows of kana (2026-11-26) and joined a menu's choices and buttons on other games: left as it is.
 
+## The dictionary entry
+
+- **LFG draws entries itself** (`ui/EntryNative.kt`, its engine in `entry/`), from the same page a WebView would show: `EntryHtml`'s markup, `BASE_CSS` and each dictionary's `styles.css`, parsed, cascaded, laid out on Android's text stack and painted. The WebView (`EntryWebView`) stays behind Settings › Controls › Draw entries (`Prefs.nativeEntries`); both are an `EntryDisplay`, made by `EntryDisplay.make`. Plan and checklist: `plans/native-entry.md`.
+- A change to `EntryHtml` shows in both. A CSS property the engine does not know is dropped without a word: one newly used in `BASE_CSS` (or by a popular dictionary) needs its line in `Cascade.apply`. A change to `STATE_SCRIPT` needs the same change in `EntryNativeView.applyState` (what it sets on the page) or `click` (its `onclick`s).
+- To compare the two: `tools/entry_fixtures.py` makes real lookups from Yomitan zips, `tools/entry_bench.sh FIXTURES OUT 3` times both (debug build), and `… OUT 1 shots` draws every lookup with both side by side. On the emulator the WebView alone takes minutes to start: run nothing else beside it, or the system's own apps stop answering and it falls over.
+
 ## Languages
 
 - The rules that take an inflected word back to its dictionary form are hoshidicts' language packs (`third_party/hoshidicts/languages/<code>`), the same ones Hachidori ships. Gradle's `languagePacks` task copies each pack's two JSON files into the APK's assets; Japanese is built into the engine. `core/Language.kt` has one entry a pack and `SetupTest` fails when the two disagree, so a new pack upstream needs its line there.

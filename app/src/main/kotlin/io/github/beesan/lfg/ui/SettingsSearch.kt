@@ -135,6 +135,7 @@ object SettingsIndex {
             setting("LFG on the second screen", "On a two-screen handheld, LFG's own pages open on the second screen", "dual display two screens")
             setting("Dictionary entry", "A popup beside the word over the game, or on the other screen", "definition where place dual two screens")
             setting("Popup transparency", "How much of the game shows through the popup", "see-through transparent opacity")
+            setting("Draw entries", "Dictionary entries drawn by LFG, which opens faster, or as a web page", "native webview render speed fast slow dictionary popup")
         },
         page(Page.WHEEL, "Wheel", "Its slices, sub-wheels, and how it opens and points", "radial menu ring") {
             setting("Wheel scope", "Share one wheel, or customise per game", "wheel for each per game all shared")

@@ -114,6 +114,9 @@ fun ControlsScreen(
                 onChange { it.copy(popupSeeThrough = v) }
             }
         }
+        Card("Draw entries", if (prefs.nativeEntries) "Opens faster" else "As a web page") {
+            Choice(listOf("native" to "LFG", "web" to "Web page"), if (prefs.nativeEntries) "native" else "web") { v -> onChange { it.copy(nativeEntries = v == "native") } }
+        }
     }
     if (hasSecondScreen) {
         Group("Two screens") {

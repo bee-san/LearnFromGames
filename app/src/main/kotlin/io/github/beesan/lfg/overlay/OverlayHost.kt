@@ -151,6 +151,7 @@ class OverlayHost(
 
     /** How see-through the popup was made, to make it again when Settings changes it. */
     private var popupGlass = -1
+    private var popupNative = true
 
     /** The word was picked on the lines' screen, so its entry shows there and not over the game. */
     internal var pickedOnPanel = false
@@ -705,14 +706,15 @@ class OverlayHost(
             panelView = null
             card = null
             cardView = null
-        } else if (glass != popupGlass && popupView != null) {
-            // The popup takes its ground when made.
+        } else if ((glass != popupGlass || prefs().nativeEntries != popupNative) && popupView != null) {
+            // The popup takes its ground, and how its entries are drawn, when made.
             listOfNotNull(popup, shade).forEach { it.remove() }
             popup = null
             popupView = null
             shade = null
         }
         popupGlass = glass
+        popupNative = prefs().nativeEntries
         val host = manager(gameDisplay) ?: return
         val lines = if (gameInFront) state.lines else emptyList()
 
