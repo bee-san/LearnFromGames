@@ -145,11 +145,9 @@ fun GameProfileRow(game: Game, profiles: List<Profile>, linked: String?, onPick:
     // A link to a profile since deleted is none.
     val current = profiles.firstOrNull { it.id == linked }
     HorizontalDivider(color = Lfg.Border)
-    Column {
-        Text("Profile", color = Lfg.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Text(if (current == null) "Keep active profile" else "Switches automatically when played", color = Lfg.Dim, fontSize = 13.sp)
+    CardSection("Profile", if (current == null) "Keeps the profile in use" else "Changes to it when played") {
+        Choice(listOf("" to "Don't switch") + profiles.map { it.id to it.shown }, current?.id.orEmpty()) { onPick(it.ifEmpty { null }) }
     }
-    Choice(listOf("" to "Don't switch") + profiles.map { it.id to it.shown }, current?.id.orEmpty()) { onPick(it.ifEmpty { null }) }
 }
 
 /** The one-line field a profile is named in. */
