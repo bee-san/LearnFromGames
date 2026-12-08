@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,19 +63,16 @@ private fun Badge(text: String, color: androidx.compose.ui.graphics.Color, groun
  * or the way to choose one by hand.
  */
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 fun GameNamesRow(game: Game, installed: InstalledDictionary?, build: CharacterNames.Build?, actions: NamesRowActions) {
     val vn = game.linkedVn
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Character names", color = Lfg.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            when {
-                build is CharacterNames.Build.Running -> Badge("Building", Lfg.Accent, Lfg.Soft)
-                build is CharacterNames.Build.Failed -> Badge("Not built", Lfg.Error, Lfg.Soft)
-                vn != null && installed != null -> Badge("Ready", Lfg.Ok, Lfg.OkSoft)
-                vn == null && game.vndb.isEmpty() && game.vndbSuggested.isNotEmpty() -> Badge("Is this it?", Lfg.Warn, Lfg.Soft)
-            }
+    CardSection("Character names", aside = {
+        when {
+            build is CharacterNames.Build.Running -> Badge("Building", Lfg.Accent, Lfg.Soft)
+            build is CharacterNames.Build.Failed -> Badge("Not built", Lfg.Error, Lfg.Soft)
+            vn != null && installed != null -> Badge("Ready", Lfg.Ok, Lfg.OkSoft)
+            vn == null && game.vndb.isEmpty() && game.vndbSuggested.isNotEmpty() -> Badge("Is this it?", Lfg.Warn, Lfg.Soft)
         }
+    }) {
         when {
             vn != null -> {
                 val name = actions.title(vn) ?: vn
@@ -101,7 +97,7 @@ fun GameNamesRow(game: Game, installed: InstalledDictionary?, build: CharacterNa
                         color = Lfg.Dim, fontSize = 13.sp,
                     )
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Buttons {
                     when (build) {
                         is CharacterNames.Build.Running -> LfgButton("Stop", { actions.onStop(vn) })
                         is CharacterNames.Build.Failed -> LfgButton("Try again", { actions.onBuild(vn) }, primary = true)
@@ -113,13 +109,13 @@ fun GameNamesRow(game: Game, installed: InstalledDictionary?, build: CharacterNa
             }
             game.vndb == Game.VNDB_NONE -> {
                 Text("None. You marked this as not a visual novel.", color = Lfg.Dim, fontSize = 13.sp)
-                LfgButton("Search…", { actions.onSearch(game) })
+                Buttons { LfgButton("Search…", { actions.onSearch(game) }) }
             }
             game.vndbSuggested.isNotEmpty() -> {
                 val suggested = game.vndbSuggested
                 Text("${actions.title(suggested) ?: suggested} · VNDB $suggested", color = Lfg.Text, fontSize = 14.sp)
                 Text("Only the title matched, so LFG didn't link it automatically. This game may not be a visual novel.", color = Lfg.Dim, fontSize = 13.sp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Buttons {
                     LfgButton("Use it", { actions.onAccept(game) }, primary = true)
                     LfgButton("Search…", { actions.onSearch(game) })
                     LfgButton("Not a visual novel", { actions.onDecline(game) })
@@ -127,7 +123,7 @@ fun GameNamesRow(game: Game, installed: InstalledDictionary?, build: CharacterNa
             }
             else -> {
                 Text("For visual novels: look up any character's name to see their profile.", color = Lfg.Dim, fontSize = 13.sp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Buttons {
                     LfgButton("Search…", { actions.onSearch(game) })
                     LfgButton("Not a visual novel", { actions.onDecline(game) })
                 }
