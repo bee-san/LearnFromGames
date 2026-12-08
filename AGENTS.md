@@ -152,6 +152,11 @@ On 2026-11-22 the Thor was running a build of a local branch with 49 commits tha
 - **ML Kit's Language ID** (`ask/LineLanguageId.kt`, its model inside the APK) is asked only before "Every line" sends a line by itself: one it is sure is another language is left untranslated (`core/LineLanguage.kt`). A short line, kanji alone for Japanese, and a language it does not know (Old Irish, Assyrian) always go. It brings `liblanguage_id_l2c_jni.so`.
 - **ML Kit** stands in for Translate only when OpenRouter cannot be reached (`OpenRouter.Failure.offline`), never for a wrong key. Its models come by Android's download manager and work without Google Play services (seen on the emulator). Its translations are marked as Google's, which its terms ask for. It brought appcompat with it, and with appcompat lint's `AppCompatCustomView`, which is switched off in `app/build.gradle.kts`.
 
+## The wheel maker (docs/wheel)
+
+- **A web page for making a wheel** (`docs/wheel/index.html`, served by GitHub Pages at `/LearnFromGames/wheel/`): it saves the same file as Settings › Wheel › Save as…, and reads one with `WheelSet.decode`'s rules, written again in its script. A change to the wheel's file format changes both.
+- Its tiles and icons are `docs/wheel/tiles.js`, made from `core/Wheel.kt` and `core/WheelIcons.kt` by `tools/wheel_web_data.py`. `WheelWebTest` fails when they differ: a new tile or icon means running the script again.
+
 ## Updates
 
 - LFG updates itself from its GitHub releases. `core/Updates.kt` has the three steps, each callable alone: `check` (asks GitHub: once a day as the app opens, and daily from `update/UpdateWorker.kt`), `download` (the APK for this device into `cacheDir/update`, held to GitHub's `digest` when it gives one) and `install` (a `PackageInstaller` session). `Updates.state` is what Home's banner and Settings › Help and diagnostics show. GitHub's address is the one constant `LATEST`.

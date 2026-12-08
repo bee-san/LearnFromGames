@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wheel maker — LearnFromGames</title>
+<meta name="description" content="Make a LearnFromGames wheel in your browser and save it as a file to load into the app.">
+<meta property="og:title" content="LearnFromGames wheel maker">
+<meta property="og:description" content="Make a wheel in your browser, save it, load it in LFG.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FF85B8' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM12 3v5.5M12 15.5V21M3 12h5.5M15.5 12H21'/%3E%3C/svg%3E">
+<style>
+/* LFG's own Pink scheme, dark, as the app draws the wheel. */
+:root {
+  --bg: #000; --surface: #0F0D0E; --sunken: #000; --border: #2E2A2C; --strong: #4A4347;
+  --text: #F5EFF2; --dim: #A39AA0; --accent: #FF85B8; --fill: #FF85B8; --on-fill: #2A0614;
+  --wash: rgba(255, 133, 184, .24); --soft: #2A0E1B; --error: #F08A8C;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans JP", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 var(--sans); }
+a { color: var(--accent); text-underline-offset: 3px; }
+button, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 440px); gap: 16px; height: 100%; padding: 14px 16px; }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.side { background: var(--surface); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; min-height: 0; }
+@media (max-width: 760px) {
+  .app { grid-template-columns: 1fr; height: auto; padding: 10px; }
+  .side { max-height: none; }
+  .wheel-box { min-height: 0; }
+}
+
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.top h1 { font-size: 22px; font-weight: 600; margin: 0 6px 0 0; white-space: nowrap; }
+.top .grow { flex: 1; }
+.crumbs { display: flex; align-items: center; flex-wrap: wrap; }
+.crumbs button { background: none; border: 0; padding: 8px; border-radius: 6px; color: var(--accent); font-weight: 500; cursor: pointer; }
+.crumbs button[disabled] { color: var(--text); font-weight: 600; cursor: default; }
+.crumbs span { color: var(--dim); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px;
+  background: transparent; border: 1px solid var(--strong); color: var(--text); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn[disabled] { opacity: .4; cursor: default; border-color: var(--strong); }
+.btn.icon { width: 40px; padding: 0; font-size: 18px; }
+
+.wheel-box { flex: 1; min-height: 360px; display: grid; place-items: center; padding: 8px 0; position: relative; }
+.wheel-box.drop::after { content: "Drop a wheel file to load it"; position: absolute; inset: 8px; display: grid; place-items: center;
+  border: 2px dashed var(--accent); border-radius: 12px; background: rgba(0, 0, 0, .8); font-weight: 600; }
+svg.wheel { width: 100%; height: 100%; max-width: 640px; max-height: 640px; aspect-ratio: 1; touch-action: none; user-select: none; -webkit-user-select: none; }
+svg.wheel .slice { cursor: pointer; }
+svg.wheel text { font-family: var(--sans); pointer-events: none; }
+
+.bar { border-top: 1px solid var(--border); padding: 10px 0 2px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 64px; }
+.bar .info { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 4px; }
+.bar .name { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.bar .about { color: var(--dim); font-size: 13px; }
+.bar .hint { color: var(--dim); font-size: 14px; }
+.field { background: var(--sunken); border: 1px solid var(--strong); border-radius: 6px; padding: 9px 12px; font-weight: 600; min-height: 40px; }
+.field:focus { border-color: var(--accent); outline: none; }
+.bar .field.prompt { width: 100%; }
+.bar .field.wname { width: 200px; }
+
+.side h2 { font-size: 18px; font-weight: 600; margin: 0; }
+.side .sub { color: var(--dim); font-size: 13px; margin: 0 0 8px; }
+.side .head { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 4px; }
+.side .head > div { flex: 1; min-width: 0; }
+.scroll { overflow-y: auto; flex: 1; min-height: 0; padding-right: 4px; margin-right: -4px; }
+.group { color: var(--dim); font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tile, .ico { user-select: none; -webkit-user-select: none; }
+.tile { height: 84px; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: var(--sunken); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; text-align: center; }
+.tile:hover { border-color: var(--accent); }
+.tile span { font-size: 12.5px; font-weight: 600; line-height: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tile svg, .ico svg { width: 24px; height: 24px; flex: none; }
+.icons { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.ico { height: 48px; display: grid; place-items: center; background: var(--sunken); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; padding: 0; }
+.ico:hover { border-color: var(--accent); }
+.ico.on { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
+.ico.on svg path { stroke: var(--on-fill); }
+.glyph-field { width: 100%; font-size: 20px; }
+.howto { color: var(--dim); font-size: 13px; border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
+.howto p { margin: 0 0 4px; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--surface); border: 1px solid var(--strong);
+  padding: 10px 16px; border-radius: 999px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 5; }
+.toast.on { opacity: 1; }
+.toast.bad { border-color: var(--error); color: var(--error); }
+.ghost { position: fixed; width: 64px; height: 64px; border-radius: 12px; background: var(--wash); border: 1px solid var(--accent);
+  display: grid; place-items: center; pointer-events: none; z-index: 4; transform: translate(-50%, -80%); }
+.ghost svg { width: 24px; height: 24px; }
+input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="main">
+    <div class="top">
+      <h1>Wheel maker</h1>
+      <nav class="crumbs" id="crumbs" aria-label="Wheels"></nav>
+      <span class="grow"></span>
+      <button class="btn icon" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+      <button class="btn icon" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+      <button class="btn" id="reset">Start over</button>
+      <button class="btn" id="load">Load file…</button>
+      <button class="btn" id="link" title="Copy a link to this wheel">Copy link</button>
+      <button class="btn primary" id="save">Save file</button>
+      <input type="file" id="file" accept=".json,application/json">
+    </div>
+    <div class="wheel-box" id="wheelBox"></div>
+    <div class="bar" id="bar"></div>
+  </div>
+  <aside class="side" id="side"></aside>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="tiles.js"></script>
+<script>
+"use strict";
+const D = window.LFG_WHEEL;
+const TOP = "top", AI = "ai", NAME_LENGTH = 24, PROMPT_LENGTH = 300, MAX_BOX = 9, INSIDE_SAID = 4, PAD = 28;
+const TILES = Object.fromEntries(D.tiles.map(t => [t.id, t]));
+const ICONS = { ...D.lfgIcons, ...D.moreIcons, newwheel: D.lfgIcons.wheel };
+const NEW_WHEEL = "newwheel", BOX = "box", PROMPT = "prompt", BOXES = "boxes";
+const STORE = "lfg-wheel-maker";
+const SVGNS = "http://www.w3.org/2000/svg";
+const $ = id => document.getElementById(id);
+
+// ── The wheel set, as core/Wheel.kt keeps it ─────────────────────────────
+// A set is { id: { name, slices: [{ tile, box, wheel, icon, glyph, prompt }] } }; a slice that opens a wheel has tile "newwheel".
+const chars = s => [...s];
+const take = (s, n) => chars(s).slice(0, n).join("");
+const segmenter = "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+function lastGlyph(text) {
+  const t = (text || "").trim();
+  if (!t) return "";
+  if (!segmenter) return chars(t).pop();
+  let last = "";
+  for (const s of segmenter.segment(t)) last = s.segment;
+  return last;
+}
+const slice = (tile, more = {}) => ({ tile, box: 0, wheel: "", icon: "", glyph: "", prompt: "", ...more });
+function defaults() {
+  return {
+    [TOP]: { name: "Wheel", slices: [slice(NEW_WHEEL, { wheel: AI }), slice("entry"), slice("keep"), slice("readonce"), slice(BOXES), slice("lines")] },
+    [AI]: { name: "AI", slices: ["translate", "explain", "recap", "ask"].map(t => slice(t)) },
+  };
+}
+const clone = set => JSON.parse(JSON.stringify(set));
+
+function pruned(set) {
+  const kept = new Set(), todo = [TOP];
+  while (todo.length) {
+    const id = todo.shift();
+    if (kept.has(id) || !set[id]) continue;
+    kept.add(id);
+    for (const s of set[id].slices) if (s.tile === NEW_WHEEL) todo.push(s.wheel);
+  }
+  return Object.fromEntries(Object.entries(set).filter(([id]) => kept.has(id)));
+}
+
+function encode(set) {
+  const wheels = {};
+  for (const [id, w] of Object.entries(pruned(set))) {
+    wheels[id] = {
+      name: w.name,
+      slices: w.slices.map(s => {
+        const o = s.tile === NEW_WHEEL ? { wheel: s.wheel } : { tile: s.tile };
+        if (s.tile === BOX) o.box = s.box;
+        if (s.icon) o.icon = s.icon;
+        if (s.glyph) o.glyph = s.glyph;
+        if (s.prompt) o.prompt = s.prompt;
+        return o;
+      }),
+    };
+  }
+  return JSON.stringify({ v: 1, wheels });
+}
+
+/** The set a file holds, or null when it is not a wheel: the same rules as WheelSet.decode. */
+function decode(text) {
+  try {
+    const found = JSON.parse(text).wheels;
+    if (!found || typeof found !== "object" || Array.isArray(found)) return null;
+    const str = v => (v === undefined || v === null || typeof v === "object") ? "" : String(v);
+    const set = {};
+    for (const [id, w] of Object.entries(found)) {
+      if (!w || typeof w !== "object") throw new Error("not a wheel");
+      const slices = [];
+      for (const s of Array.isArray(w.slices) ? w.slices : []) {
+        if (!s || typeof s !== "object" || Array.isArray(s)) continue;
+        const opens = str(s.wheel) || (str(s.tile) === AI ? AI : "");
+        const tile = opens ? NEW_WHEEL : (TILES[str(s.tile)] ? str(s.tile) : null);
+        if (!tile || tile === AI) continue;
+        if (tile === NEW_WHEEL && !(opens in found)) continue;
+        const box = /^[+-]?\d+$/.test(str(s.box)) ? Math.min(MAX_BOX, Math.max(1, parseInt(str(s.box), 10))) : 1;
+        slices.push(slice(tile, {
+          box: tile === BOX ? box : 0,
+          wheel: opens,
+          icon: str(s.icon) in ICONS ? str(s.icon) : "",
+          glyph: lastGlyph(str(s.glyph)),
+          prompt: take(str(s.prompt), PROMPT_LENGTH),
+        }));
+      }
+      set[id] = { name: take(str(w.name), NAME_LENGTH), slices };
+    }
+    return TOP in set ? pruned(set) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function wheelName(set, id) { return (set[id] && set[id].name.trim()) ? set[id].name : "Wheel"; }
+function label(s) {
+  if (s.tile === BOX) return "Box " + s.box;
+  if (s.tile === NEW_WHEEL) return wheelName(state.set, s.wheel);
+  return TILES[s.tile].label;
+}
+function about(s) {
+  if (s.tile === BOX) return s.box === 1 ? "Read the dialogue box" : "Read box " + s.box;
+  if (s.tile === PROMPT && s.prompt.trim()) return s.prompt;
+  if (s.tile === NEW_WHEEL) {
+    const tiles = (state.set[s.wheel]?.slices || []).map(label);
+    return tiles.length ? tiles.slice(0, INSIDE_SAID).join(", ") + (tiles.length > INSIDE_SAID ? "…" : "") : "An empty wheel";
+  }
+  return TILES[s.tile].about;
+}
+const custom = s => !!(s.icon || s.glyph);
+function iconPath(s) {
+  if (ICONS[s.icon]) return ICONS[s.icon];
+  if (s.tile === NEW_WHEEL) return s.wheel === AI ? ICONS.ai : ICONS.wheel;
+  if (s.tile === BOX) return D.box;
+  return ICONS[s.tile];
+}
+const number = s => (s.tile === BOX && !custom(s)) ? String(s.box) : "";
+
+/** The tile [tile] added to wheel [id] at [at], or at its end: the place of the new slice. */
+function add(id, tile, at) {
+  const set = state.set, wheel = set[id];
+  const pos = Math.max(0, Math.min(at ?? wheel.slices.length, wheel.slices.length));
+  let s;
+  if (tile === NEW_WHEEL) {
+    let n = 1;
+    while (("w" + n) in set) n++;
+    const count = Object.keys(set).filter(k => k !== TOP && k !== AI).length;
+    set["w" + n] = { name: "Wheel " + (count + 2), slices: [] };
+    s = slice(NEW_WHEEL, { wheel: "w" + n });
+  } else if (tile === AI) {
+    if (!(AI in set)) set[AI] = defaults()[AI];
+    s = slice(NEW_WHEEL, { wheel: AI });
+  } else if (tile === BOX) {
+    s = slice(BOX, { box: 1 });
+  } else {
+    s = slice(tile);
+  }
+  wheel.slices.splice(pos, 0, s);
+  return pos;
+}
+
+// ── State, undo and keeping it between visits ──────────────────────────
+const state = { set: defaults(), trail: [TOP], selected: null, picking: false, hover: null, drag: null };
+const past = [], future = [];
+const here = () => state.trail[state.trail.length - 1];
+const slices = () => state.set[here()].slices;
+
+/**
+ * Every change goes through here: [fn] changes state.set in place. [typing] names a field being typed in:
+ * a burst of typing in it is one step to undo, and the field is not drawn again under the cursor.
+ */
+let lastTyped = { field: null, at: 0 };
+function change(fn, typing) {
+  const now = Date.now();
+  if (!typing || lastTyped.field !== typing || now - lastTyped.at > 1500) past.push(JSON.stringify(state.set));
+  lastTyped = { field: typing || null, at: now };
+  if (past.length > 200) past.shift();
+  future.length = 0;
+  fn();
+  state.set = pruned(state.set);
+  state.trail = state.trail.filter(id => id in state.set);
+  if (!state.trail.length) state.trail = [TOP];
+  if (state.selected != null && state.selected >= slices().length) state.selected = null;
+  keep();
+  if (typing) drawLight(); else render();
+}
+function undo() { if (past.length) { future.push(JSON.stringify(state.set)); state.set = JSON.parse(past.pop()); settle(); } }
+function redo() { if (future.length) { past.push(JSON.stringify(state.set)); state.set = JSON.parse(future.pop()); settle(); } }
+function settle() {
+  state.trail = state.trail.filter(id => id in state.set);
+  if (!state.trail.length) state.trail = [TOP];
+  if (state.selected != null && state.selected >= slices().length) state.selected = null;
+  if (state.selected == null) state.picking = false;
+  keep();
+  render();
+}
+function keep() { try { localStorage.setItem(STORE, encode(state.set)); } catch (_) {} }
+
+function fromHash() {
+  const m = location.hash.match(/^#w=([A-Za-z0-9_-]+)/);
+  if (!m) return null;
+  try {
+    const bin = atob(m[1].replace(/-/g, "+").replace(/_/g, "/"));
+    return decode(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+  } catch (_) { return null; }
+}
+function toHash(set) {
+  const bytes = new TextEncoder().encode(encode(set));
+  let bin = "";
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return "#w=" + btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+// ── Drawing the wheel, as ui/WheelScreens.kt's WheelPicture does ────────
+const outerOf = n => Math.max(170, 80 + 17 * n);
+const innerOf = n => Math.max(70, Math.round(outerOf(n) * 0.42));
+const rad = d => d * Math.PI / 180;
+const deg = r => r * 180 / Math.PI;
+const polar = (c, r, d) => [c + r * Math.sin(rad(d)), c - r * Math.cos(rad(d))];
+const gapDeg = (px, r) => deg(px / r);
+const f = v => +v.toFixed(2);
+
+function arc(c, r, a0, a1, move) {
+  const [x0, y0] = polar(c, r, a0), [x1, y1] = polar(c, r, a1);
+  const large = Math.abs(a1 - a0) > 180 ? 1 : 0, sweep = a1 > a0 ? 1 : 0;
+  return (move ? `M${f(x0)} ${f(y0)}` : `L${f(x0)} ${f(y0)}`) + `A${f(r)} ${f(r)} 0 ${large} ${sweep} ${f(x1)} ${f(y1)}`;
+}
+function slicePathD(c, outer, inner, a0, a1, n) {
+  if (n === 1) {
+    const ring = r => `M${f(c - r)} ${c}A${r} ${r} 0 1 1 ${f(c + r)} ${c}A${r} ${r} 0 1 1 ${f(c - r)} ${c}Z`;
+    return ring(outer) + ring(inner);
+  }
+  const go = gapDeg(1.5, outer), gi = gapDeg(1.5, inner);
+  return arc(c, outer, a0 + go, a1 - go, true) + arc(c, inner, a1 - gi, a0 + gi, false) + "Z";
+}
+
+const measure = document.createElement("canvas").getContext("2d");
+function fit(text, size, room, bold = true) {
+  measure.font = `${bold ? "700 " : ""}${size}px ${getComputedStyle(document.body).fontFamily}`;
+  let w = measure.measureText(text).width;
+  if (w > room) { size = Math.max(9.5, size * room / w); measure.font = `${bold ? "700 " : ""}${size}px ${getComputedStyle(document.body).fontFamily}`; w = measure.measureText(text).width; }
+  if (w <= room) return [text, size];
+  const cs = chars(text);
+  while (cs.length && measure.measureText(cs.join("") + "…").width > room) cs.pop();
+  return [cs.join("") + "…", size];
+}
+function wrap(text, size, room, lines) {
+  measure.font = `${size}px ${getComputedStyle(document.body).fontFamily}`;
+  const words = text.split(/(\s+)/), out = [];
+  let line = "";
+  for (const w of words) {
+    const next = line + w;
+    if (measure.measureText(next.trim()).width > room && line.trim()) { out.push(line.trim()); line = w.trimStart(); }
+    else line = next;
+  }
+  if (line.trim()) out.push(line.trim());
+  if (out.length > lines) { out.length = lines; out[lines - 1] = fit(out[lines - 1] + "…", size, room, false)[0]; }
+  return out.map(l => fit(l, size, room, false)[0]);
+}
+
+function el(name, attrs = {}, parent) {
+  const e = document.createElementNS(SVGNS, name);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function iconSvg(d, colour = "currentColor") {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="${colour}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+let geo = null;
+function drawWheel() {
+  const list = slices(), n = list.length;
+  const outer = outerOf(n), inner = innerOf(n), size = 2 * (outer + PAD), c = size / 2, step = n ? 360 / n : 360, mid = (outer + inner) / 2;
+  geo = { n, outer, inner, size, c, step };
+  const C = { surface: css("--surface"), fill: css("--fill"), wash: css("--wash"), accent: css("--accent"), strong: css("--strong"),
+    text: css("--text"), dim: css("--dim"), onFill: css("--on-fill"), bg: css("--bg") };
+  const svg = wheelSvg;
+  svg.textContent = "";
+  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+  svg.setAttribute("aria-label", `${wheelName(state.set, here())}, ${slicesCount(n)}`);
+  const drag = state.drag && state.drag.moved ? state.drag : null;
+  const over = drag ? drag.over : null;
+  if (n === 0) el("circle", { cx: c, cy: c, r: mid, fill: "none", stroke: drag ? C.accent : C.strong, "stroke-width": 1.5, "stroke-dasharray": "6 5" }, svg);
+  list.forEach((s, i) => {
+    const on = i === state.selected && !(drag && drag.from === i);
+    const lit = drag && i === over;
+    const a0 = -step / 2 + i * step, a1 = a0 + step;
+    const g = el("g", { class: "slice", "data-i": i }, svg);
+    if (drag && drag.from === i) g.setAttribute("opacity", ".35");
+    el("path", { d: slicePathD(c, outer, inner, a0, a1, n), fill: on ? C.fill : lit ? C.wash : C.surface, stroke: on ? C.fill : lit ? C.accent : C.strong,
+      "stroke-width": 1, "fill-rule": "evenodd" }, g);
+    if (s.tile === NEW_WHEEL || s.tile === BOXES) {
+      const r = outer + 7, gp = gapDeg(6, r);
+      el("path", { d: arc(c, r, a0 + gp, Math.min(a1 - gp, a0 + 359.9), true), fill: "none", stroke: on ? C.accent : C.dim, "stroke-width": 3, "stroke-linecap": "round" }, g);
+    }
+    const ink = on ? C.onFill : C.text;
+    const [px, py] = polar(c, mid, i * step);
+    const room = n <= 2 ? outer - inner : 2 * (mid + 14) * Math.sin(rad(step / 2)) - 10;
+    if (s.glyph) {
+      el("text", { x: f(px), y: f(py + 1), "text-anchor": "middle", "font-size": 22, fill: ink }, g).textContent = s.glyph;
+    } else {
+      el("path", { d: iconPath(s), transform: `translate(${f(px - 11)} ${f(py - 20)}) scale(${22 / 24})`, fill: "none", stroke: ink,
+        "stroke-width": 1.9, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+      if (number(s)) el("text", { x: f(px), y: f(py - 5), "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: ink }, g).textContent = number(s);
+    }
+    const [name, fs] = fit(label(s), 13.5, Math.max(room, 1));
+    el("text", { x: f(px), y: f(py + 20), "text-anchor": "middle", "font-size": f(fs), "font-weight": 700, fill: ink }, g).textContent = name;
+    const t = el("title", {}, g);
+    t.textContent = label(s) + " — " + about(s);
+  });
+  if (drag && n > 0 && drag.from == null) {
+    const at = -step / 2 + ((over ?? (n - 1)) + 1) * step;
+    const [x0, y0] = polar(c, inner - 4, at), [x1, y1] = polar(c, outer + 4, at);
+    el("line", { x1: f(x0), y1: f(y0), x2: f(x1), y2: f(y1), stroke: C.accent, "stroke-width": 4, "stroke-linecap": "round" }, svg);
+  }
+  // The middle: the wheel's name and size, or what the slice pointed at does, as the game's wheel says it.
+  const r = inner - 8;
+  el("circle", { cx: c, cy: c, r, fill: C.bg, stroke: C.strong, "stroke-width": 1 }, svg);
+  const shown = state.hover != null && list[state.hover] && !drag ? list[state.hover] : null;
+  const roomMid = 2 * r - 16;
+  if (shown) {
+    const lines = wrap(about(shown), 12, r * 1.55, 3);
+    const [title] = fit(label(shown), 18, r * 1.55);
+    const top = c - (22 + lines.length * 15) / 2 + 14;
+    el("text", { x: c, y: f(top), "text-anchor": "middle", "font-size": 18, "font-weight": 700, fill: C.text }, svg).textContent = title;
+    lines.forEach((l, k) => { el("text", { x: c, y: f(top + 20 + k * 15), "text-anchor": "middle", "font-size": 12, fill: C.dim }, svg).textContent = l; });
+  } else {
+    const [title] = fit(wheelName(state.set, here()), 18, roomMid);
+    el("text", { x: c, y: c - 2, "text-anchor": "middle", "font-size": 18, "font-weight": 700, fill: C.text }, svg).textContent = title;
+    el("text", { x: c, y: c + 18, "text-anchor": "middle", "font-size": 12, fill: C.dim }, svg).textContent = n ? slicesCount(n) : "Drop slices here";
+  }
+}
+
+/** The slice under a point of the page, or null off the ring; with [loose], anywhere round it. */
+function sliceAt(svg, x, y, loose) {
+  if (!geo || !geo.n) return null;
+  const b = svg.getBoundingClientRect();
+  const dx = (x - b.left) * geo.size / b.width - geo.c, dy = (y - b.top) * geo.size / b.height - geo.c;
+  const d = Math.hypot(dx, dy);
+  if (!loose && (d < geo.inner || d > geo.outer + 10)) return null;
+  const turned = (deg(Math.atan2(dx, -dy)) + 360 + 180 / geo.n) % 360;
+  return Math.floor(turned / (360 / geo.n)) % geo.n;
+}
+function onWheel(svg, x, y) {
+  const b = svg.getBoundingClientRect();
+  return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
+}
+
+function wireWheel(svg) {
+  svg.addEventListener("pointermove", e => {
+    if (state.drag) return;
+    const i = sliceAt(svg, e.clientX, e.clientY);
+    if (i !== state.hover) { state.hover = i; drawWheel(); }
+  });
+  svg.addEventListener("pointerleave", () => { if (!state.drag && state.hover != null) { state.hover = null; drawWheel(); } });
+  svg.addEventListener("pointerdown", e => {
+    const i = sliceAt(svg, e.clientX, e.clientY);
+    if (i == null || e.button !== 0) return;
+    state.drag = { from: i, x: e.clientX, y: e.clientY, moved: false, over: i, pointer: e.pointerId };
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener("pointermove", e => {
+    const d = state.drag;
+    if (!d || d.from == null || d.pointer !== e.pointerId) return;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
+    d.moved = true;
+    const over = sliceAt(svg, e.clientX, e.clientY, true);
+    if (over !== d.over || !d.drawn) { d.over = over; d.drawn = true; drawWheel(); }
+  });
+  const end = e => {
+    const d = state.drag;
+    if (!d || d.from == null || d.pointer !== e.pointerId) return;
+    state.drag = null;
+    if (d.moved) {
+      if (e.type === "pointerup" && d.over != null && d.over !== d.from) {
+        change(() => { const list = slices(); const [s] = list.splice(d.from, 1); list.splice(d.over, 0, s); state.selected = d.over; });
+      } else drawWheel();
+      return;
+    }
+    if (e.type !== "pointerup") return drawWheel();
+    tap(d.from);
+  };
+  svg.addEventListener("pointerup", end);
+  svg.addEventListener("pointercancel", end);
+}
+const wheelSvg = el("svg", { class: "wheel", role: "img" }, $("wheelBox"));
+wireWheel(wheelSvg);
+
+let lastTap = { i: null, at: 0 };
+function tap(i) {
+  const now = Date.now();
+  // A second tap soon after on a wheel slice opens it, as a double tap does in the app.
+  if (lastTap.i === i && now - lastTap.at < 350 && slices()[i]?.tile === NEW_WHEEL) { lastTap = { i: null, at: 0 }; return open(i); }
+  lastTap = { i, at: now };
+  if (state.selected === i) { state.selected = null; state.picking = false; }
+  else state.selected = i;
+  render();
+}
+function open(i) {
+  const s = slices()[i];
+  if (!s || s.tile !== NEW_WHEEL) return;
+  state.trail.push(s.wheel);
+  state.selected = null; state.picking = false; state.hover = null;
+  render();
+}
+function go(trail) { state.trail = trail; state.selected = null; state.picking = false; state.hover = null; render(); }
+const slicesCount = n => n === 1 ? "1 slice" : n + " slices";
+
+// ── The rest of the page ─────────────────────────────────────────────────
+function render() {
+  drawBar();
+  drawSide();
+  drawLight();
+}
+/** All but the fields: what a keystroke in one changes. */
+function drawLight() {
+  drawCrumbs();
+  drawWheel();
+  $("undo").disabled = !past.length;
+  $("redo").disabled = !future.length;
+  const s = state.selected != null ? slices()[state.selected] : null;
+  if (s) document.querySelectorAll(".ico.on").forEach(b => { if (s.glyph || b.title !== s.icon) { b.classList.remove("on"); } });
+}
+
+function drawCrumbs() {
+  const nav = $("crumbs");
+  nav.textContent = "";
+  state.trail.forEach((id, i) => {
+    if (i > 0) { const s = document.createElement("span"); s.textContent = "›"; nav.appendChild(s); }
+    const b = document.createElement("button");
+    b.textContent = wheelName(state.set, id);
+    b.disabled = i === state.trail.length - 1;
+    b.onclick = () => go(state.trail.slice(0, i + 1));
+    nav.appendChild(b);
+  });
+}
+
+function button(text, onclick, { primary, title, cls } = {}) {
+  const b = document.createElement("button");
+  b.className = "btn" + (primary ? " primary" : "") + (cls ? " " + cls : "");
+  b.textContent = text;
+  if (title) { b.title = title; b.setAttribute("aria-label", title); }
+  b.onclick = onclick;
+  return b;
+}
+
+function drawBar() {
+  const bar = $("bar");
+  bar.textContent = "";
+  const i = state.selected, s = i != null ? slices()[i] : null;
+  if (!s) {
+    const p = document.createElement("div");
+    p.className = "hint";
+    p.textContent = "Select a slice to edit, move or remove it. Drag a slice round the ring to move it. Tap a sub-wheel twice to open it.";
+    bar.appendChild(p);
+    return;
+  }
+  const info = document.createElement("div");
+  info.className = "info";
+  const name = document.createElement("div");
+  name.className = "name";
+  if (s.tile === BOX) {
+    name.append("Box ");
+    name.appendChild(button("−", () => change(() => { s.box = Math.max(1, s.box - 1); }), { title: "Lower box number", cls: "icon" }));
+    const v = document.createElement("span"); v.textContent = s.box; v.style.minWidth = "20px"; v.style.textAlign = "center";
+    name.appendChild(v);
+    name.appendChild(button("+", () => change(() => { s.box = Math.min(MAX_BOX, s.box + 1); }), { title: "Raise box number", cls: "icon" }));
+  } else if (s.tile === NEW_WHEEL) {
+    const l = document.createElement("span"); l.textContent = "Name"; l.style.color = "var(--dim)"; l.style.fontSize = "13px"; l.style.fontWeight = "400";
+    const input = document.createElement("input");
+    input.className = "field wname"; input.value = state.set[s.wheel].name; input.maxLength = 48;
+    input.setAttribute("aria-label", "Wheel name");
+    input.oninput = () => change(() => { state.set[s.wheel].name = take(input.value, NAME_LENGTH); }, "wname");
+    name.append(l, input);
+  } else {
+    name.textContent = TILES[s.tile].label;
+  }
+  info.appendChild(name);
+  if (s.tile === PROMPT) {
+    const input = document.createElement("input");
+    input.className = "field prompt"; input.value = s.prompt; input.placeholder = "Question to ask about a line"; input.maxLength = 600;
+    input.setAttribute("aria-label", "Prompt");
+    input.oninput = () => change(() => { s.prompt = take(input.value, PROMPT_LENGTH); }, "prompt");
+    info.appendChild(input);
+  } else {
+    const a = document.createElement("div");
+    a.className = "about";
+    const inside = s.tile === NEW_WHEEL ? (state.set[s.wheel]?.slices.length || 0) : 0;
+    a.textContent = s.tile === NEW_WHEEL ? "Opens a sub-wheel with " + slicesCount(inside)
+      : s.tile === BOX && s.box > 1 ? `Read Box ${s.box}. In a game without it, nothing happens.` : TILES[s.tile].more;
+    info.appendChild(a);
+  }
+  bar.appendChild(info);
+  if (s.tile === NEW_WHEEL) bar.appendChild(button("Open", () => open(i), { primary: true }));
+  bar.appendChild(button("Change icon…", () => { state.picking = true; render(); }));
+  bar.appendChild(button("↺", () => move(-1), { title: "Move anti-clockwise", cls: "icon" }));
+  bar.appendChild(button("↻", () => move(1), { title: "Move clockwise", cls: "icon" }));
+  bar.appendChild(button("Remove", () => change(() => { slices().splice(i, 1); state.selected = null; state.picking = false; })));
+}
+
+function move(by) {
+  const list = slices(), i = state.selected;
+  if (i == null || list.length < 2) return;
+  const to = ((i + by) % list.length + list.length) % list.length;
+  change(() => { [list[i], list[to]] = [list[to], list[i]]; state.selected = to; });
+}
+
+function drawSide() {
+  const side = $("side");
+  side.textContent = "";
+  const s = state.selected != null ? slices()[state.selected] : null;
+  if (state.picking && s) return drawIcons(side, s);
+  side.insertAdjacentHTML("beforeend", `<div class="head"><div><h2>Slices</h2><p class="sub">Drag onto the wheel, or click to add</p></div></div>`);
+  const scroll = document.createElement("div");
+  scroll.className = "scroll";
+  for (const group of D.groups) {
+    const h = document.createElement("div"); h.className = "group"; h.textContent = group.label; scroll.appendChild(h);
+    const grid = document.createElement("div"); grid.className = "tiles";
+    for (const t of D.tiles.filter(t => t.group === group.id)) {
+      const b = document.createElement("button");
+      b.className = "tile"; b.title = t.more; b.setAttribute("aria-label", t.label + ". " + t.more);
+      b.innerHTML = iconSvg(ICONS[t.id]);
+      const l = document.createElement("span"); l.textContent = t.label; b.appendChild(l);
+      b.addEventListener("pointerdown", e => startTileDrag(e, t, b));
+      b.addEventListener("click", () => {
+        if (b.dataset.dragged) { delete b.dataset.dragged; return; }
+        change(() => { state.selected = add(here(), t.id); state.picking = false; });
+        toast("Added " + label(slices()[state.selected]) + ".");
+      });
+      grid.appendChild(b);
+    }
+    scroll.appendChild(grid);
+  }
+  side.appendChild(scroll);
+  side.insertAdjacentHTML("beforeend", `<div class="howto">
+    <p><b>Into LFG:</b> Save file, then in LFG open Settings › Wheel › Import and export › Load… and pick it.</p>
+    <p>With “Per game” on, it loads into the wheel being edited there. Your work here is kept in this browser. <a href="../">LFG’s manual</a></p></div>`);
+}
+
+function drawIcons(side, s) {
+  const head = document.createElement("div");
+  head.className = "head";
+  const h = document.createElement("div");
+  h.innerHTML = "<h2></h2>";
+  h.firstChild.textContent = "Icon for " + label(s);
+  head.append(h, button("Done", () => { state.picking = false; render(); }, { primary: true }));
+  side.appendChild(head);
+  const scroll = document.createElement("div");
+  scroll.className = "scroll";
+  const g = document.createElement("div"); g.className = "group"; g.textContent = "Emoji or character"; scroll.appendChild(g);
+  const input = document.createElement("input");
+  input.className = "field glyph-field"; input.placeholder = "★"; input.value = s.glyph;
+  input.setAttribute("aria-label", "Emoji or character");
+  input.oninput = () => {
+    const glyph = lastGlyph(input.value);
+    change(() => { s.glyph = glyph; if (glyph) s.icon = ""; }, "glyph");
+  };
+  scroll.appendChild(input);
+  for (const [heading, icons] of [["LFG", D.lfgIcons], ["More", D.moreIcons]]) {
+    const hh = document.createElement("div"); hh.className = "group"; hh.textContent = heading; scroll.appendChild(hh);
+    const grid = document.createElement("div"); grid.className = "icons";
+    for (const [key, d] of Object.entries(icons)) {
+      const b = document.createElement("button");
+      const on = s.icon === key && !s.glyph;
+      b.className = "ico" + (on ? " on" : ""); b.title = key; b.setAttribute("aria-label", key);
+      b.innerHTML = iconSvg(d);
+      b.onclick = () => change(() => { s.icon = key; s.glyph = ""; });
+      grid.appendChild(b);
+    }
+    scroll.appendChild(grid);
+  }
+  if (custom(s)) {
+    const r = button("Reset icon", () => change(() => { s.icon = ""; s.glyph = ""; }));
+    r.style.marginTop = "12px";
+    scroll.appendChild(r);
+  }
+  side.appendChild(scroll);
+}
+
+// A tile dragged from the list onto the wheel goes after the slice it is dropped on.
+function startTileDrag(e, t, b) {
+  if (e.button !== 0 || e.pointerType === "touch") return;
+  e.preventDefault();
+  const start = { x: e.clientX, y: e.clientY };
+  let ghost = null;
+  const svg = () => wheelSvg;
+  const moveTo = ev => {
+    if (!ghost && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 6) return;
+    if (!ghost) {
+      ghost = document.createElement("div"); ghost.className = "ghost"; ghost.innerHTML = iconSvg(ICONS[t.id], css("--text"));
+      document.body.appendChild(ghost);
+      state.drag = { from: null, moved: true, over: null };
+      b.dataset.dragged = "1";
+    }
+    ghost.style.left = ev.clientX + "px"; ghost.style.top = ev.clientY + "px";
+    const over = onWheel(svg(), ev.clientX, ev.clientY) ? sliceAt(svg(), ev.clientX, ev.clientY) : null;
+    if (over !== state.drag.over || !state.drag.drawn) { state.drag.over = over; state.drag.drawn = true; drawWheel(); }
+  };
+  const up = ev => {
+    window.removeEventListener("pointermove", moveTo);
+    window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", up);
+    if (!ghost) return;
+    ghost.remove();
+    const d = state.drag;
+    state.drag = null;
+    if (ev.type === "pointerup" && onWheel(svg(), ev.clientX, ev.clientY)) {
+      change(() => { state.selected = add(here(), t.id, d.over != null ? d.over + 1 : undefined); state.picking = false; });
+    } else drawWheel();
+  };
+  window.addEventListener("pointermove", moveTo);
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
+}
+
+// ── Files, links and keys ────────────────────────────────────────────────
+let toastTimer;
+function toast(text, bad) {
+  const t = $("toast");
+  t.textContent = text; t.className = "toast on" + (bad ? " bad" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = "toast" + (bad ? " bad" : ""), 2600);
+}
+function loadText(text) {
+  const set = decode(text);
+  if (!set) return toast("That isn't a valid wheel file.", true);
+  change(() => { state.set = set; state.trail = [TOP]; state.selected = null; state.picking = false; });
+  toast("Loaded.");
+}
+$("save").onclick = () => {
+  const blob = new Blob([encode(state.set)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "lfg-wheel.json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast("Saved as lfg-wheel.json.");
+};
+$("load").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const file = $("file").files[0];
+  $("file").value = "";
+  if (!file) return;
+  // A wheel's file is a few kilobytes: anything much bigger is not one.
+  if (file.size > 262144) return toast("That isn't a valid wheel file.", true);
+  loadText(await file.text());
+};
+$("reset").onclick = () => {
+  if (!confirm("Start over from LFG's first wheel? Undo brings this one back.")) return;
+  change(() => { state.set = defaults(); state.trail = [TOP]; state.selected = null; state.picking = false; });
+};
+$("link").onclick = async () => {
+  const url = location.href.split("#")[0] + toHash(state.set);
+  history.replaceState(null, "", url);
+  try { await navigator.clipboard.writeText(url); toast("Link copied."); } catch (_) { toast("Link is in the address bar."); }
+};
+$("undo").onclick = undo;
+$("redo").onclick = redo;
+document.addEventListener("keydown", e => {
+  const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName);
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y" && !typing) { e.preventDefault(); redo(); }
+  else if ((e.key === "Delete" || e.key === "Backspace") && !typing && state.selected != null) {
+    e.preventDefault(); const i = state.selected; change(() => { slices().splice(i, 1); state.selected = null; state.picking = false; });
+  } else if (e.key === "Escape" && !typing) {
+    if (state.picking) state.picking = false;
+    else if (state.selected != null) state.selected = null;
+    else if (state.trail.length > 1) state.trail.pop();
+    render();
+  }
+});
+const wb = $("wheelBox");
+wb.addEventListener("dragover", e => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); wb.classList.add("drop"); } });
+wb.addEventListener("dragleave", () => wb.classList.remove("drop"));
+wb.addEventListener("drop", async e => {
+  e.preventDefault(); wb.classList.remove("drop");
+  const file = e.dataTransfer.files[0];
+  if (file) loadText(file.size > 262144 ? "" : await file.text());
+});
+window.addEventListener("resize", () => drawWheel());
+
+// A link with a wheel in it wins over what this browser kept; then what it kept; then LFG's first wheel.
+const linked = fromHash();
+let kept = null;
+try { kept = decode(localStorage.getItem(STORE) || ""); } catch (_) {}
+state.set = linked || kept || defaults();
+if (linked) { keep(); history.replaceState(null, "", location.href.split("#")[0]); }
+render();
+if (linked) toast("Wheel loaded from the link.");
+</script>
+</body>
