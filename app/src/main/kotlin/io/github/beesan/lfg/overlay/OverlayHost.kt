@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
+import io.github.beesan.lfg.core.otherScreen
 import android.os.Handler
 import android.os.SystemClock
 import android.util.Log
@@ -21,6 +22,7 @@ import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.ask.Explainer
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.LineMarks
+import io.github.beesan.lfg.core.PadKeys
 import io.github.beesan.lfg.core.TapGate
 import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.core.WheelSet
@@ -184,6 +186,19 @@ class OverlayHost(
     private var pickingFor: PickFor? = null
     private var pickingOn = Display.INVALID_DISPLAY
     internal val handler = Handler(service.mainLooper)
+
+    // A monitor plugged in or out, or a screen switched off: the lines go to the other screen or over the game.
+    private val screensChanged = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = render()
+        override fun onDisplayRemoved(displayId: Int) = render()
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId != gameDisplay) render()
+        }
+    }
+
+    init {
+        displays.registerDisplayListener(screensChanged, handler)
+    }
     internal var history: List<GameLine> = emptyList()
 
     /** The game of the session still going and its stats, as the top of the panel shows them. */
@@ -644,9 +659,7 @@ class OverlayHost(
     /** The other screen of a two-screen handheld, when the lines are wanted there. */
     internal fun otherDisplay(): Int {
         if (!prefs().secondScreenPanel) return Display.INVALID_DISPLAY
-        return displays.displays.firstOrNull {
-            it.displayId != gameDisplay && it.state != Display.STATE_OFF && it.flags and Display.FLAG_PRIVATE == 0
-        }?.displayId ?: Display.INVALID_DISPLAY
+        return displays.otherScreen(gameDisplay)
     }
 
     /** The entry is a popup over the game: always on one screen, and on two unless Settings puts it with the lines. */
@@ -660,18 +673,26 @@ class OverlayHost(
 
     private var controllerSeen = false
     private var controllerSeenAt = 0L
+    private var controllerVendor = 0
 
     /** Whether the device has a controller, built in or connected. Asked on every drawing, so looked up at most every few seconds. */
     internal fun hasController(): Boolean {
         val now = SystemClock.uptimeMillis()
         if (controllerSeenAt == 0L || now - controllerSeenAt > 3_000) {
             controllerSeenAt = now
-            controllerSeen = InputDevice.getDeviceIds().any { id ->
-                val device = InputDevice.getDevice(id) ?: return@any false
-                !device.isVirtual && device.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD
+            val pad = InputDevice.getDeviceIds().asList().firstNotNullOfOrNull { id ->
+                InputDevice.getDevice(id)?.takeIf { !it.isVirtual && it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD }
             }
+            controllerSeen = pad != null
+            controllerVendor = pad?.vendorId ?: 0
         }
         return controllerSeen
+    }
+
+    /** What the pad's buttons are called: the pad last pressed in lookup mode, or before any press, the first one there is. */
+    internal fun padKeys(): PadKeys {
+        hasController()
+        return PadKeys.of(input.vendor.takeIf { it != 0 } ?: controllerVendor, prefs().swapConfirm)
     }
 
     // ── drawing ──────────────────────────────────────────────────────────────
@@ -1003,6 +1024,7 @@ class OverlayHost(
     }
 
     fun destroy() {
+        displays.unregisterDisplayListener(screensChanged)
         input.release()
         // Everything posted, the popup's prewarm and the checks among it, would run on windows that are gone.
         handler.removeCallbacksAndMessages(null)

@@ -376,3 +376,59 @@ internal fun RowOrStack(texts: @Composable () -> Unit, trailing: @Composable () 
         }
     }
 }
+
+/**
+ * A row of buttons, each as wide as the others, filling the width (up to
+ * 240 dp each); one above the other, full width, when they do not fit side by side. On a narrow screen
+ * buttons of their own sizes wrapped wherever they fell, and looked thrown down.
+ */
+@Composable
+internal fun Buttons(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier.fillMaxWidth()) { measurables, constraints ->
+        val gap = 8.dp.roundToPx()
+        val width = constraints.maxWidth
+        if (measurables.isEmpty()) return@Layout layout(width, 0) {}
+        val widest = measurables.maxOf { it.maxIntrinsicWidth(constraints.maxHeight) }
+        val across = measurables.size * widest + gap * (measurables.size - 1) <= width
+        // Wide, as on a handheld's top screen, they stop growing: a button half a page wide reads as a bar.
+        val each = if (across) minOf((width - gap * (measurables.size - 1)) / measurables.size, maxOf(widest, 240.dp.roundToPx())) else width
+        val placed = measurables.map { it.measure(androidx.compose.ui.unit.Constraints.fixedWidth(each)) }
+        val height = if (across) placed.maxOf { it.height } else placed.sumOf { it.height } + gap * (placed.size - 1)
+        layout(width, height) {
+            var at = 0
+            for (p in placed) {
+                if (across) {
+                    p.placeRelative(at, (height - p.height) / 2)
+                    at += each + gap
+                } else {
+                    p.placeRelative(0, at)
+                    at += p.height + gap
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One part of a card that holds a thing's settings, such as a game's: a
+ * heading, a few words under it, something to its right such as a badge, and
+ * then its controls.
+ */
+@Composable
+internal fun CardSection(
+    title: String,
+    detail: String? = null,
+    aside: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit = {},
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = Lfg.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                if (!detail.isNullOrEmpty()) Text(detail, color = Lfg.Dim, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+            aside()
+        }
+        content()
+    }
+}

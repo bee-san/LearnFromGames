@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -49,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.beesan.lfg.core.BoxDrawing
@@ -110,34 +113,40 @@ fun GameBoxes(
 ) {
     val path by produceState<String?>(null, game.id) { value = picture(game.id) }
     val shown = rememberPicture(path, 320)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Boxes", color = Lfg.Text, fontSize = 15.sp)
-        BoxRow(
+    CardSection("Boxes", "Where the game's text is read") {
+        BoxTile(
             game, 1, first, shown,
-            if (first != null) "Dialogue box — read automatically when text changes. Everything outside it is ignored." else "Dialogue box — not drawn yet, so the whole screen is read.",
-            onDraw, onRemove, removeLabel = "Read the whole screen",
+            if (first != null) "Dialogue box · read by itself" else "Not drawn · the whole screen is read",
+            onDraw, onRemove,
         )
         others.forEachIndexed { i, box ->
-            BoxRow(
-                game, i + 2, box, shown, if (box.always) "Always read alongside Box 1." else "Read when picked on the wheel.",
-                onDraw, onRemove, removeLabel = "Remove",
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Always read", color = Lfg.Text, fontSize = 15.sp)
-                    if (first == null) Text("Draw Box 1 first", color = Lfg.Dim, fontSize = 13.sp)
+            BoxTile(
+                game, i + 2, box, shown, if (box.always) "Read with Box 1" else "Read when picked on the wheel",
+                onDraw, onRemove,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Always read", color = Lfg.Text, fontSize = 15.sp)
+                        if (first == null) Text("Draw Box 1 first", color = Lfg.Dim, fontSize = 13.sp)
+                    }
+                    OnOff(box.always) { onAlways(game, i + 2, it) }
                 }
-                OnOff(box.always) { onAlways(game, i + 2, it) }
             }
         }
-        LfgButton("Add box…", { onDraw(game, others.size + 2) })
+        Buttons { LfgButton("Add box…", { onDraw(game, others.size + 2) }) }
         // The wheel's Box tiles go by number: one removed in the middle moves the ones after it.
-        if (others.size > 1) Text("Removing a box renumbers the ones after it.", color = Lfg.Dim, fontSize = 13.sp)
+        if (others.size > 1) Text("Removing a box renumbers the ones after it", color = Lfg.Dim, fontSize = 13.sp)
     }
 }
 
+/**
+ * One of a game's boxes, as a tile: the game's last picture with the box on
+ * it, its number and what it is for, anything else it has, then its buttons
+ * under them, side by side and the same size. Beside the picture and the
+ * words, the buttons left the words a few letters wide on a narrow screen.
+ */
 @Composable
-private fun BoxRow(
+private fun BoxTile(
     game: Game,
     slot: Int,
     box: DialogueBox?,
@@ -145,25 +154,34 @@ private fun BoxRow(
     detail: String,
     onDraw: (Game, Int) -> Unit,
     onRemove: (Game, Int) -> Unit,
-    removeLabel: String,
+    more: @Composable () -> Unit = {},
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (picture != null) {
-            val shape = RoundedCornerShape(4.dp)
-            Box(
-                Modifier.width(128.dp).aspectRatio(picture.width.toFloat() / picture.height).clip(shape).border(1.dp, Lfg.Border, shape)
-                    .semantics { contentDescription = if (box != null) "Box $slot on ${game.title}'s last screenshot" else "${game.title}'s last screenshot" },
-            ) {
-                Image(picture.image, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-                if (box != null) Canvas(Modifier.fillMaxSize()) { drawBox(box.on(picture.width, picture.height), picture, solid = true) }
+    val tile = RoundedCornerShape(14.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(tile).background(Lfg.Sunken).border(1.dp, Lfg.Border, tile).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (picture != null) {
+                val shape = RoundedCornerShape(6.dp)
+                Box(
+                    Modifier.width(112.dp).aspectRatio(picture.width.toFloat() / picture.height).clip(shape).border(1.dp, Lfg.Border, shape)
+                        .semantics { contentDescription = if (box != null) "Box $slot on ${game.title}'s last screenshot" else "${game.title}'s last screenshot" },
+                ) {
+                    Image(picture.image, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+                    if (box != null) Canvas(Modifier.fillMaxSize()) { drawBox(box.on(picture.width, picture.height), picture, solid = true) }
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Box $slot", color = Lfg.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(detail, color = Lfg.Dim, fontSize = 13.sp, lineHeight = 18.sp)
             }
         }
-        Column(Modifier.weight(1f)) {
-            Text("Box $slot", color = Lfg.Text, fontSize = 15.sp)
-            Text(detail, color = Lfg.Dim, fontSize = 13.sp)
+        more()
+        Buttons {
+            LfgButton(if (box != null) "Redraw…" else "Draw…", { onDraw(game, slot) }, primary = box == null)
+            if (box != null) LfgButton("Remove", { onRemove(game, slot) })
         }
-        LfgButton(if (box != null) "Redraw…" else "Draw…", { onDraw(game, slot) }, primary = box == null)
-        if (box != null) LfgButton(removeLabel, { onRemove(game, slot) })
     }
 }
 

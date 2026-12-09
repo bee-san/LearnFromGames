@@ -11,6 +11,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.hardware.display.DisplayManager
+import io.github.beesan.lfg.core.otherScreen
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -49,14 +50,13 @@ internal fun MainActivity.toSecondScreen(): Boolean {
     if (!(application as App).settings.prefs.value.appOnSecondScreen) return false
     val here = display?.displayId ?: return false
     if (here != Display.DEFAULT_DISPLAY) return false
-    val other = getSystemService(DisplayManager::class.java).displays.firstOrNull {
-        it.displayId != here && it.state != Display.STATE_OFF && it.flags and Display.FLAG_PRIVATE == 0
-    } ?: return false
+    val other = getSystemService(DisplayManager::class.java).otherScreen(here)
+    if (other == Display.INVALID_DISPLAY) return false
     val again = Intent(intent).setClass(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_MOVED, true)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
     return try {
         // The one task is carried to the other screen, with this page in it.
-        startActivity(again, ActivityOptions.makeBasic().setLaunchDisplayId(other.displayId).toBundle())
+        startActivity(again, ActivityOptions.makeBasic().setLaunchDisplayId(other).toBundle())
         false
     } catch (_: Exception) {
         // The other screen will not take it: the page stays where it is.

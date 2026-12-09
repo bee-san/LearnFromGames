@@ -7,6 +7,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.core.view.WindowCompat
 import io.github.beesan.lfg.core.SetupFlow
+import io.github.beesan.lfg.core.otherScreen
 import io.github.beesan.lfg.core.SetupStep
 import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.core.Palette
@@ -642,9 +643,8 @@ class MainActivity : ComponentActivity() {
                         )
                         page == Page.TRANSLATION -> TranslationScreen(prefs, model::updateTranslation, keyTest, model::testKey, ::back)
                         page == Page.CONTROLS -> {
-                            val hasSecondScreen = getSystemService(android.hardware.display.DisplayManager::class.java).displays.any {
-                                it.displayId != android.view.Display.DEFAULT_DISPLAY && it.flags and android.view.Display.FLAG_PRIVATE == 0
-                            }
+                            val hasSecondScreen = getSystemService(android.hardware.display.DisplayManager::class.java)
+                                .otherScreen(android.view.Display.DEFAULT_DISPLAY) != android.view.Display.INVALID_DISPLAY
                             ControlsScreen(
                                 prefs = prefs,
                                 onChange = model::updatePrefs,

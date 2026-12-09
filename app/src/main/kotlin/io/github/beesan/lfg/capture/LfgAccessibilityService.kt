@@ -691,6 +691,9 @@ class LfgAccessibilityService : AccessibilityService() {
         var stillLooks = 0
         var welcomeAsked: Pair<String, Long>? = null
         var noGameSince = 0L
+        // When the last picture was taken (uptime), and whether it was read as the game's screen as it is.
+        var pictureAt = 0L
+        var pictureRead = false
         while (scope.isActive) {
             // A screen that has not changed for a while, or has gone on with no text in it, is looked at half
             // as often, until it does or has.
@@ -760,6 +763,7 @@ class LfgAccessibilityService : AccessibilityService() {
                 lastFront = null
                 continue
             }
+            if (now?.game?.id != lastFront || now?.displayId != lastDisplay) pictureRead = false
             if (now?.game?.id != lastFront) {
                 lastFront = now?.game?.id
                 lastDisplay = now?.displayId ?: Display.INVALID_DISPLAY
@@ -796,11 +800,24 @@ class LfgAccessibilityService : AccessibilityService() {
             // A reading asked for is taking its own picture: Android allows only about three a second.
             if (shooting) continue
             FrameRing.paused = overlays.covering || overlays.drawnOn(Display.DEFAULT_DISPLAY).isNotEmpty()
+            // Screen capture says the screen has not changed since the last picture, which was read: another would
+            // show the same, and none is taken. Not while anything waits on a second picture, or ours are on the game.
+            val quiet = pictureRead && ScreenChanges.watching && now.displayId == Display.DEFAULT_DISPLAY &&
+                ScreenChanges.changedAt < pictureAt && SystemClock.uptimeMillis() - pictureAt < QUIET_MOST_MS &&
+                !pipeline.wantsPicture && asideSince == 0L && !overlays.textMarksAside && !overlays.covering &&
+                overlays.drawnOn(now.displayId).isEmpty()
+            if (quiet) {
+                Perf.add("quiet", 0)
+                stillLooks++
+                continue
+            }
+            pictureRead = false
             // The game is read while a word is looked up too: text that changes behind the entry is the
             // text the entry should be on (LookupController.setLines moves it there).
             val windowShot = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
             val shotAt = System.nanoTime()
             val shotAtMs = SystemClock.uptimeMillis()
+            pictureAt = shotAtMs
             val window = if (windowShot) uncopiedShot(now.windowId, null) else null
             val whole = window == null
             // No picture of the whole screen is any use while a box is being drawn on it, or the wheel is over it.
@@ -826,7 +843,7 @@ class LfgAccessibilityService : AccessibilityService() {
                     val lately = asideForNothing != 0L && SystemClock.uptimeMillis() - asideForNothing < asideWait
                     val changed = !lately && withContext(Dispatchers.Default) {
                         pipeline.watch(
-                            frame.hash, frame::bitmap, 0, 0, areas,
+                            frame.hash, frame, 0, 0, areas,
                             drawn + listOfNotNull(overlays.noticeOn(now.displayId)),
                         )
                     }
@@ -855,7 +872,7 @@ class LfgAccessibilityService : AccessibilityService() {
                 val still = withContext(Dispatchers.Default) {
                     Perf.measure("frame") {
                         pipeline.onFrame(
-                            frame.hash, frame::bitmap, now.game, now.displayId, System.currentTimeMillis(),
+                            frame.hash, frame, now.game, now.displayId, System.currentTimeMillis(),
                             if (whole) 0 else now.bounds.left, if (whole) 0 else now.bounds.top,
                             // A picture of the game's own window has nothing else in it.
                             if (whole) now.covered else emptyList(),
@@ -866,6 +883,7 @@ class LfgAccessibilityService : AccessibilityService() {
                     }
                 }
                 stillLooks = if (still) stillLooks + 1 else 0
+                pictureRead = true
                 // The clean picture showed nothing new to wait for: the mark and the entry come back as they were.
                 // When it was read, they come back with its lines, where those are taken up.
                 if (asideSince != 0L && !pipeline.settling && pipeline.latest.value === asideFrom) endAside()
@@ -886,12 +904,23 @@ class LfgAccessibilityService : AccessibilityService() {
     }
 
     /** A screenshot left in graphics memory, with its fingerprint; copied out only when asked for. */
-    internal inner class Uncopied(private val result: ScreenshotResult, val hash: Long) : AutoCloseable {
+    internal inner class Uncopied(private val result: ScreenshotResult, val hash: Long) : AutoCloseable, Picture {
         private var copied: Bitmap? = null
         private var closed = false
 
+        override val width get() = result.hardwareBuffer.width
+        override val height get() = result.hardwareBuffer.height
+
         @Synchronized
-        fun bitmap(): Bitmap? = if (closed) null else copied ?: copyOut(result)?.also { copied = it }
+        override fun bitmap(): Bitmap? = if (closed) null else copied ?: copyOut(result)?.also { copied = it }
+
+        /** Read from the buffer where it can be (Pixels.argb), so a picture only probed is never copied out. */
+        @Synchronized
+        override fun pixelsInto(out: IntArray): Boolean {
+            if (closed) return false
+            if (copied == null && Perf.measure("shot.buffer") { Pixels.argb(result.hardwareBuffer, result.colorSpace, out) }) return true
+            return Picture.of(bitmap() ?: return false).pixelsInto(out)
+        }
 
         @Synchronized
         override fun close() {
@@ -963,6 +992,9 @@ class LfgAccessibilityService : AccessibilityService() {
 
         // Android answers a service's screenshot request at most once per 333 ms.
         internal const val INTERVAL_MS = 350L
+
+        /** However still screen capture says the screen is, a picture is taken at least this often. */
+        private const val QUIET_MOST_MS = 2_000L
 
         /** The longest the mark and the entry stay off the screen for a clean picture of it. */
         private const val ASIDE_MS = 2_000L

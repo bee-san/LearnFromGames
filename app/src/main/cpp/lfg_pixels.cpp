@@ -2,6 +2,8 @@
 // A screen's pixels read where Android keeps them, without copying them into Java first:
 // a fingerprint for "is this the last picture again?", and a still WebP at a chosen speed.
 #include <android/bitmap.h>
+#include <android/hardware_buffer.h>
+#include <android/hardware_buffer_jni.h>
 #include <jni.h>
 #include <cstdint>
 #include <cstring>
@@ -85,6 +87,48 @@ extern "C" JNIEXPORT jint JNICALL Java_io_github_beesan_lfg_capture_Pixels_nativ
     }
   }
   env->ReleasePrimitiveArrayCritical(out, to, 0);
+  return opaque == 0xFF000000u ? 1 : 2;
+}
+
+// A screenshot's pixels read straight from its graphics buffer into [out], as nativeArgb reads a
+// Bitmap's: no Bitmap is made for them. Returns 0 when the buffer cannot be read so (no CPU access
+// asked for when it was made, a format other than 8-bit RGBA, or [out] too small), 1 for an opaque
+// picture, 2 for one see-through somewhere.
+extern "C" JNIEXPORT jint JNICALL Java_io_github_beesan_lfg_capture_Pixels_nativeBufferArgb(
+    JNIEnv* env, jclass, jobject hardware_buffer, jintArray out) {
+  AHardwareBuffer* buffer = AHardwareBuffer_fromHardwareBuffer(env, hardware_buffer);
+  if (!buffer) return 0;
+  AHardwareBuffer_Desc desc{};
+  AHardwareBuffer_describe(buffer, &desc);
+  if ((desc.usage & AHARDWAREBUFFER_USAGE_CPU_READ_MASK) == 0) return 0;
+  if (desc.format != AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM && desc.format != AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM) return 0;
+  const size_t width = desc.width;
+  const size_t height = desc.height;
+  if (static_cast<size_t>(env->GetArrayLength(out)) < width * height) return 0;
+  void* mapped = nullptr;
+  if (AHardwareBuffer_lock(buffer, AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN, -1, nullptr, &mapped) != 0 || !mapped) return 0;
+  auto* to = static_cast<uint32_t*>(env->GetPrimitiveArrayCritical(out, nullptr));
+  if (!to) {
+    AHardwareBuffer_unlock(buffer, nullptr);
+    return 0;
+  }
+  // RGBX has no alpha to read: it is opaque whatever its fourth byte holds.
+  const uint32_t force = desc.format == AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM ? 0xFF000000u : 0u;
+  uint32_t opaque = 0xFF000000u;
+  const auto* pixels = static_cast<const uint8_t*>(mapped);
+  for (size_t y = 0; y < height; y++) {
+    const uint8_t* row = pixels + y * desc.stride * 4;
+    uint32_t* line = to + y * width;
+    for (size_t x = 0; x < width; x++) {
+      uint32_t p;
+      std::memcpy(&p, row + x * 4, 4);
+      p |= force;
+      opaque &= p;
+      line[x] = (p & 0xFF00FF00u) | ((p & 0x000000FFu) << 16) | ((p >> 16) & 0x000000FFu);
+    }
+  }
+  env->ReleasePrimitiveArrayCritical(out, to, 0);
+  AHardwareBuffer_unlock(buffer, nullptr);
   return opaque == 0xFF000000u ? 1 : 2;
 }
 

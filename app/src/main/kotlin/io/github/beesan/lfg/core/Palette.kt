@@ -3,10 +3,14 @@ package io.github.beesan.lfg.core
 
 /**
  * The app's colours, as ARGB ints, for one colour scheme in light or dark.
- * Dark is true black, for AMOLED screens. Every surface draws from one of
- * these: the app's screens, the views over a game, the entry pages and the
- * widgets. The pitch-accent colours are not here: they mean something, so
- * they stay the same in every scheme.
+ * Dark is true black in the first four, for AMOLED screens. Every surface
+ * draws from one of these: the app's screens, the views over a game, the
+ * entry pages and the widgets. The pitch-accent colours are not here: they
+ * mean something, so they stay the same in every scheme.
+ *
+ * A scheme named after something comes as that thing is: Bunko and Island
+ * are light only, Phantom and Sheikah dark only ([fixed]), whatever the
+ * theme says. Miku has both.
  */
 data class Palette(
     val dark: Boolean,
@@ -49,9 +53,17 @@ data class Palette(
         const val AMBER = "amber"
         const val TEAL = "teal"
         const val PURPLE = "purple"
+        const val MIKU = "miku"
+        const val BUNKO = "bunko"
+        const val PHANTOM = "phantom"
+        const val SHEIKAH = "sheikah"
+        const val ISLAND = "island"
 
         /** The schemes in the order Settings lists them, with their names. */
-        val SCHEMES = listOf(PINK to "Pink", MONO to "Mono", AMBER to "Amber", TEAL to "Teal", PURPLE to "Purple")
+        val SCHEMES = listOf(
+            PINK to "Pink", MONO to "Mono", AMBER to "Amber", TEAL to "Teal", PURPLE to "Purple",
+            MIKU to "Miku", BUNKO to "Bunko", PHANTOM to "Phantom", SHEIKAH to "Sheikah", ISLAND to "Island",
+        )
 
         const val THEME_SYSTEM = "system"
         const val THEME_LIGHT = "light"
@@ -64,7 +76,17 @@ data class Palette(
                 THEME_DARK -> true
                 else -> systemDark
             }
-            return (if (dark) DARK else LIGHT)[scheme] ?: (if (dark) DARK else LIGHT).getValue(PINK)
+            val asked = if (dark) DARK else LIGHT
+            // A scheme that comes one way only is that way in either theme.
+            return asked[scheme] ?: (if (dark) LIGHT else DARK)[scheme] ?: asked.getValue(PINK)
+        }
+
+        /** True for a scheme that is always dark, false for one always light, null for one that follows the theme. */
+        fun fixed(scheme: String): Boolean? = when {
+            scheme in DARK && scheme in LIGHT -> null
+            scheme in DARK -> true
+            scheme in LIGHT -> false
+            else -> null
         }
 
         private fun c(hex: Long) = (hex or 0xFF000000).toInt()
@@ -96,6 +118,24 @@ data class Palette(
                 c(0xB1A5EE), c(0xA89CE4), c(0x211D30), c(0x353247), c(0x8BB79B), c(0x2B3530), c(0xD1AA71), c(0xD28A8C),
                 c(0xB1A5EE), c(0x8BB79B), c(0x6CB8F5), c(0x2F303B), c(0x347D35), c(0xFFFFFF),
             ),
+            // Teal and pink on slate, after Hatsune Miku.
+            MIKU to Palette(
+                true, c(0x1D2224), c(0x262C2F), c(0x171B1D), c(0x244B4A), c(0x2B7470), c(0xEEF7F6), c(0x9FB4B3),
+                c(0x39C5BB), c(0x39C5BB), c(0x0C2422), c(0x213C3C), c(0x5FD38D), c(0x163326), c(0xE0B46A), c(0xF08A8C),
+                c(0x39C5BB), c(0xFF9CCB), c(0x7AB8FF), c(0x2A3033), c(0x482339), c(0xFF9CCB),
+            ),
+            // Red, black and white, after Persona 5. Dark only.
+            PHANTOM to Palette(
+                true, c(0x0D0D0D), c(0x1A1A1A), c(0x000000), c(0x333333), c(0xFFFFFF), c(0xFFFFFF), c(0xB0B0B0),
+                c(0xFF4D5A), c(0xE60012), c(0xFFFFFF), c(0x3A0A0F), c(0x5FD38D), c(0x0E2117), c(0xE0B46A), c(0xF08A8C),
+                c(0xFF4D5A), c(0xFFFFFF), c(0x8A8A8A), c(0x262626), c(0xFFFFFF), c(0x0D0D0D),
+            ),
+            // Cyan and orange on blue-black, after Breath of the Wild's Sheikah Slate. Dark only.
+            SHEIKAH to Palette(
+                true, c(0x0E1A22), c(0x142731), c(0x0A141A), c(0x1E3F4C), c(0x37778B), c(0xE6F4F8), c(0x8FB0BD),
+                c(0x5FD4F4), c(0x5FD4F4), c(0x06222C), c(0x19343F), c(0x5FD38D), c(0x0E2A22), c(0xE0B46A), c(0xF08A8C),
+                c(0x5FD4F4), c(0xF09A3E), c(0xC9A0FF), c(0x1F2A31), c(0x3B3428), c(0xF7B76D),
+            ),
         )
 
         private val LIGHT = mapOf(
@@ -123,6 +163,23 @@ data class Palette(
                 false, c(0xF4F3F8), c(0xFFFFFF), c(0xE9E7F1), c(0xDCDAE6), c(0xB9B6CA), c(0x1E1D26), c(0x5F5D6B),
                 c(0x5B4BC4), c(0x5B4BC4), c(0xFFFFFF), c(0xEEEBFB), c(0x2A7A4B), c(0xE6F4EC), c(0x8A5A00), c(0xB3261E),
                 c(0x6B5BD2), c(0x2F8F5B), c(0x2A7BD4), c(0xF0EFF5), c(0x2F7D4F), c(0xFFFFFF),
+            ),
+            MIKU to Palette(
+                false, c(0xF3FBFA), c(0xFFFFFF), c(0xE3F4F2), c(0xD5EFEC), c(0x8FD6CF), c(0x1D2A2C), c(0x526A6C),
+                c(0x0B6B64), c(0x39C5BB), c(0x06302D), c(0xD5F2F0), c(0x1D8048), c(0xE5F4EA), c(0x8A5A00), c(0xB3261E),
+                c(0x39C5BB), c(0xE12885), c(0x2F7FE0), c(0xE3F4F2), c(0xC81F74), c(0xFFFFFF),
+            ),
+            // Parchment, walnut ink and burnt sienna: Furoshiki's Bunko (its shared/popup/themes/bunko.css). Light only.
+            BUNKO to Palette(
+                false, c(0xF0E6D2), c(0xF5EFE2), c(0xE6DAC2), c(0xD8CAB0), c(0xB59A74), c(0x2E241B), c(0x6B5B4B),
+                c(0x7D4520), c(0x7D4520), c(0xFFFFFF), c(0xE4D2BB), c(0x275C3C), c(0xD5D5BF), c(0x7A5200), c(0xA3271E),
+                c(0x9C5A2D), c(0x2F6B47), c(0x4A6A8C), c(0xE2D8C5), c(0xE6D5BE), c(0x7D4520),
+            ),
+            // Cream, brown, teal and yellow, after Animal Crossing. Light only.
+            ISLAND to Palette(
+                false, c(0xF8F4E3), c(0xFDFCF7), c(0xEFE8D0), c(0xE8DFC6), c(0xC4B594), c(0x4F3D2A), c(0x6F5C47),
+                c(0x066A62), c(0x14B5A6), c(0x06302D), c(0xD4EAD9), c(0x1D8048), c(0xE5F4EA), c(0x8A5A00), c(0xB3261E),
+                c(0x14B5A6), c(0xE0A800), c(0xE0533F), c(0xEFE8D0), c(0xF5C33B), c(0x4F3D2A),
             ),
         )
     }

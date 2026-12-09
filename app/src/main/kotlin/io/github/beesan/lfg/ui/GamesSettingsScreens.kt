@@ -6,10 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.HorizontalDivider
@@ -68,51 +66,53 @@ fun GamesScreen(
         var title by remember(game.id) { mutableStateOf(game.title) }
         val shape = RoundedCornerShape(18.dp)
         Column(
-            Modifier.fillMaxWidth().clip(shape).background(Lfg.Surface).border(1.dp, Lfg.Border, shape).padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().clip(shape).background(Lfg.Surface).border(1.dp, Lfg.Border, shape).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    singleLine = true,
-                    textStyle = TextStyle(color = Lfg.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
-                    cursorBrush = SolidColor(Lfg.Accent),
-                    modifier = Modifier.weight(1f).padField(RoundedCornerShape(12.dp), singleLine = true).clip(RoundedCornerShape(12.dp)).background(Lfg.Sunken).padding(horizontal = 12.dp, vertical = 10.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                LfgButton("Rename", { onUpdate(game.copy(title = title.trim())) }, enabled = title.trim().isNotEmpty() && title.trim() != game.title)
-            }
-            if (game.detected.isEmpty()) {
-                Text(game.packageName, color = Lfg.Dim, fontSize = 13.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (game.app) "Read this app (not a game)" else "Read this app", color = Lfg.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            when (game.reading) {
-                                Game.READ_ON_DEMAND -> "Only when you ask"
-                                Game.READ_ON -> "Whenever it's open"
-                                Game.READ_OFF -> "Never"
-                                else -> "When fullscreen, or when you ask"
-                            },
-                            color = Lfg.Dim, fontSize = 13.sp,
-                        )
-                    }
+                    BasicTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Lfg.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+                        cursorBrush = SolidColor(Lfg.Accent),
+                        modifier = Modifier.weight(1f).padField(RoundedCornerShape(12.dp), singleLine = true).clip(RoundedCornerShape(12.dp)).background(Lfg.Sunken)
+                            .border(1.dp, Lfg.Border, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 11.dp),
+                    )
+                    LfgButton("Rename", { onUpdate(game.copy(title = title.trim())) }, enabled = title.trim().isNotEmpty() && title.trim() != game.title)
                 }
-                Choice(
-                    listOf(
-                        "${Game.READ_AUTO}" to "Automatic", "${Game.READ_ON_DEMAND}" to "On demand",
-                        "${Game.READ_ON}" to "Always", "${Game.READ_OFF}" to "Never",
-                    ),
-                    "${game.reading}",
-                ) { onUpdate(game.copy(reading = it.toInt(), welcomed = true)) }
+                Text(
+                    if (game.detected.isEmpty()) game.packageName else "In ${apps[game.packageName] ?: game.packageName}" + (if (game.namedBy.isEmpty()) "" else " · via ${game.namedBy}"),
+                    color = Lfg.Dim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+            HorizontalDivider(color = Lfg.Border)
+            if (game.detected.isEmpty()) {
+                CardSection(
+                    if (game.app) "Read this app" else "Read this game",
+                    when (game.reading) {
+                        Game.READ_ON_DEMAND -> "Only when you ask"
+                        Game.READ_ON -> "Whenever it's open"
+                        Game.READ_OFF -> "Never"
+                        else -> "When fullscreen, or when you ask"
+                    },
+                ) {
+                    Choice(
+                        listOf(
+                            "${Game.READ_AUTO}" to "Automatic", "${Game.READ_ON_DEMAND}" to "On demand",
+                            "${Game.READ_ON}" to "Always", "${Game.READ_OFF}" to "Never",
+                        ),
+                        "${game.reading}",
+                    ) { onUpdate(game.copy(reading = it.toInt(), welcomed = true)) }
+                }
             } else {
-                Text("In ${apps[game.packageName] ?: game.packageName} · detected via ${game.namedBy}", color = Lfg.Dim, fontSize = 13.sp)
-                Text("Read this game", color = Lfg.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Choice(
-                    listOf("${Game.READ_AUTO}" to "Automatic", "${Game.READ_OFF}" to "Never"),
-                    if (game.reading == Game.READ_OFF) "${Game.READ_OFF}" else "${Game.READ_AUTO}",
-                ) { onUpdate(game.copy(reading = it.toInt(), welcomed = true)) }
+                CardSection("Read this game") {
+                    Choice(
+                        listOf("${Game.READ_AUTO}" to "Automatic", "${Game.READ_OFF}" to "Never"),
+                        if (game.reading == Game.READ_OFF) "${Game.READ_OFF}" else "${Game.READ_AUTO}",
+                    ) { onUpdate(game.copy(reading = it.toInt(), welcomed = true)) }
+                }
             }
             profileRow(game)
             // An ordinary app is read when asked, a region at a time: only what is read by itself has boxes.

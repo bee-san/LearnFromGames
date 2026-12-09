@@ -2,6 +2,7 @@ package io.github.beesan.lfg
 
 import io.github.beesan.lfg.capture.FrameRing
 import io.github.beesan.lfg.core.Box
+import io.github.beesan.lfg.ocr.Frame
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -56,5 +57,24 @@ class FrameRingTest {
         assertEquals(0xFF140005.toInt(), argb[1]) // (2, 0)
         assertEquals(0xFF0A1405.toInt(), argb[2]) // (1, 1)
         assertEquals(0xFF141405.toInt(), argb[3]) // (2, 1)
+    }
+
+    @Test
+    fun aFrameLikeTheLastIsKeptOnce() {
+        FrameRing.enabled = true
+        try {
+            FrameRing.clear()
+            val still = Frame(8, 4, IntArray(32) { 0xFF102030.toInt() })
+            FrameRing.offer(still, 1_000)
+            FrameRing.offer(Frame(8, 4, still.argb.copyOf()), 1_100)
+            assertEquals(1, FrameRing.kept)
+            FrameRing.offer(Frame(8, 4, IntArray(32) { 0xFF405060.toInt() }), 1_200)
+            assertEquals(2, FrameRing.kept)
+            FrameRing.offer(still, 1_300)
+            assertEquals(3, FrameRing.kept)
+        } finally {
+            FrameRing.enabled = false
+        }
+        assertEquals(0, FrameRing.kept)
     }
 }

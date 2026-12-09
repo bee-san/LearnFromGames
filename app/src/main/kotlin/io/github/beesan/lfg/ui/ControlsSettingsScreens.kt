@@ -3,6 +3,7 @@ package io.github.beesan.lfg.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -231,12 +232,22 @@ fun AppearanceScreen(prefs: Prefs, onChange: ((Prefs) -> Prefs) -> Unit, onBack:
             }
         }
     }
+    // Some colours come one way only: the choice above then changes nothing, and this says why.
+    Palette.fixed(prefs.colours)?.let { always ->
+        val name = Palette.SCHEMES.first { it.first == prefs.colours }.second
+        Hint("$name is always ${if (always) "dark" else "light"}.")
+    }
     Group("Colours") {
         Plain {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Palette.SCHEMES.forEach { (value, label) ->
-                    val p = Palette.of(value, if (dark) Palette.THEME_DARK else Palette.THEME_LIGHT, systemDark = dark)
-                    Swatch(label, Color(p.fill), Color(p.onFill), prefs.colours == value, Modifier.weight(1f)) { onChange { it.copy(colours = value) } }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Five to a row: more would not fit the narrow screen.
+                Palette.SCHEMES.chunked(5).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        row.forEach { (value, label) ->
+                            val p = Palette.of(value, if (dark) Palette.THEME_DARK else Palette.THEME_LIGHT, systemDark = dark)
+                            Swatch(label, Color(p.fill), Color(p.onFill), prefs.colours == value, Modifier.weight(1f)) { onChange { it.copy(colours = value) } }
+                        }
+                    }
                 }
             }
         }

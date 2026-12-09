@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.beesan.lfg.App
+import io.github.beesan.lfg.core.PadKeys
 import io.github.beesan.lfg.core.Palette
 import io.github.beesan.lfg.core.Perf
 import io.github.beesan.lfg.dict.Entry
@@ -179,13 +180,14 @@ class EntryWebView(
      * (`add`, `adding`, `in-anki`, `waiting`) and [current] marked as the
      * controller's. Only a new lookup reloads the page, so the scroll stays
      * put when a button changes; when L1 or R1 moves the controller to
-     * another entry, the list scrolls to it.
+     * another entry, the list scrolls to it. With [keys], the controller's
+     * entry has the controller's buttons written on its own.
      */
     fun showList(
         entries: List<Entry>, styles: List<EntryHtml.Style>, states: List<String>, current: Int, message: String?, palette: Palette,
         notes: Boolean = true, back: String? = null, picked: Map<Int, Set<Int>> = emptyMap(),
         /** The dictionary of the [current] entry whose name the pad stopped at, marked there; null for none. */
-        onName: String? = null,
+        onName: String? = null, keys: PadKeys? = null,
     ) {
         ground(palette)
         val scroll = entries === listed && current != listedCurrent
@@ -198,7 +200,7 @@ class EntryWebView(
         }
         val head = Perf.measure("entry.head") { EntryHtml.listHead(styles, palette, glass) }
         val body = Perf.measure("entry.html") { EntryHtml.listBody(entries, notes, back) { audio?.has(it) == true } }
-        val state = EntryHtml.foldScript(FoldedDictionaries.get(context)) + EntryHtml.pickedScript(picked) + "lfgState([" + states.joinToString(",") { "'$it'" } + "],$current,$scroll);" +
+        val state = EntryHtml.foldScript(FoldedDictionaries.get(context)) + EntryHtml.pickedScript(picked) + EntryHtml.padScript(keys) + "lfgState([" + states.joinToString(",") { "'$it'" } + "],$current,$scroll);" +
             EntryHtml.atScript(current, onName, picked[current].orEmpty())
         val script = when {
             head != listHead -> {
