@@ -31,6 +31,7 @@ import io.github.beesan.lfg.data.Game
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.data.Note
 import io.github.beesan.lfg.dict.EntryHtml
+import io.github.beesan.lfg.dict.FoldedDictionaries
 import io.github.beesan.lfg.games.Hosts
 import io.github.beesan.lfg.lookup.CardButton
 import io.github.beesan.lfg.lookup.LookupController
@@ -245,6 +246,8 @@ class LfgAccessibilityService : AccessibilityService() {
             heard = { GameSounds.play(it) },
             // Up past the top of the screen: the game's lines read before, as the lines' screen lists them.
             earlier = { from, older -> if (::overlays.isInitialized) overlays.earlierLine(from, older) else null },
+            folded = { FoldedDictionaries.get(this) },
+            fold = { dictionary, folded -> FoldedDictionaries.set(this, dictionary, folded) },
         )
         overlays = OverlayHost(
             service = this,

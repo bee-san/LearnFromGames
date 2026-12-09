@@ -6,7 +6,8 @@ import io.github.beesan.lfg.dict.GlossaryText
 
 /**
  * Senses picked in an entry before its card is made, as Yomitan's {selected-glossary}: a tap picks one or lets it
- * go, L2 and R2 step one picked sense through the entry. A pick is a place in [Entry.glossaries].
+ * go, L2 and R2 step one picked sense through the entry, stopping at each dictionary's name on the way. A pick is a
+ * place in [Entry.glossaries].
  */
 /** The game's earlier lines, not on screen, that Up past the top of the screen steps through. */
 object EarlierLines {
@@ -52,12 +53,24 @@ object SensePicks {
 
     fun toggle(now: Set<Int>, place: Int): Set<Int> = if (place in now) now - place else now + place
 
-    /** One sense picked at a time, further on or back; past either end, none. */
-    fun step(choosable: List<Int>, now: Set<Int>, step: Int): Set<Int> {
-        if (choosable.isEmpty()) return emptySet()
-        val at = now.singleOrNull()?.let { choosable.indexOf(it) } ?: -1
-        val next = if (at < 0) (if (step > 0) 0 else choosable.size - 1) else at + step
-        return if (next in choosable.indices) setOf(choosable[next]) else emptySet()
+    /** Where L2 and R2 stop in an entry: a dictionary's name, where A folds it away or opens it, or one of its senses, by its place. */
+    sealed interface Stop {
+        data class Name(val dictionary: String) : Stop
+        data class Sense(val place: Int) : Stop
+    }
+
+    /** Each dictionary's name and then its senses, in the order the entry shows them; a dictionary [folded] away is its name alone. */
+    fun stops(entry: Entry, folded: Set<String> = emptySet()): List<Stop> {
+        val choosable = choosable(entry).toSet()
+        return entry.glossaries.indices.groupBy { entry.glossaries[it].dictionary }.flatMap { (dictionary, places) ->
+            listOf(Stop.Name(dictionary)) + if (dictionary in folded) emptyList() else places.filter { it in choosable }.map { Stop.Sense(it) }
+        }
+    }
+
+    /** The stop after [at], or the one before; from none, the first or the last; past either end, none. */
+    fun step(stops: List<Stop>, at: Stop?, step: Int): Stop? {
+        val from = at?.let { stops.indexOf(it) } ?: -1
+        return stops.getOrNull(if (from < 0) (if (step > 0) 0 else stops.size - 1) else from + step)
     }
 
     /** The picked senses as a card's definition takes them, in the entry's order. */

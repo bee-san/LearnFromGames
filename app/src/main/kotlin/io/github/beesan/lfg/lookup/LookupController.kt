@@ -93,8 +93,15 @@ data class LookupState(
     /** Senses picked for the card ([SensePicks]), by entry: they hold only for the [entries] they were picked in ([picksOf]). */
     val picks: Map<Int, Set<Int>> = emptyMap(),
     val picksOf: List<Entry>? = null,
+    /** The entry and the dictionary in it whose name L2 or R2 stopped at; it holds as [picks] do, and only in that entry ([onName]). */
+    val nameAt: Pair<Int, String>? = null,
+    /** How many times the pad folded a dictionary away or opened it: the entries are drawn again for each. */
+    val folds: Int = 0,
 ) {
     val picked: Map<Int, Set<Int>> get() = if (picksOf === entries) picks else emptyMap()
+
+    /** The dictionary of the controller's entry whose name the pad is on: A folds it away or opens it. Null on a sense or nothing. */
+    val onName: String? get() = nameAt?.takeIf { picksOf === entries && it.first == entryIndex }?.second
 
     /** The headword the [entries] were reached from, one of its kanji or a link in its entry followed: where Back goes. Null for the word's own. */
     val backTo: String? get() = kanjiFrom ?: linkFrom
@@ -143,6 +150,9 @@ class LookupController(
      * with [from] null, the newest of them. Null when there is none. Up past the top of the screen steps into them.
      */
     private val earlier: (from: LookupLine?, older: Boolean) -> LookupLine? = { _, _ -> null },
+    /** The dictionaries folded away in the entries, by name, and one folded away or opened by the pad. */
+    private val folded: () -> Set<String> = { emptySet() },
+    private val fold: (dictionary: String, folded: Boolean) -> Unit = { _, _ -> },
 ) {
     private val _state = MutableStateFlow(LookupState())
     val state: StateFlow<LookupState> = _state
@@ -553,14 +563,29 @@ class LookupController(
     fun pickSense(entryIndex: Int, place: Int) = _state.update { s ->
         val entry = s.entries.getOrNull(entryIndex) ?: return@update s
         if (place !in SensePicks.choosable(entry)) return@update s
-        s.copy(picks = s.picked + (entryIndex to SensePicks.toggle(s.picked[entryIndex].orEmpty(), place)), picksOf = s.entries)
+        s.copy(picks = s.picked + (entryIndex to SensePicks.toggle(s.picked[entryIndex].orEmpty(), place)), picksOf = s.entries, nameAt = null)
     }
 
-    /** L2 and R2: one sense of the controller's entry picked, the one before or after; past either end, none. */
+    /**
+     * L2 and R2: down or up the controller's entry a stop at a time, a dictionary's name and then its senses. A sense
+     * stopped at is the one picked for the card; on a name none is, and A folds that dictionary away or opens it
+     * ([press]). Past either end, nothing.
+     */
     fun stepSense(step: Int) = _state.update { s ->
         val entry = s.entry ?: return@update s
-        val next = SensePicks.step(SensePicks.choosable(entry), s.picked[s.entryIndex].orEmpty(), step)
-        s.copy(picks = s.picked + (s.entryIndex to next), picksOf = s.entries)
+        val at = s.onName?.let { SensePicks.Stop.Name(it) } ?: s.picked[s.entryIndex]?.singleOrNull()?.let { SensePicks.Stop.Sense(it) }
+        val next = SensePicks.step(SensePicks.stops(entry, folded()), at, step)
+        s.copy(
+            picks = s.picked + (s.entryIndex to setOfNotNull((next as? SensePicks.Stop.Sense)?.place)), picksOf = s.entries,
+            nameAt = (next as? SensePicks.Stop.Name)?.let { s.entryIndex to it.dictionary },
+        )
+    }
+
+    /** A on the pad: on a dictionary's name it folds that dictionary away, or opens it; anywhere else it is the card button. */
+    fun press() {
+        val name = _state.value.onName ?: return addCard()
+        fold(name, name !in folded())
+        _state.update { it.copy(folds = it.folds + 1) }
     }
 
     fun nextEntry() = stepEntry(+1)

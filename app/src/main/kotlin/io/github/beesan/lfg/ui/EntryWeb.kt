@@ -185,7 +185,9 @@ class EntryWebView(
      */
     fun showList(
         entries: List<Entry>, styles: List<EntryHtml.Style>, states: List<String>, current: Int, message: String?, palette: Palette,
-        notes: Boolean = true, back: String? = null, picked: Map<Int, Set<Int>> = emptyMap(), keys: PadKeys? = null,
+        notes: Boolean = true, back: String? = null, picked: Map<Int, Set<Int>> = emptyMap(),
+        /** The dictionary of the [current] entry whose name the pad stopped at, marked there; null for none. */
+        onName: String? = null, keys: PadKeys? = null,
     ) {
         ground(palette)
         val scroll = entries === listed && current != listedCurrent
@@ -198,7 +200,8 @@ class EntryWebView(
         }
         val head = Perf.measure("entry.head") { EntryHtml.listHead(styles, palette, glass) }
         val body = Perf.measure("entry.html") { EntryHtml.listBody(entries, notes, back) { audio?.has(it) == true } }
-        val state = EntryHtml.foldScript(FoldedDictionaries.get(context)) + EntryHtml.pickedScript(picked) + EntryHtml.padScript(keys) + "lfgState([" + states.joinToString(",") { "'$it'" } + "],$current,$scroll)"
+        val state = EntryHtml.foldScript(FoldedDictionaries.get(context)) + EntryHtml.pickedScript(picked) + EntryHtml.padScript(keys) + "lfgState([" + states.joinToString(",") { "'$it'" } + "],$current,$scroll);" +
+            EntryHtml.atScript(current, onName, picked[current].orEmpty())
         val script = when {
             head != listHead -> {
                 // New styles or colours: the whole page, once.
@@ -320,7 +323,7 @@ fun EntryList(
 ) {
     AndroidView(
         factory = { EntryWebView(it, media, onLink).also { view -> scroller?.view = view } },
-        update = { it.showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, Lfg.palette, notes, back = state.backTo, picked = state.picked) },
+        update = { it.showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, Lfg.palette, notes, back = state.backTo, picked = state.picked, onName = state.onName) },
         modifier = modifier,
     )
 }

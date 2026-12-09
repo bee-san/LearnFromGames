@@ -106,6 +106,7 @@ internal fun OverlayHost.hintsText(context: Context): String {
         stickWords = prefs().stickWords,
         box = gameInFront && !asking,
         update = state.button == CardButton.IN_ANKI,
+        onName = state.onName != null,
     )
 }
 
@@ -181,7 +182,7 @@ internal fun OverlayHost.endNote() {
 /** With [pad], the controller's entry has the controller's buttons written on its own: only while the controller drives, never for touch. */
 internal fun OverlayHost.showEntries(view: EntryWebView, state: LookupState, pad: Boolean = false) = view.showList(
     state.entries, styles(), state.buttons.map { it.htmlState() }, state.entryIndex, state.message, Ink.palette,
-    back = state.backTo, picked = state.picked, keys = if (pad) padKeys() else null,
+    back = state.backTo, picked = state.picked, onName = state.onName, keys = if (pad) padKeys() else null,
 )
 
 /** Invisible. A tap inside lands on a character; taps anywhere else never reach it. */
