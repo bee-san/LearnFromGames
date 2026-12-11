@@ -124,7 +124,7 @@ internal fun OverlayHost.wheelWhyNot(slice: WheelSlice): String? {
             !p.ask -> "Turn on Ask in Settings › Translation"
             else -> null
         }
-        WheelAction.WHEEL, WheelAction.BOXES, WheelAction.READ_ONCE, WheelAction.NEW_BOX, WheelAction.NOTE, WheelAction.KEEP,
+        WheelAction.WHEEL, WheelAction.BOXES, WheelAction.READ_ONCE, WheelAction.NEW_BOX,
         WheelAction.LINES, WheelAction.OTHER_SCREEN, WheelAction.HIDE,
         -> null
         else -> tileWhyNot(slice, wheelLine)
@@ -177,17 +177,6 @@ internal fun OverlayHost.pickWheel(slice: WheelSlice) {
             drawBox(slice.box)
         }
         WheelAction.NEW_BOX -> drawBox(gameBoxes().size + 1)
-        // An entry with no words: the screen, kept in today's diary.
-        WheelAction.KEEP -> {
-            render()
-            onSaveNote(line?.takeIf { it.lineId != null }, null, "", true)
-            notice(gameDisplay, "Saved to today's diary")
-        }
-        WheelAction.NOTE -> {
-            val kept = line?.takeIf { it.lineId != null }
-            // A line not kept is still the game's: the note is on that game as it is now.
-            beginNote(OverlayHost.Noting(kept, null, line?.gameId), if (kept != null) "Diary note for this line" else "Diary note for " + (line?.gameName?.ifBlank { null } ?: "this game"))
-        }
         WheelAction.TRANSLATE, WheelAction.EXPLAIN, WheelAction.RECAP, WheelAction.NEXT, WheelAction.ASK, WheelAction.LINES -> openCard(slice.action)
         WheelAction.RECENT -> {
             recentCursor = 0

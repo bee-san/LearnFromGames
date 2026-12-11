@@ -296,7 +296,6 @@ fun MainViewModel.updateGame(game: Game) = viewModelScope.launch {
         app.database.games().update(game)
         if (old != null && old.title != game.title) {
             app.database.games().renameLines(game.id, game.title)
-            app.database.games().renameNotes(game.id, game.title)
         }
     }
     LfgAccessibilityService.gamesChanged = true

@@ -21,7 +21,7 @@ class SensePicksTest {
             Glossary("JMdict", "[\"光\",\"ひかり\"]", definitionTags = "forms"),
             Glossary("JMdict", "[\"light\"]"),
             Glossary("JMdict", "[\"hope\"]"),
-            Glossary(Entry.MY_NOTES, "[\"my note\"]"),
+            Glossary("JMnedict", "[\"光\"]", definitionTags = "forms"),
             Glossary("大辞林", "[\"光ること\"]"),
         ),
     )
@@ -33,18 +33,18 @@ class SensePicksTest {
         val name = { dictionary: String -> SensePicks.Stop.Name(dictionary) }
         val sense = { place: Int -> SensePicks.Stop.Sense(place) }
         val all = SensePicks.stops(entry)
-        assertEquals(listOf(name("JMdict"), sense(1), sense(2), name(Entry.MY_NOTES), name("大辞林"), sense(4)), all)
+        assertEquals(listOf(name("JMdict"), sense(1), sense(2), name("JMnedict"), name("大辞林"), sense(4)), all)
         assertEquals(name("JMdict"), SensePicks.step(all, null, +1))
         assertEquals(sense(1), SensePicks.step(all, name("JMdict"), +1))
-        assertEquals(name(Entry.MY_NOTES), SensePicks.step(all, sense(2), +1))
+        assertEquals(name("JMnedict"), SensePicks.step(all, sense(2), +1))
         assertEquals(sense(4), SensePicks.step(all, null, -1))
         // Past either end, nothing.
         assertNull(SensePicks.step(all, sense(4), +1))
         assertNull(SensePicks.step(all, name("JMdict"), -1))
         // A dictionary folded away is its name alone: its meanings are out of sight, and not stopped at.
         val folded = SensePicks.stops(entry, setOf("JMdict"))
-        assertEquals(listOf(name("JMdict"), name(Entry.MY_NOTES), name("大辞林"), sense(4)), folded)
-        assertEquals(name(Entry.MY_NOTES), SensePicks.step(folded, name("JMdict"), +1))
+        assertEquals(listOf(name("JMdict"), name("JMnedict"), name("大辞林"), sense(4)), folded)
+        assertEquals(name("JMnedict"), SensePicks.step(folded, name("JMdict"), +1))
         // A sense picked in a dictionary since folded away is no stop: the pad starts again from an end.
         assertEquals(name("JMdict"), SensePicks.step(folded, sense(1), +1))
         assertEquals(setOf(1, 4), SensePicks.toggle(setOf(1), 4))

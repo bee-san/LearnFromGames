@@ -66,10 +66,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.core.ReadingStats
 import io.github.beesan.lfg.data.GameLine
-import io.github.beesan.lfg.data.Note
 import io.github.beesan.lfg.dict.EntryHtml
 import io.github.beesan.lfg.lookup.CardButton
 import io.github.beesan.lfg.lookup.LookupState
@@ -115,7 +113,6 @@ fun LinesScreen(
     onOpenLine: (GameLine) -> Unit,
     onStats: () -> Unit,
     onSettings: () -> Unit,
-    onDiary: () -> Unit,
     onRecap: () -> Unit,
     onAsk: () -> Unit,
     shortcut: String = "L3 + R3",
@@ -130,7 +127,6 @@ fun LinesScreen(
     val list = rememberLazyListState()
     Column(Modifier.fillMaxSize().padScroll(list).firstFocus()) {
         PageHeader("Lines") {
-            LfgButton("Diary", onDiary)
             LfgButton("Recap", onRecap)
             LfgButton("Ask", onAsk)
             LfgButton("Stats", onStats)
@@ -272,7 +268,7 @@ fun TapText(
 
 /**
  * A row of a list of lines, as the app's Lines page and the lines' screen over
- * a game both show it: a line of the game, or a note written among them.
+ * a game both show it.
  */
 @Immutable
 data class LineRowUi(
@@ -292,7 +288,6 @@ data class LineRowUi(
     /** The looked-up word, `[markStart, markEnd)`; an empty range marks nothing. */
     val markStart: Int = 0,
     val markEnd: Int = 0,
-    val note: Note? = null,
 )
 
 /**
@@ -423,31 +418,14 @@ private fun Talk(talk: Explainer.Conversation, state: MainViewModel.ExplainState
     }
 }
 
-/** A note written while playing, among the lines at its time. */
-@Composable
-fun NoteItem(note: Note, clock: SimpleDateFormat, modifier: Modifier = Modifier) {
-    Row(modifier.padding(start = 3.dp, top = 6.dp, end = 16.dp, bottom = 6.dp)) {
-        Text(clock.format(Date(note.createdAt)), color = Lfg.Dim, fontSize = 12.sp, modifier = Modifier.width(58.dp).padding(start = 11.dp, top = 11.dp))
-        Column(
-            Modifier.weight(1f).background(Lfg.Surface, RoundedCornerShape(10.dp)).border(1.dp, Lfg.Border, RoundedCornerShape(10.dp))
-                .padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 10.dp),
-        ) {
-            Text(
-                if (note.term.isEmpty()) "DIARY NOTE" else "NOTE · ${note.term}",
-                color = Lfg.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp,
-            )
-            Text(note.text, color = Lfg.Text, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp))
-        }
-    }
-}
-
 /** What the pad does on a stored line's page. */
 class LinePad(
     val onFocused: () -> Unit,
     val onStep: (Boolean) -> Unit,
     val onCard: () -> Unit,
     val onAudio: () -> Unit,
-    val onNote: () -> Unit,
+    /** X: the headword's kanji, then the words its entry links to. */
+    val onKanji: () -> Unit,
     val onEntry: (Boolean) -> Unit,
     /** Start: the card the word already has takes this line. */
     val onUpdate: () -> Unit = {},
@@ -460,7 +438,7 @@ fun cardButtonLabel(button: CardButton) = when (button) {
     CardButton.WAITING -> "Waiting for AnkiDroid"
 }
 
-/** One stored line, opened: tap a word, read every entry in one scrolling list, make a card or a note from one. */
+/** One stored line, opened: tap a word, read every entry in one scrolling list, make a card from one. */
 @Composable
 fun LineLookupScreen(
     state: LookupState,
@@ -482,7 +460,7 @@ fun LineLookupScreen(
     /** Opened from over a game to write a question: the box for it has the keyboard at once. */
     askNow: Boolean = false,
     onBack: () -> Unit,
-    /** The pad, as over a game: a cursor over the line, a card, the word said, a note, and the entries in turn. */
+    /** The pad, as over a game: a cursor over the line, a card, the word said, the kanji, and the entries in turn. */
     pad: LinePad? = null,
 ) {
     val line = state.lines.firstOrNull()
@@ -499,8 +477,8 @@ fun LineLookupScreen(
                 // The triggers page through the entries, as the right stick does over a game.
                 Key.ButtonL2 -> if (down) entries.page(false)
                 Key.ButtonR2 -> if (down) entries.page(true)
-                // On release, as over a game: the note's fields must not get this key's up.
-                Key.ButtonX -> if (!down) pad.onNote()
+                // On release, as over a game.
+                Key.ButtonX -> if (!down) pad.onKanji()
                 // On release, as over a game.
                 Key.ButtonStart -> if (!down) pad.onUpdate()
                 else -> return@onKeyEvent false

@@ -234,7 +234,6 @@ class GameWelcomeActivity : ComponentActivity() {
                 app.database.games().update(updated)
                 if (latest.title != newTitle) {
                     app.database.games().renameLines(updated.id, newTitle)
-                    app.database.games().renameNotes(updated.id, newTitle)
                 }
                 if (current.japanese) {
                     val chosenId = current.selectedVnId

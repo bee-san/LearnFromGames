@@ -31,9 +31,6 @@ object EntryHtml {
     /** The link of an entry's card button in the popup's list, with `/<index>` after it: adds the card, or opens it in AnkiDroid. */
     const val CARD_URL = "$MEDIA_SCHEME://card"
 
-    /** The link of an entry's note button in a list, with `/<index>` after it: starts a note on the word. */
-    const val NOTE_URL = "$MEDIA_SCHEME://note"
-
     /** A kanji of a headword in a list, with `/<code point>` after it: looks the kanji up in the kanji dictionary. */
     const val KANJI_URL = "$MEDIA_SCHEME://kanji"
 
@@ -87,9 +84,8 @@ object EntryHtml {
      * `lfgState`, so pressing a button does not reload the page and lose the
      * scroll.
      */
-    /** [notes] off leaves out each entry's note button, where there is no game's line to hang a note on. */
-    fun list(entries: List<Entry>, styles: List<Style>, palette: Palette, notes: Boolean = true, audio: (Entry) -> Boolean): String =
-        listHead(styles, palette) + listBody(entries, notes, audio = audio) + LIST_END
+    fun list(entries: List<Entry>, styles: List<Style>, palette: Palette, audio: (Entry) -> Boolean): String =
+        listHead(styles, palette) + listBody(entries, audio = audio) + LIST_END
 
     /**
      * The list's page up to its body: the styles and the script. It changes only
@@ -108,14 +104,14 @@ object EntryHtml {
      * The entries of a lookup, the inside of the list's body. [back] is the
      * word whose kanji the entries are, or whose entry pointed at them, to go back to.
      */
-    fun listBody(entries: List<Entry>, notes: Boolean = true, back: String? = null, audio: (Entry) -> Boolean): String = buildString {
+    fun listBody(entries: List<Entry>, back: String? = null, audio: (Entry) -> Boolean): String = buildString {
         if (back != null) {
             append("<a class=\"lfg-back\" href=\"").append(BACK_URL).append("/0\"><span aria-hidden=\"true\">‹</span> <span lang=\"").append(lang).append("\">")
             append(escape(back)).append("</span></a>")
         }
         entries.forEachIndexed { i, entry ->
             append("<section class=\"lfg-entry\" id=\"e").append(i).append("\">")
-            append(body(entry, audio(entry), index = i, notes = notes))
+            append(body(entry, audio(entry), index = i))
             append("</section>")
         }
     }
@@ -138,7 +134,7 @@ object EntryHtml {
      * [index] is the entry's place in the popup's list, or null in a page of
      * one entry.
      */
-    fun body(entry: Entry, audio: Boolean = false, index: Int? = null, notes: Boolean = true): String = buildString {
+    fun body(entry: Entry, audio: Boolean = false, index: Int? = null): String = buildString {
         val accents = Pronunciation.accents(entry)
         val term = furigana(entry.expression, entry.reading)
         append("<div class=\"lfg-head\"><span class=\"lfg-term\" lang=\"").append(lang).append("\">").append(if (index != null) kanjiLinks(term) else term).append("</span>")
@@ -149,10 +145,6 @@ object EntryHtml {
             append("\" aria-label=\"Listen\" title=\"Listen\">").append(SPEAKER)
             if (index != null) append(key("listen"))
             append("</a>")
-        }
-        if (index != null && notes && io.github.beesan.lfg.data.Notes.WORD_NOTES) {
-            append("<a class=\"lfg-button lfg-note\" href=\"").append(NOTE_URL).append('/').append(index)
-            append("\" aria-label=\"Note\" title=\"Note\">").append(PENCIL).append("</a>")
         }
         if (index != null) {
             append("<a class=\"lfg-button lfg-card\" id=\"c").append(index).append("\" href=\"").append(CARD_URL).append('/').append(index)
@@ -503,7 +495,6 @@ object EntryHtml {
 
     private const val CHEVRON = """<svg class="lfg-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>"""
 
-    private const val PENCIL = """<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>"""
 
     private const val SPEAKER = """<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>"""
 
@@ -621,9 +612,8 @@ body{margin:0;padding:10px 12px 14px;overflow-wrap:anywhere}
 .lfg-graph circle.lfg-particle{fill:var(--bg);stroke:currentColor;stroke-width:2}
 .lfg-actions{display:flex;gap:6px;margin-left:auto;align-self:center}
 .lfg-button{position:relative;display:inline-flex;width:42px;height:42px;border-radius:11px;align-items:center;justify-content:center;box-sizing:border-box;outline:none;-webkit-tap-highlight-color:transparent}
-.lfg-audio,.lfg-note{border:1px solid var(--border-strong);color:var(--text)}
+.lfg-audio{border:1px solid var(--border-strong);color:var(--text)}
 .lfg-audio svg{width:20px;height:20px;fill:currentColor}
-.lfg-note svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .lfg-button:active{background:var(--soft)}
 .lfg-card{border:1.5px solid var(--accent);background:var(--soft);color:var(--accent)}
 .lfg-card svg{display:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}

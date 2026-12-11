@@ -157,7 +157,6 @@ internal suspend fun LfgAccessibilityService.findFront(): LfgAccessibilityServic
                 row.copy(title = label).also {
                     app.database.games().update(it)
                     app.database.games().renameLines(it.id, label)
-                    app.database.games().renameNotes(it.id, label)
                 }
             } else {
                 row

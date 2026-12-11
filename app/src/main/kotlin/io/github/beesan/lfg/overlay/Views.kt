@@ -6,19 +6,11 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.text.SpannableString
 import android.text.Spanned
-import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
-import android.view.MotionEvent
 import android.view.ViewGroup
-import android.content.res.ColorStateList
-import android.text.InputType
 import android.view.Gravity
-import android.view.inputmethod.InputMethodManager
-import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.beesan.lfg.core.Palette
@@ -104,7 +96,7 @@ internal fun keyHintsText(
 ): String =
     // Y says the word only with word audio installed (Settings › Dictionaries); without it, it is not offered.
     "$confirm: " + (if (onName) "Open or close dictionary" else if (update) "Open card    Start: Update card" else "Add card") + "    $close: Close    " +
-        (if (io.github.beesan.lfg.data.Notes.WORD_NOTES) "X: Note    " else "X: Kanji, links    ") + (if (listen) "Y: Listen    " else "") +
+        "X: Kanji, links    " + (if (listen) "Y: Listen    " else "") +
         (if (stickWords) "Stick: " else "◀ ▶: ") + (if (wholeWord) "Word" else "Character") + "    ▲ ▼: Row, earlier lines    L1 R1: Entry    L2 R2: Meaning" +
         // Over a game, Select draws the box its dialogue is read in.
         (if (box) "    Select: Box" else "")
@@ -187,79 +179,3 @@ internal fun wrap() = ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT
 
 internal val TRANSPARENT = Color.TRANSPARENT
 
-/**
- * A note on a word, written without leaving the game: whether to keep the
- * picture of the game as it is now, and the text. Its window takes focus
- * while it shows, so the keyboard can come up; [OverlayHost] gives it back.
- */
-@SuppressLint("ViewConstructor")
-internal class NoteEditor(context: Context, onSave: (text: String, keepPicture: Boolean) -> Unit, onBack: () -> Unit) : LinearLayout(context) {
-    private val title = context.label(17f, Ink.TEXT, bold = true)
-    private val keep = CheckBox(context)
-    private val field = EditText(context)
-
-    init {
-        orientation = VERTICAL
-        val pad = context.dp(14f)
-        setPadding(pad, context.dp(12f), pad, context.dp(12f))
-        addView(title)
-        keep.text = "Keep this screenshot"
-        keep.setTextColor(Ink.TEXT)
-        keep.buttonTintList = ColorStateList.valueOf(Ink.ACCENT)
-        keep.minHeight = context.dp(44f)
-        addView(keep, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(6f) })
-        field.hint = "What do you want to remember about this?"
-        field.setTextColor(Ink.TEXT)
-        field.setHintTextColor(Ink.DIM)
-        field.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        field.gravity = Gravity.TOP or Gravity.START
-        field.minLines = 4
-        field.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        field.background = rounded(Ink.SUNKEN, Ink.ACCENT, context.dp(6f).toFloat())
-        field.setPadding(context.dp(12f), context.dp(10f), context.dp(12f), context.dp(10f))
-        // The buttons are for touch: with a controller, Start saves (B, as ever, goes back).
-        field.setOnKeyListener { _, code, event ->
-            if (code != android.view.KeyEvent.KEYCODE_BUTTON_START) return@setOnKeyListener false
-            if (event.action == android.view.KeyEvent.ACTION_UP) onSave(field.text.toString(), keep.isChecked)
-            true
-        }
-        addView(field, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = context.dp(6f) })
-        addView(context.label(12.5f, Ink.DIM).apply { text = "Start: Save    B: Cancel" }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(6f) })
-        val buttons = LinearLayout(context).apply { orientation = HORIZONTAL }
-        buttons.addView(button(context, "Save note", primary = true) { onSave(field.text.toString(), keep.isChecked) }, wrap())
-        buttons.addView(button(context, "Cancel", primary = false) { onBack() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = context.dp(8f) })
-        addView(buttons, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(10f) })
-    }
-
-    /** Ready for a note headed [heading] ("Note on 雪"): an empty field with the keyboard up. */
-    fun open(heading: String) {
-        title.text = heading
-        keep.isChecked = true
-        field.setText("")
-        field.requestFocus()
-        keyboard()
-    }
-
-    /**
-     * Brings the keyboard up. Its window has only just been allowed focus, and
-     * the keyboard is refused until it has it, so this is asked again when
-     * focus arrives ([onWindowFocusChanged]) and once more a little later.
-     */
-    private fun keyboard() {
-        val show = Runnable {
-            if (visibility == VISIBLE && isAttachedToWindow) {
-                field.requestFocus()
-                context.getSystemService(InputMethodManager::class.java)?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
-            }
-        }
-        field.post(show)
-        field.postDelayed(show, 350)
-    }
-
-    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
-        super.onWindowFocusChanged(hasWindowFocus)
-        if (hasWindowFocus && visibility == VISIBLE) keyboard()
-    }
-
-    private fun button(context: Context, text: String, primary: Boolean, onPress: () -> Unit) = context.pill(text, primary, 16f, onPress)
-}

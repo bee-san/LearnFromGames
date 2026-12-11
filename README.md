@@ -55,7 +55,7 @@ Hold the shortcut and a wheel opens over the game. Point, let go.
 4. What it opens sits at the right: a translation, an explanation, a recap, an answer.
 5. Slide it right to flick it away. The shortcut closes it too.
 
-Five slices: AI, Note, Read once, Boxes and Lines. AI and Boxes open a wheel of their own; B goes back. On two screens, what a slice opens fills the other screen.
+Six slices: AI, Card, Furigana, Read once, Boxes and Lines. AI and Boxes open a wheel of their own; B goes back. On two screens, what a slice opens fills the other screen.
 
 ## 4. How it reads　読み取り
 
@@ -109,25 +109,7 @@ Set daily goals for time, characters and cards. Two home screen widgets show tod
 
 <img src="docs/widgets.png" width="480" alt="The two home screen widgets">
 
-## 8. Diary　日記
-
-The moments you loved, kept. Every day you play gets a page with a picture of the game, and the lines that got you stay with what you wrote about them.
-
-> **ユイ**　ずっと、この景色を誰かと見たかったんだ。
->
-> *"I always wanted to see this view with someone."*
->
-> Stayed up far too late for this ending. Read the whole thing without the translation.
->
-> <sub>Summer Shore · 21 November 2026</sub>
-
-- **Keep your favourites.** Write an entry on the line that got you. Its screen is kept for good, even when old screens are cleared.
-- **Share them with friends.** One button saves the picture and opens Android's share sheet.
-- **Relive them.** Turn back through a game a month at a time. A widget brings back what you played a month or a year ago today.
-
-With an AI key, a recap also writes a few sentences about each day. Without one, the diary is just as much yours.
-
-## 9. Dictionaries　辞書
+## 8. Dictionaries　辞書
 
 Five come with it. Add any Yomitan dictionary zip.
 
@@ -177,15 +159,14 @@ Area by area. All of it works on the Android 13 emulator; what has also run on t
 | Boxes | Box 1, the dialogue box, drawn with a finger or the stick: the game is then read inside it only. Box 2 onwards (a quest log, a name plate) read when picked, or always with box 1. Read once: a box read a single time, as in Rubi. Read box: a box drawn and kept reading. Settings › Games and apps shows each game's boxes on its last picture. |
 | Other apps | Text an app draws itself (browsers, chat, ebooks) is read exactly, without OCR. Read when asked: the LFG button over other apps, quick settings tiles (Read screen, Read box) or the shortcut. "LFG" in Android's text-selection menu looks up any selected text. Their lines are kept, and count towards reading time, only if you say so. |
 | Over the game's text | Tap a word to look it up. Furigana over kanji, and known words marked by their Anki card (mature or learning) or by your own pasted list, each on or off from the wheel. "Look in all of Anki" checks every deck and note type. |
-| Lookup | Popup beside the word, or on the other screen of a two-screen handheld; its transparency set in Controls. Whole words or single characters. Kana and kanji only, if wanted. Search: a word looked up by typing it. Your notes on a word show first in its entry. A link in a definition opens the word it points at, and Back returns. |
-| The wheel | Hold the shortcut. Its tiles: AI, Translate, Explain, Recap, What next?, Ask, Nuance, Culture, Grammar, Readings, Simpler, Other ways, Speaker, your own saved prompts, Boxes, Read once, Read screen, Read box, Lookup, Furigana, Known words, Pick a line, Card, Update card image, Hear, Read aloud, Copy, Note, Keep, Diary, Lines, Stats, Names, Search, Other screen, Pause reading, Hide LFG, Settings, Profile. Sub-wheels of your own; one wheel for all games or one each; export and import. Tunable: hold time, stick reach, D-pad pointing or stepping, a tick you hear and feel, size, labels, how much the game dims. |
+| Lookup | Popup beside the word, or on the other screen of a two-screen handheld; its transparency set in Controls. Whole words or single characters. Kana and kanji only, if wanted. Search: a word looked up by typing it. A link in a definition opens the word it points at, and Back returns. |
+| The wheel | Hold the shortcut. Its tiles: AI, Translate, Explain, Recap, What next?, Ask, Nuance, Culture, Grammar, Readings, Simpler, Other ways, Speaker, your own saved prompts, Boxes, Read once, Read screen, Read box, Lookup, Furigana, Known words, Pick a line, Card, Update card image, Hear, Read aloud, Copy, Lines, Stats, Names, Search, Other screen, Pause reading, Hide LFG, Settings, Profile. Sub-wheels of your own; one wheel for all games or one each; export and import. Tunable: hold time, stick reach, D-pad pointing or stepping, a tick you hear and feel, size, labels, how much the game dims. |
 | AI | Translate with no key and no internet (ML Kit, marked as Google's), or with an OpenRouter key; every line as it is read, if wanted, leaving out lines that ML Kit's Language ID finds are in another language. Explain, then up to twelve questions a line, three offered after each answer, kept with the line. The wheel's questions about the line. Ask about the game, answered with a web search, with the screen sent if you like. Recap: the scene, the story so far in arcs, and what next. Answers show as they are written. Prompts carry the lines before, the characters named in them and, for Japanese and Chinese, each word's dictionary reading. Default model DeepSeek Flash; any OpenRouter model can be set, and the key tested. |
 | Cards | Kiku, Lapis and Senren note types and their deck found by themselves; any note type, deck and field mapping chosen by hand; LFG's own note type otherwise. Sentence with the word marked, definition, the picture cut to the game without black bars (AVIF), word audio, sentence audio, SentenceTranslation, and the explanation with its questions in MiscInfo. A card of a whole line from the wheel, and "Update card image" for the last one. A word already in Anki can have its card given the line it was met in again: sentence, picture, sound and translation change, the word's own fields stay. Cards made while AnkiDroid cannot be reached wait and go later. |
-| Notes and the Diary | A note on a moment or a word, with its picture kept for good. The diary: every day a game was read, with one picture, the notes written that day and, with a key, a title and few sentences the model writes. Keep saves a screenshot to the day. A day shares as a postcard, and a widget shows a day from a month ago. L1 and R1 step through days and months. |
 | Character names | A visual novel found on VNDB by its Steam ID or title (or linked by hand), confirmed over the game, then a dictionary of its cast built on the device: names with about 270 honorifics, portraits, descriptions with spoilers hidden unless asked. Names, on the wheel, lists the game's characters. |
 | Games | The game inside Cocoon, ES-DE, RetroArch, Eden and Steam (by your Steam profile and Web API key) named by itself; any game or app renamed. Steam games have their store header as a cover. A game can switch to a profile of its own as it starts. |
 | Profiles | A language and settings for each, switched from a quick settings tile, the wheel or by game. Keys, backups and game folders shared. |
-| Backup and export | Lines, stats, the diary, recaps, waiting cards and settings in one file, with or without screenshots; automatic daily or weekly into a folder of your choice, keeping the last few. Lines as a spreadsheet, and a file GameSentenceMiner can import kept up to date. Keys never go in a backup. |
+| Backup and export | Lines, stats, recaps, waiting cards and settings in one file, with or without screenshots; automatic daily or weekly into a folder of your choice, keeping the last few. Lines as a spreadsheet, and a file GameSentenceMiner can import kept up to date. Keys never go in a backup. |
 | Updates | LFG fetches its new releases by itself and installs them after a tap. Dictionaries with a known next release (Jitendex, JMdict, JMnedict, Jiten) updated daily, keeping their place. Downloads can wait for Wi-Fi. |
 | Look and sound | Light, dark or the system's; pink, mono, amber, teal or purple. Buttons that click; a wheel and lookup you hear; a volume for both, quieter in headphones, never on a card's audio. |
 | Help | Settings › search finds any setting by name or what you would call it. A diagnostics report to copy or share. Dialogue screenshots saved and sent, to train a better reader. Full screenshots kept for as long as you choose, and cleaned up on request. |
@@ -433,7 +414,7 @@ What LFG asks for, and why:
 - **Microphone** (`RECORD_AUDIO`): Android needs it to record the game's sound for sentence audio. Only used once sentence audio is on; it never hears the microphone.
 - **Install apps** (`REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`): to install LFG's own updates from its GitHub releases, only when you tap to.
 
-Lines leave the device only for AI translation, explanations and diary summaries, and only once you add an OpenRouter key. Without one, Translate runs on the device.
+Lines leave the device only for AI translation, explanations, recaps and questions, and only once you add an OpenRouter key. Without one, Translate runs on the device.
 
 ## Build
 

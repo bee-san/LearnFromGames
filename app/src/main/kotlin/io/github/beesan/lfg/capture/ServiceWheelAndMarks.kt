@@ -83,7 +83,7 @@ internal fun LfgAccessibilityService.shortcutDown(anyApp: Boolean) {
                 else if (overlays.wheelShown) LfgAccessibilityService._practice.update { it.copy(wheels = it.wheels + 1) }
             }
         }
-        // A note being written in the box from the wheel: nothing else opens over it.
+        // The wheel, or a card from it: nothing else opens over it.
         overlays.wheelUp -> closeOverlay()
         // The question over a new game is answered first.
         overlays.askingVn -> Unit
@@ -198,7 +198,6 @@ internal fun LfgAccessibilityService.wheelTile(slice: WheelSlice, line: LookupLi
             // Android 13 and later show their own notice of what was copied.
             if (Build.VERSION.SDK_INT < 33) overlays.say("Copied")
         }
-        WheelAction.DIARY -> overlays.openPage(MainActivity.PAGE_DIARY, playing?.game?.id)
         WheelAction.STATS -> overlays.openPage(MainActivity.PAGE_STATS, playing?.game?.id)
         WheelAction.NAMES -> overlays.openPage(MainActivity.PAGE_NAMES, playing?.game?.id)
         WheelAction.SEARCH -> overlays.openPage(MainActivity.PAGE_SEARCH, playing?.game?.id)

@@ -66,7 +66,7 @@ class SelectionActivity : ComponentActivity() {
             return
         }
         controller = LookupController(
-            lifecycleScope, { text, _ -> app.dictionaries.lookup(text) }, app.cards, app.anki, app.lines, app.wordAudio, { app.notes.withNotes(it) },
+            lifecycleScope, { text, _ -> app.dictionaries.lookup(text) }, app.cards, app.anki, app.lines, app.wordAudio,
             prepare = ::saveLine,
             selection = { app.settings.prefs.value.picking },
             lookupKanji = { app.dictionaries.lookupKanji(it, app.settings.prefs.value.kanjiDictionary) },
@@ -148,12 +148,9 @@ class SelectionActivity : ComponentActivity() {
                             EntryLink.SENSE -> controller.pickSense(index)
                             EntryLink.FIND -> controller.followLink(index)
                             EntryLink.UPDATE -> controller.updateCard(index)
-                            // Not shown here: a note belongs to a game's line.
-                            EntryLink.NOTE -> Unit
                         }
                     },
                     Modifier.fillMaxWidth().weight(1f),
-                    notes = false,
                 )
                 state.message?.let { Text(it, color = Lfg.Dim, fontSize = 13.sp) }
             }

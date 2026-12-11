@@ -147,7 +147,7 @@ function lastGlyph(text) {
 const slice = (tile, more = {}) => ({ tile, box: 0, wheel: "", icon: "", glyph: "", prompt: "", ...more });
 function defaults() {
   return {
-    [TOP]: { name: "Wheel", slices: [slice(NEW_WHEEL, { wheel: AI }), slice("entry"), slice("keep"), slice("readonce"), slice(BOXES), slice("lines")] },
+    [TOP]: { name: "Wheel", slices: [slice(NEW_WHEEL, { wheel: AI }), slice("card"), slice("furigana"), slice("readonce"), slice(BOXES), slice("lines")] },
     [AI]: { name: "AI", slices: ["translate", "explain", "recap", "ask"].map(t => slice(t)) },
   };
 }

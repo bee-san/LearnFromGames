@@ -14,16 +14,12 @@ import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.names.VnQuestion
 import io.github.beesan.lfg.ui.MainActivity
 
-/** A note or a question is being written in the card: it has the focus, for the keyboard. */
-internal fun OverlayHost.cardTyping() = cardFor == WheelAction.NOTE || (cardFor == WheelAction.ASK && prefs().aiReady && prefs().ask) ||
+/** A question is being written in the card: it has the focus, for the keyboard. */
+internal fun OverlayHost.cardTyping() = (cardFor == WheelAction.ASK && prefs().aiReady && prefs().ask) ||
     ((cardFor == WheelAction.EXPLAIN || cardFor == WheelAction.RECAP) && explainTyping)
 
 internal fun OverlayHost.closeCard() {
     if (cardFor == null) return
-    if (cardFor == WheelAction.NOTE) {
-        endNote()
-        return
-    }
     cardFor = null
     explainTyping = false
     confirmAgain = null
@@ -193,8 +189,6 @@ internal fun OverlayHost.renderCard(other: Int) {
                 else -> askGame(text)
             }
         },
-        onSaveNote = { text, keep -> saveNote(text, keep) },
-        onNoteBack = { endNote(); render() },
     ).also { made ->
         cardView = made
         // A tap beside it puts it away, as one beside the entry does; not while writing, as the keyboard is beside it.
@@ -206,7 +200,7 @@ internal fun OverlayHost.renderCard(other: Int) {
     val win = card ?: Win(view, host.second, OverlayHost.POPUP_FLAGS).also { card = it }
     when {
         vn != null -> view.show(vnContent(vn))
-        what != WheelAction.NOTE -> view.show(cardContent(what!!))
+        else -> view.show(cardContent(what!!))
     }
     win.setFocusable(cardTyping())
     if (apart) {
@@ -227,9 +221,7 @@ internal fun OverlayHost.renderCard(other: Int) {
     // room. Portrait: the width of the screen, as tall as what it says, above or below the line.
     val width = if (landscape) minOf(context.dp(480f), screen.width * 42 / 100) else screen.width - 2 * edge
     val most = if (landscape) screen.height - 2 * edge else screen.height * 62 / 100
-    val height = if (what == WheelAction.NOTE) {
-        minOf(most, context.dp(330f))
-    } else if (landscape) {
+    val height = if (landscape) {
         most
     } else {
         view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))

@@ -9,7 +9,6 @@ import io.github.beesan.lfg.ask.Arc
 import io.github.beesan.lfg.ask.Recapper
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.data.QuestionRow
-import java.time.LocalDate
 import java.time.ZoneOffset
 import io.github.beesan.lfg.ask.Translator
 import kotlinx.serialization.json.Json
@@ -126,30 +125,6 @@ class AskTest {
     }
 
     @Test
-    fun aDayBegunBeforeTheLinesSentIsToldWholeFromWhatWasWrittenOfIt() {
-        val lines = listOf(line("a", "灯台の明かりが消えた。", 0), line("b", "新しい剣を手に入れた！", 1))
-        val told = listOf(Recapper.Companion.DayText(LocalDate.of(2026, 11, 2), "The lighthouse", "The light went out."))
-        val prompt = Recapper.prompt("Quest", lines, null, "English", ZoneOffset.UTC, told = told)
-        assertTrue(prompt.contains("<day date=\"2 November 2026\">\n<told>\ntitle: The lighthouse\nsummary: The light went out.\n</told>\n[1] 灯台の明かりが消えた。\n</day>"))
-        assertTrue(prompt.contains("<day date=\"3 November 2026\">\n[2] 新しい剣を手に入れた！"))   // a day begun in these lines has nothing told
-        assertTrue(prompt.contains("Tell that day whole, carrying on from it."))
-        // With no such day, the prompt is as it was.
-        val plain = Recapper.prompt("Quest", lines, null, "English", ZoneOffset.UTC)
-        assertFalse(plain.contains("<told>"))
-        assertFalse(plain.contains("carrying on"))
-
-        // The day carried on is kept however few of its lines came this time; another day still needs its twenty.
-        val answer = """{"arcs": [], "last": "x", "moments": [], "days": [
-            {"date": "2 November 2026", "title": "The lighthouse", "summary": "The light went out, and came back."},
-            {"date": "3 November 2026", "title": "Short", "summary": "Too little."}]}"""
-        assertEquals(
-            listOf(Recapper.Companion.DayText(LocalDate.of(2026, 11, 2), "The lighthouse", "The light went out, and came back.")),
-            Recapper.days(answer, lines, ZoneOffset.UTC, carried = setOf(LocalDate.of(2026, 11, 2))),
-        )
-        assertTrue(Recapper.days(answer, lines, ZoneOffset.UTC).isEmpty())
-    }
-
-    @Test
     fun aSceneIsToldFromTheLastLinesAndTheStoryNewestFirst() {
         val prompt = Recapper.scenePrompt("Quest", listOf("村の長老が待っている。", "橋を\n渡ろう。"), "English")
         assertTrue(prompt.contains("<lines>\n村の長老が待っている。\n橋を 渡ろう。\n</lines>"))   // a line stays one line
@@ -224,7 +199,7 @@ class AskTest {
     }
 
     @Test
-    fun aRecapFollowUpUsesRecapDiaryAndLinesWithoutSpoilers() {
+    fun aRecapFollowUpUsesRecapAndLinesWithoutSpoilers() {
         val saved = Recap(
             arcs = listOf(Arc("Letters", "2 November 2026", "3 November 2026", "Strange threatening letters arrived.")),
             last = "They found another letter in the desk.",
@@ -233,7 +208,6 @@ class AskTest {
             game = "Mystery",
             saved = saved,
             recapText = "In this scene they inspect the envelope.",
-            diaryDays = listOf(io.github.beesan.lfg.data.DiaryDay("g", LocalDate.of(2026, 11, 2).toEpochDay(), title = "First letter", summary = "Found a threat in the locker.")),
             lines = listOf("脅迫状が届いた。", "誰の仕業だ？"),
             question = "What are those threatening letters?",
             into = "English",
@@ -241,8 +215,6 @@ class AskTest {
         assertTrue(prompt.contains("<recap>"))
         assertTrue(prompt.contains("Strange threatening letters arrived."))
         assertTrue(prompt.contains("<current_recap>\nIn this scene they inspect the envelope.\n</current_recap>"))
-        assertTrue(prompt.contains("<diary>"))
-        assertTrue(prompt.contains("First letter: Found a threat in the locker."))
         assertTrue(prompt.contains("脅迫状が届いた。\n誰の仕業だ？\n"))
         assertTrue(prompt.trimEnd().endsWith("<question>\nWhat are those threatening letters?\n</question>"))
 

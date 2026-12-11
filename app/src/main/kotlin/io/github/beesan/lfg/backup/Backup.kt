@@ -25,9 +25,9 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /**
- * A backup is one zip: the database (lines, so the stats, notes, recaps,
+ * A backup is one zip: the database (lines, so the stats, recaps,
  * cards waiting for AnkiDroid), the settings (never the OpenRouter key,
- * which is kept apart), and, if wanted, the pictures of lines and notes.
+ * which is kept apart), and, if wanted, the pictures of lines.
  * Automatic backups go to a folder picked in Settings, the newest few kept;
  * each also writes [LINES_FILE], every line in the CSV GameSentenceMiner's
  * ExStatic import reads, so a sync app can carry it to a desktop.
@@ -38,8 +38,8 @@ object Backup {
     private const val DB = "lfg.db"
     private const val SETTINGS = "settings.xml"
 
-    /** The folders under the app's files that hold pictures: the screen's, each line's own, and notes'. */
-    private val PICTURES = listOf("frames", "crops", "notes")
+    /** The folders under the app's files that hold pictures: the screen's and each line's own. */
+    private val PICTURES = listOf("frames", "crops")
 
     /** The words the person knows, a list for each language ([io.github.beesan.lfg.KnownWords]): always carried, pictures or not. */
     private const val KNOWN = "known-words"

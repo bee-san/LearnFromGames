@@ -79,14 +79,14 @@ object SettingsIndex {
             setting("Sound volume", "How loud LFG's own sounds are", "audio loud quiet level sfx")
         },
         page(Page.BACKUP, "Backup", "Back up, restore, and back up on a schedule", "save copy move new device") {
-            setting("Back up now", "Lines, stats, the diary, recaps, waiting cards and settings, in one file", "backup save export")
+            setting("Back up now", "Lines, stats, recaps, waiting cards and settings, in one file", "backup save export")
             setting("Restore", "Replaces what's here with a backup", "import load")
             setting("Export lines", "A spreadsheet of every line: time, game, text and characters", "csv export excel sheet")
             setting("Lines file for GSM", "Keeps every line in a file GameSentenceMiner can import", "gamesentenceminer exstatic csv")
             setting("How often", "Automatic backup: off, daily or weekly", "auto schedule every day week")
             setting("Folder", "Where automatic backups go", "auto directory location cloud sync drive")
             setting("Keep", "Older automatic backups are deleted", "auto how many delete old last")
-            setting("Screenshots", "Backups with or without screenshots of lines and diary notes", "pictures images screenshots size include")
+            setting("Screenshots", "Backups with or without screenshots of lines", "pictures images screenshots size include")
         },
         page(Page.TRANSLATION, "Translation", "Translate and explain lines with your OpenRouter key", "ai llm translate") {
             setting("Translate", "When asked, or every line as it's read", "ai automatic auto explain")
@@ -96,9 +96,6 @@ object SettingsIndex {
             setting("Into", "The language translations, explanations, recaps and answers are in", "english target")
             setting("Lines before", "Sent with the line, so the answer knows who's speaking", "context history ai")
             setting("Test key", "Checks that your OpenRouter key works", "api ai check try test the key")
-        },
-        page(Page.DIARY_SETTINGS, "Diary", "When the model summarises each day you played", "journal ai") {
-            setting("Auto-summarise each day", "AI writes a title and short summary for each day you played", "write each day journal ai recap automatic summarise summarize")
         },
         page(Page.DICTIONARIES, "Dictionaries", "Add, order and remove dictionaries", "dictionary yomitan yomichan jmdict jitendex") {
             setting("Add dictionary…", "Add a dictionary from a file on this device", "import install zip")

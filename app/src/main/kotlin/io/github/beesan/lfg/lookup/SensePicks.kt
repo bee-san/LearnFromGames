@@ -35,7 +35,7 @@ object Linked {
 }
 
 object SensePicks {
-    /** The places that can be picked: meanings, not a word's written forms or the player's own notes. */
+    /** The places that can be picked: meanings, not a word's written forms. */
     fun choosable(entry: Entry): List<Int> {
         val meanings = entry.meanings.toSet()
         return entry.glossaries.indices.filter { entry.glossaries[it] in meanings }

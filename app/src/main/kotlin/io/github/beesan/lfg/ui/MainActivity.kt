@@ -14,8 +14,6 @@ import io.github.beesan.lfg.core.Palette
 import io.github.beesan.lfg.core.StatsPeriod
 import io.github.beesan.lfg.core.Updates
 import io.github.beesan.lfg.backup.Backup
-import android.content.ActivityNotFoundException
-import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -83,9 +81,6 @@ class MainActivity : ComponentActivity() {
             val games by model.games.collectAsStateWithLifecycle()
             val stats by model.stats.collectAsStateWithLifecycle()
             val lookup by model.lineLookup.state.collectAsStateWithLifecycle()
-            val diary by model.diary.state.collectAsStateWithLifecycle()
-            val draft by model.diary.draft.collectAsStateWithLifecycle()
-            val sharing by model.diary.sharing.collectAsStateWithLifecycle()
             val translation by model.translation.collectAsStateWithLifecycle()
             val explanation by model.explanation.collectAsStateWithLifecycle()
             val explained by model.explained.collectAsStateWithLifecycle()
@@ -161,14 +156,14 @@ class MainActivity : ComponentActivity() {
             var page by rememberSaveable { mutableStateOf(Page.HOME) }
             // Where a line was opened from, Home or Lines, so back returns there.
             var lineFrom by rememberSaveable { mutableStateOf(Page.HOME) }
-            // Pages with more than one way in (Goals from Home or Stats, Translation from Ask, Controls from the wheel,
-            // the diary's settings from the diary) go back the way they came.
+            // Pages with more than one way in (Goals from Home or Stats, Translation from Ask, Controls from the wheel)
+            // go back the way they came.
             var shownBefore by rememberSaveable { mutableStateOf(page) }
             var detour by rememberSaveable { mutableStateOf<Page?>(null) }
             var detourFrom by rememberSaveable { mutableStateOf<Page?>(null) }
             var goingBack by remember { mutableStateOf(false) }
             LaunchedEffect(page) {
-                if (!goingBack && page in setOf(Page.GOALS, Page.DIARY_SETTINGS, Page.TRANSLATION, Page.CONTROLS) && shownBefore != page) {
+                if (!goingBack && page in setOf(Page.GOALS, Page.TRANSLATION, Page.CONTROLS) && shownBefore != page) {
                     detour = page
                     detourFrom = shownBefore
                 }
@@ -178,14 +173,8 @@ class MainActivity : ComponentActivity() {
             // The game whose own stats page is open, and the period it opened on.
             var statsGame by rememberSaveable { mutableStateOf("") }
             var statsGamePeriod by rememberSaveable { mutableStateOf(StatsPeriod.DAYS_30) }
-            // Where an entry's writing page was opened from, so leaving it returns there.
-            var writeFrom by rememberSaveable { mutableStateOf(Page.DIARY) }
             // Where a visual novel's search was opened from, a game's card or Character names, so it returns there.
             var vnSearchFrom by rememberSaveable { mutableStateOf(Page.GAMES) }
-            val openDiary = {
-                model.diary.load()
-                page = Page.DIARY
-            }
             val saved = rememberSaveableStateHolder()
 
             val ankiPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -252,13 +241,8 @@ class MainActivity : ComponentActivity() {
                 if (page == Page.STATS) saved.removeState(Page.STATS)
                 page = when (page) {
                     Page.LINE -> lineFrom
-                    Page.LINES, Page.DIARY, Page.RECAP, Page.ASK, Page.STATS, Page.SETTINGS, Page.SEARCH -> Page.HOME
+                    Page.LINES, Page.RECAP, Page.ASK, Page.STATS, Page.SETTINGS, Page.SEARCH -> Page.HOME
                     Page.WHEEL_EDIT -> Page.WHEEL
-                    Page.DIARY_MONTH -> Page.DIARY
-                    Page.DIARY_DAY -> Page.DIARY_MONTH
-                    Page.DIARY_ENTRY -> Page.DIARY_DAY
-                    Page.DIARY_WRITE -> writeFrom
-                    Page.DIARY_SHARE -> Page.DIARY_ENTRY
                     Page.SOURCES -> Page.DICTIONARIES
                     Page.ANKI_FIELDS -> Page.ANKI
                     Page.VN_SEARCH -> vnSearchFrom
@@ -277,7 +261,7 @@ class MainActivity : ComponentActivity() {
                     model.lineLookup.backToWord()
                     return@BackHandler
                 }
-                if ((page == Page.LINE && askFromGame) || (page == Page.RECAP && recapFromGame) || (page == Page.ASK && gameAskFromGame) || (page == Page.DIARY_WRITE && noteFromGame)) finish() else back() }
+                if ((page == Page.LINE && askFromGame) || (page == Page.RECAP && recapFromGame) || (page == Page.ASK && gameAskFromGame)) finish() else back() }
 
             ClickSounds(prefs.buttonSounds) { Box(Modifier.fillMaxSize().background(Lfg.Bg).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
                 val frame = Modifier.widthIn(max = 980.dp).padding(horizontal = 24.dp, vertical = 20.dp)
@@ -347,7 +331,6 @@ class MainActivity : ComponentActivity() {
                             onLines = { page = Page.LINES },
                             onStats = { page = Page.STATS },
                             onGoals = { page = Page.GOALS },
-                            onDiary = openDiary,
                             onRecap = {
                                 model.openRecap()
                                 page = Page.RECAP
@@ -373,7 +356,6 @@ class MainActivity : ComponentActivity() {
                             },
                             onStats = { page = Page.STATS },
                             onSettings = { page = Page.SETTINGS },
-                            onDiary = openDiary,
                             onRecap = {
                                 model.openRecap()
                                 page = Page.RECAP
@@ -406,101 +388,6 @@ class MainActivity : ComponentActivity() {
                             onKey = { page = Page.TRANSLATION },
                             onBack = { if (recapFromGame) finish() else back() },
                         )
-                        page == Page.DIARY -> DiaryShelfScreen(
-                            state = diary,
-                            onBook = {
-                                model.diary.openBook(it)
-                                page = Page.DIARY_MONTH
-                            },
-                            onCalendar = {
-                                model.diary.openCalendar()
-                                page = Page.DIARY_MONTH
-                            },
-                            onSettings = { page = Page.DIARY_SETTINGS },
-                            onBack = ::back,
-                        )
-                        page == Page.DIARY_MONTH -> DiaryMonthScreen(
-                            state = diary,
-                            today = diaryToday(),
-                            onMonth = { model.diary.month(it.toLong()) },
-                            onOpen = {
-                                model.diary.openDay(it)
-                                page = Page.DIARY_DAY
-                            },
-                            onBack = ::back,
-                        )
-                        page == Page.DIARY_DAY -> diary.page.let { open ->
-                            if (open == null) {
-                                // The day is being read, or is not in the diary after all.
-                                if (diary.loaded) LaunchedEffect(Unit) { page = Page.DIARY }
-                            } else {
-                                DiaryDayScreen(
-                                    page = open,
-                                    today = diaryToday(),
-                                    before = model.diary.neighbour(-1),
-                                    after = model.diary.neighbour(1),
-                                    onStep = { by -> model.diary.neighbour(by)?.let(model.diary::openDay) },
-                                    onEntry = {
-                                        model.diary.openEntry(it.id)
-                                        page = Page.DIARY_ENTRY
-                                    },
-                                    onWrite = {
-                                        model.diary.write(open)
-                                        writeFrom = Page.DIARY_DAY
-                                        page = Page.DIARY_WRITE
-                                    },
-                                    onBack = ::back,
-                                )
-                            }
-                        }
-                        page == Page.DIARY_ENTRY -> diary.entry.let { entry ->
-                            if (entry == null) {
-                                if (diary.loaded) LaunchedEffect(Unit) { page = Page.DIARY_DAY }
-                            } else {
-                                DiaryEntryScreen(
-                                    entry = entry,
-                                    page = diary.page,
-                                    onShare = {
-                                        model.diary.share(entry)
-                                        page = Page.DIARY_SHARE
-                                    },
-                                    onEdit = {
-                                        model.diary.edit(entry)
-                                        writeFrom = Page.DIARY_ENTRY
-                                        page = Page.DIARY_WRITE
-                                    },
-                                    onBack = ::back,
-                                )
-                            }
-                        }
-                        page == Page.DIARY_WRITE -> DiaryWriteScreen(
-                            draft = draft,
-                            onPicture = model.diary::picture,
-                            onSave = { title, text ->
-                                // Once it is kept: the entry's page has nothing to show before, and leaving ends the saving.
-                                model.diary.save(title, text) { if (noteFromGame) finish() else page = Page.DIARY_ENTRY }
-                            },
-                            onShare = { title, text ->
-                                // Saved first, then shared: there is one entry, not a saved one and a shared one.
-                                model.diary.save(title, text) {
-                                    model.diary.state.value.entry?.let(model.diary::share)
-                                    page = Page.DIARY_SHARE
-                                }
-                            },
-                            onCancel = { if (noteFromGame) finish() else back() },
-                        )
-                        page == Page.DIARY_SHARE -> diary.entry?.let { entry ->
-                            DiaryShareScreen(
-                                entry = entry,
-                                picture = entry.picturePath?.takeIf { java.io.File(it).isFile } ?: diary.page?.picture,
-                                sharing = sharing,
-                                prefs = prefs,
-                                onTranslate = model.diary::translate,
-                                onShare = { choice -> shareEntry(entry, entry.picturePath?.takeIf { java.io.File(it).isFile } ?: diary.page?.picture, shareWords(entry, sharing, choice)) },
-                                onBack = ::back,
-                            )
-                        }
-                        page == Page.DIARY_SETTINGS -> DiarySettingsScreen(prefs, model::updatePrefs, ::back)
                         page == Page.LINE -> LineLookupScreen(
                             state = lookup,
                             styles = styles,
@@ -510,8 +397,6 @@ class MainActivity : ComponentActivity() {
                                 when (link) {
                                     EntryLink.CARD -> model.lineLookup.addCard(index)
                                     EntryLink.AUDIO -> model.lineLookup.playAudio(index)
-                                    // Notes on words are put away for now (data/Notes.kt).
-                                    EntryLink.NOTE -> Unit
                                     EntryLink.KANJI -> model.lineLookup.lookUpKanji(index)
                                     EntryLink.BACK -> model.lineLookup.backToWord()
                                     EntryLink.SENSE -> model.lineLookup.pickSense(index)
@@ -535,7 +420,7 @@ class MainActivity : ComponentActivity() {
                                 onCard = { model.lineLookup.addCard() },
                                 onAudio = { model.lineLookup.playAudio() },
                                 // X goes through the headword's kanji and the words its entry points at, as over a game.
-                                onNote = { model.lineLookup.stepKanji() },
+                                onKanji = { model.lineLookup.stepKanji() },
                                 onEntry = { next -> if (next) model.lineLookup.nextEntry() else model.lineLookup.previousEntry() },
                                 onUpdate = { model.lineLookup.updateCard() },
                             ),
@@ -882,7 +767,7 @@ class MainActivity : ComponentActivity() {
         }
         // The LFG button is the service's: on these pages Android would take it (L3, R3, Start) for a press of
         // whatever button has the pad's focus, and open the Play Store or answer a question for the player.
-        // Only the buttons Android turns into such a press: L1, R1, L2 and R2 step through entries and diary days here.
+        // Only the buttons Android turns into such a press: L1, R1, L2 and R2 step through entries here.
         val (first, second) = io.github.beesan.lfg.core.Shortcut.keys(model.prefs.value.shortcut)
         val pressing = setOf(
             android.view.KeyEvent.KEYCODE_BUTTON_THUMBL, android.view.KeyEvent.KEYCODE_BUTTON_THUMBR,
@@ -900,9 +785,6 @@ class MainActivity : ComponentActivity() {
         if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) toSecondScreen()
         take(intent)
     }
-
-    /** The diary entry's page was opened from over a game: saving or leaving it goes back to the game's lines. */
-    internal var noteFromGame = false
 
     /** A line's page was opened from over a game to write a question on: leaving it goes back to the game's lines. */
     internal var askFromGame by mutableStateOf(false)
@@ -927,12 +809,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_STATS = "io.github.beesan.lfg.action.STATS"
 
-        /** A diary entry written from over a game: [EXTRA_LINE] is the line's id, and [EXTRA_GAME] the game's, for a note on no kept line. */
-        const val ACTION_NOTE = "io.github.beesan.lfg.action.NOTE"
-        /** A day of the diary, opened from its widget: [EXTRA_GAME] is the game's id, [EXTRA_DAY] the day, in days since 1970. */
-        const val ACTION_DIARY_DAY = "io.github.beesan.lfg.action.DIARY_DAY"
         const val EXTRA_GAME = "game"
-        const val EXTRA_DAY = "day"
         /** A question to be written about an explained line, from over a game: [EXTRA_LINE] is the line's id. */
         const val ACTION_ASK_LINE = "io.github.beesan.lfg.action.ASK_LINE"
         const val EXTRA_LINE = "line"
@@ -951,7 +828,6 @@ class MainActivity : ComponentActivity() {
         const val PAGE_NAMES = "names"
         const val PAGE_SEARCH = "search"
         const val PAGE_SETTINGS = "settings"
-        const val PAGE_DIARY = "diary"
         internal const val EXTRA_MOVED = "moved"
     }
 }

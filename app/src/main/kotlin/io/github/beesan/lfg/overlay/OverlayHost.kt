@@ -28,8 +28,6 @@ import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.core.WheelSet
 import io.github.beesan.lfg.core.WheelSlice
 import io.github.beesan.lfg.data.GameLine
-import io.github.beesan.lfg.data.Note
-import io.github.beesan.lfg.dict.Entry
 import io.github.beesan.lfg.dict.EntryHtml
 import io.github.beesan.lfg.lookup.LookupController
 import io.github.beesan.lfg.lookup.LookupLine
@@ -102,12 +100,6 @@ class OverlayHost(
     private val tapOn: (displayId: Int, x: Int, y: Int) -> Unit,
     internal val styles: () -> List<EntryHtml.Style>,
     internal val media: (dictionary: String, path: String) -> ByteArray?,
-    /**
-     * A note written over the game: on a word (its line and entry), on a line
-     * alone, or on the game as it is now (neither). Then the text, and whether
-     * to keep the picture.
-     */
-    internal val onSaveNote: (LookupLine?, Entry?, String, Boolean) -> Unit,
     /** The wheel of the game in front, as it was made in Settings › Wheel. */
     internal val wheels: () -> WheelSet,
     /** A tile picked on the wheel that the service does, with the line the wheel acts on. */
@@ -214,17 +206,6 @@ class OverlayHost(
 
     /** When LFG was pressed: the lines' screen is out of the way at once, before the app's page is seen in front. */
     internal var appOpenedAt = 0L
-
-    /** This game's notes show among its lines. */
-    internal var notes: List<Note> = emptyList()
-
-    /**
-     * What a note is being written on, while the note editor shows: a word of a line, a line alone, or the game
-     * as it is now. [gameId] is the game it is about, which a note on no kept line has no line to say.
-     */
-    internal class Noting(val line: LookupLine?, val entry: Entry?, val gameId: String? = line?.gameId)
-
-    internal var noting: Noting? = null
 
     /** What was asked about a line on the lines' screen: the answer, that it is being asked for, or what went wrong. */
     internal class Answer(val text: String? = null, val busy: Boolean = false, val error: String? = null, val partial: String? = null) {
@@ -343,7 +324,6 @@ class OverlayHost(
         swapConfirm = { prefs().swapConfirm },
         stickWords = { prefs().stickWords },
         onClose = { controller.exitControllerMode() },
-        onNote = { startNote(state.entryIndex) },
         onScroll = { dy -> panelView?.entries?.scrollBy(dy); popupView?.entry?.scrollBy(0, dy) },
         // An ordinary app has no dialogue box: its regions are read when asked, from the read button.
         onBox = { if (gameInFront && !asking) onPickBox(true, false, 1, false) },
@@ -437,10 +417,10 @@ class OverlayHost(
 
     /** Whether the wheel can open now: over a game, with nothing else being drawn or written on it. */
     val canOpenWheel: Boolean
-        get() = gameInFront && (!asking || askingGame) && gameDisplay != Display.INVALID_DISPLAY && picker == null && noting == null && vnAsk == null
+        get() = gameInFront && (!asking || askingGame) && gameDisplay != Display.INVALID_DISPLAY && picker == null && vnAsk == null
 
     /** Whether something is being written in a window of ours over the game, with the keyboard up for it. */
-    val typing: Boolean get() = noting != null || (cardFor != null && cardTyping())
+    val typing: Boolean get() = cardFor != null && cardTyping()
 
     internal fun focusView(): OverlayFocusView? = focus?.view as? OverlayFocusView
 
@@ -503,7 +483,7 @@ class OverlayHost(
             apply()
         }
 
-        /** Focusable while a note is written in it, so the keyboard can come up; never otherwise. */
+        /** Focusable while something is written in it, so the keyboard can come up; never otherwise. */
         fun setFocusable(on: Boolean) {
             val next = if (on) baseFlags and LayoutParams.FLAG_NOT_FOCUSABLE.inv() else baseFlags
             if (next == flags) return
@@ -587,15 +567,13 @@ class OverlayHost(
         handler.postDelayed(check, OUTSIDE_WAIT_MS)
     }
 
-    private fun pickedByTouch() = state.selected && !state.controllerMode && noting == null
+    private fun pickedByTouch() = state.selected && !state.controllerMode
 
     /** The system went light or dark: everything on screen takes the other colours now, not at the next line. */
     fun onSystemTheme() = render()
 
     fun onState(next: LookupState) {
         val wasController = state.controllerMode
-        // Another word, or none: a note half written on the last word is let go. A note on a line or the game stays.
-        noting?.let { written -> if (written.entry != null && (!next.selected || next.selectedLine?.lineId != written.line?.lineId)) endNote() }
         // The cursor is on the game's own text, so its entry is over the game.
         if (next.controllerMode && !wasController) pickedOnPanel = false
         val entered = next.controllerMode && !wasController
@@ -621,12 +599,6 @@ class OverlayHost(
         ownApp = displays
         render()
         if (left) bringController()
-    }
-
-    /** Every note, newest first; the lines' screen shows the current game's among its lines. */
-    fun onNotes(all: List<Note>) {
-        notes = all
-        panelView?.refresh()
     }
 
     /** Today's time, characters and cards, as the widget's rings count them: the wheel says them in its corner. */
@@ -706,8 +678,6 @@ class OverlayHost(
         if (Lfg.palette != palette) Lfg.palette = palette
         if (palette != Ink.palette) {
             Ink.palette = palette
-            noting = null
-            if (cardFor == WheelAction.NOTE) cardFor = null
             (marks + listOfNotNull(popup, shade, panel, card)).forEach { it.remove() }
             marks.clear()
             popup = null
@@ -781,10 +751,10 @@ class OverlayHost(
 
         // Lookup mode: a window that can take focus, and so the controller. It is also up for a
         // moment whenever the controller has to be brought back to the game's screen. The wheel, its
-        // card and a box drawn from the wheel hold the controller too, but not while a note or a
+        // card and a box drawn from the wheel hold the controller too, but not while a
         // question is written: the card takes the focus then, for the keyboard.
         val padOurs = wheelOpen || (cardFor != null && !cardTyping()) || pickerPad || vnShown()
-        val holding = (state.controllerMode || padOurs) && gameInFront && noting == null
+        val holding = (state.controllerMode || padOurs) && gameInFront
         if (holding || bringing) {
             // Over a game it covers the whole screen, seen through: a tap that misses the words and the entry
             // lands on it and not on the game, and nothing but our own windows is left to take the buttons.
@@ -1159,7 +1129,7 @@ class OverlayHost(
         if (cardFor == WheelAction.ASK) render()
     }
 
-    /** One of the app's pages, on the screen the lines are on: Stats, Names, Search, Settings or the diary, from the wheel. */
+    /** One of the app's pages, on the screen the lines are on: Stats, Names, Search or Settings, from the wheel. */
     fun openPage(page: String, gameId: String?) = openApp(
         Intent(MainActivity.ACTION_OPEN)
             .putExtra(MainActivity.EXTRA_PAGE, page)

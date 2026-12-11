@@ -70,7 +70,7 @@ object Diagnostics {
         line(
             "Storage",
             "${mb(usage.total)} MB: screens ${mb(usage.screens)} (${usage.screenCount}, ${usage.keptScreens} kept for good), " +
-                "crops ${mb(usage.crops)}, cards ${mb(usage.cards)}, notes ${mb(usage.notes)}, dictionaries ${mb(usage.dictionaries)}, " +
+                "crops ${mb(usage.crops)}, cards ${mb(usage.cards)}, dictionaries ${mb(usage.dictionaries)}, " +
                 "text recognition ${mb(usage.reader)}, database ${mb(usage.database)}",
         )
         line("Free space", "${mb(app.filesDir.usableSpace)} MB")

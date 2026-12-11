@@ -2,6 +2,16 @@
 package io.github.beesan.lfg.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Image
+import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -211,3 +221,32 @@ private fun RecapTalk(state: MainViewModel.RecapState, onAsk: (String) -> Unit, 
 @Composable
 private fun Heading(text: String) =
     Text(text, color = Lfg.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+
+/** A picture as read from [path] at [width]: [bitmap] is null when the file is gone. */
+private class DecodedPicture(val path: String, val width: Int, val bitmap: ImageBitmap?)
+
+/**
+ * A picture from a file, decoded near the size it shows at, off the main thread: a recap shows several at once. It keeps its room until it is in, and is nothing when the file is gone.
+ */
+@Composable
+fun Picture(path: String, modifier: Modifier = Modifier, width: Int = 960) {
+    val decoded by produceState<DecodedPicture?>(null, path, width) {
+        value = DecodedPicture(path, width, withContext(Dispatchers.IO) { decodeSmall(path, width)?.asImageBitmap() })
+    }
+    // A picture read before is not shown in this one's place: until this one is in, its room is empty.
+    val shown = decoded?.takeIf { it.path == path && it.width == width }
+    if (shown == null) {
+        Box(modifier)
+        return
+    }
+    shown.bitmap?.let { Image(it, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop) }
+}
+
+private fun decodeSmall(path: String, width: Int): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= width) sample *= 2
+    return BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+}

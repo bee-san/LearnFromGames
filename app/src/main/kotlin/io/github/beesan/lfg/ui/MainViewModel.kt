@@ -37,7 +37,6 @@ import io.github.beesan.lfg.core.SearchHistory
 import io.github.beesan.lfg.data.Game
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.data.LineStore
-import io.github.beesan.lfg.data.Note
 import io.github.beesan.lfg.data.PictureKeeper
 import io.github.beesan.lfg.Diagnostics
 import io.github.beesan.lfg.dict.DictState
@@ -177,7 +176,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsState())
 
     /** Lookup in a stored line, for a card made after the session, or in a word typed on Search. */
-    val lineLookup = LookupController(viewModelScope, { text, gameId -> app.dictionaries.lookup(text, app.characterNames.vnFor(gameId)) }, app.cards, app.anki, app.lines, app.wordAudio, decorate = { app.notes.withNotes(it) },
+    val lineLookup = LookupController(viewModelScope, { text, gameId -> app.dictionaries.lookup(text, app.characterNames.vnFor(gameId)) }, app.cards, app.anki, app.lines, app.wordAudio,
         prepare = ::searchLine, selection = { app.settings.prefs.value.picking },
         lookupKanji = { app.dictionaries.lookupKanji(it, app.settings.prefs.value.kanjiDictionary) },
         // A card that fails from a page is heard as over a game; the page's own buttons already click.
@@ -566,10 +565,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val game = app.lines.gameFor("${app.packageName}.search", "Search", app = true)
         line.copy(lineId = app.lines.saveLine(game, line.text, LineStore.SOURCE_SELECTION).id, gameName = game.title, gameId = game.id)
     }
-
-    // ── diary ────────────────────────────────────────────────────────────────
-
-    val diary = DiaryModel(app, viewModelScope) { lines.value.firstOrNull() }
 
     // ── dictionaries ─────────────────────────────────────────────────────────
 

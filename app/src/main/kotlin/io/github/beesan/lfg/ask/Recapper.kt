@@ -5,8 +5,6 @@ import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.ask.OpenRouter.text
 import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.ReadingStats
-import io.github.beesan.lfg.data.Diary
-import io.github.beesan.lfg.data.DiaryDay
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.data.LfgDatabase
 import io.github.beesan.lfg.data.RecapRow
@@ -51,8 +49,6 @@ class Recapper(
     private val db: LfgDatabase,
     private val prefs: () -> Prefs,
     private val zone: ZoneId = ZoneId.systemDefault(),
-    /** Where each day's title and sentences go: the same answer tells them, so the diary costs no request of its own. */
-    private val diary: Diary? = null,
     /** The characters the lines name, for the prompt. */
     private val extra: PromptContext = PromptContext.None,
 ) {
@@ -71,9 +67,8 @@ class Recapper(
         if (fresh.isEmpty()) return@withLock row ?: throw OpenRouter.Failure("Nothing has been read in this game yet.")
         for (piece in fresh.chunked(CHUNK)) {
             val earlier = row?.let { Json.decodeFromString<Recap>(it.json) }
-            val told = told(gameId, all, at, piece)
             val answer = OpenRouter.ask(
-                p.openRouterKey, p.model, system(p.learning), prompt(gameName, piece, earlier, p.translateInto, zone, p.learning, told),
+                p.openRouterKey, p.model, system(p.learning), prompt(gameName, piece, earlier, p.translateInto, zone, p.learning),
             )
             val recap = parse(answer, piece, earlier)
             row = RecapRow(
@@ -81,24 +76,9 @@ class Recapper(
                 lineCount = (row?.lineCount ?: 0) + piece.size, model = p.model, createdAt = System.currentTimeMillis(),
             )
             db.recaps().insert(row)
-            for (day in days(answer, piece, zone, told.mapTo(HashSet()) { it.day })) diary?.write(gameId, day.day, day.title, day.summary, p.model)
             at += piece.size
         }
         row!!
-    }
-
-    /**
-     * What the diary already says of the day [piece] starts on, when that day began before it ([at] is where the piece
-     * starts in [all]): the answer then tells the whole day, carried on from that, and not only the part in [piece].
-     */
-    private suspend fun told(gameId: String, all: List<GameLine>, at: Int, piece: List<GameLine>): List<DayText> {
-        // The lines are in the order read, so only the piece's first day can have begun before it.
-        val first = ReadingStats.dayOf(piece.first().timestamp, zone)
-        val before = all.getOrNull(at - 1) ?: return emptyList()
-        if (ReadingStats.dayOf(before.timestamp, zone) != first) return emptyList()
-        val kept = db.diary().of(gameId, first.toEpochDay()) ?: return emptyList()
-        if (kept.title.isBlank() && kept.summary.isBlank()) return emptyList()
-        return listOf(DayText(first, kept.title, kept.summary))
     }
 
     /** Questions asked about a game's recap, their answers, and the questions offered next. */
@@ -121,7 +101,7 @@ class Recapper(
     }
 
     /**
-     * Answers [question] about [gameId]'s recap or story so far, using only the recap, diary notes,
+     * Answers [question] about [gameId]'s recap or story so far, using only the recap
      * and lines the player has read (never spoiling past them). [recapText] is any recap text currently
      * shown (such as the current scene); [onText] receives the streamed answer without follow-up chips.
      */
@@ -142,12 +122,11 @@ class Recapper(
         if (all.isEmpty() && saved == null && recapText.isNullOrBlank()) {
             throw OpenRouter.Failure("Nothing has been read in this game yet.")
         }
-        val diaryDays = db.diary().all().filter { it.gameId == gameId && (it.title.isNotBlank() || it.summary.isNotBlank()) }.sortedBy { it.day }
         val language = all.lastOrNull()?.language?.let(Language::orJapanese) ?: p.learning
         val lines = askLines(all, asked, so.turns)
         val firstQuestion = so.turns.firstOrNull()?.question ?: asked
         val prompt = askPrompt(
-            gameName, saved, recapText, diaryDays, lines, firstQuestion, p.translateInto, language, extra.cast(gameId, lines),
+            gameName, saved, recapText, lines, firstQuestion, p.translateInto, language, extra.cast(gameId, lines),
         )
         val body = OpenRouter.body(p.model, askSystem(p.translateInto, language), prompt, talk = askTalk(so, asked))
         val (text, next) = Explainer.split(
@@ -234,33 +213,20 @@ class Recapper(
         }
         private val DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
 
-        /**
-         * The prompt for the lines read since [earlier]: each day's lines, numbered across all of them. A day that began
-         * before these lines and is in the diary already ([told]) carries what was written of it, so it is told whole.
-         */
+        /** The prompt for the lines read since [earlier]: each day's lines, numbered across all of them. */
         fun prompt(
             game: String, lines: List<GameLine>, earlier: Recap?, into: String, zone: ZoneId, language: Language = Language.JAPANESE,
-            told: List<DayText> = emptyList(),
         ): String = buildString {
             append("I’m playing ").append(game.ifBlank { "a game" }).append(", ").append(language.aGame)
             append(". Here is its ").append(language.title).append(" text as I read it, ")
             append("by day, each line numbered:\n")
             var day = ""
-            var carried = false
             lines.forEachIndexed { i, line ->
                 val date = ReadingStats.dayOf(line.timestamp, zone)
                 val d = date.format(DAY)
                 if (d != day) {
                     if (day.isNotEmpty()) append("</day>\n")
                     append("<day date=\"").append(d).append("\">\n")
-                    // Its start went with an earlier answer: what was written of it then comes first.
-                    told.firstOrNull { it.day == date }?.let { so ->
-                        append("<told>\n")
-                        if (so.title.isNotBlank()) append("title: ").append(so.title.replace('\n', ' ')).append('\n')
-                        if (so.summary.isNotBlank()) append("summary: ").append(so.summary.replace('\n', ' ')).append('\n')
-                        append("</told>\n")
-                        carried = true
-                    }
                     day = d
                 }
                 append('[').append(i + 1).append("] ").append(line.lineText.replace('\n', ' ')).append('\n')
@@ -276,10 +242,7 @@ class Recapper(
             append("{\"arcs\": [{\"title\": \"a few words\", \"from\": \"the first day's date\", \"to\": \"the last day's date\", ")
             append("\"summary\": \"two or three sentences\"}], ")
             append("\"last\": \"what happened on the last day above, three or four sentences, ending where I stopped\", ")
-            append("\"moments\": [{\"line\": the number of a line above, \"caption\": \"what is happening at it, a few words\"}], ")
-            append("\"days\": [{\"date\": \"a day's date, as above\", \"title\": \"a few words\", \"summary\": \"what happened that day, two or three sentences\"}]}\n")
-            append("Give one of \"days\" for each day above, as a diary would tell it. ")
-            if (carried) append("A day with <told> began before these lines: <told> is what you wrote of it then. Tell that day whole, carrying on from it. ")
+            append("\"moments\": [{\"line\": the number of a line above, \"caption\": \"what is happening at it, a few words\"}]}\n")
             append("Arcs are the whole story so far, oldest first, at most five. Choose three or four moments that matter to the story")
             if (earlier != null) {
                 append(": from the lines above, or keep an earlier one by giving its place in the earlier list, counting from 1, as \"earlier\" instead of \"line\"")
@@ -307,29 +270,6 @@ class Recapper(
             if (arcs.isEmpty() && json.text("last").isBlank()) throw OpenRouter.Failure("Couldn't read the model's response. Try again.")
             return Recap(arcs, json.text("last"), moments)
         }
-
-        /** What the model wrote of one day. */
-        data class DayText(val day: java.time.LocalDate, val title: String, val summary: String)
-
-        /**
-         * The days told in [answer], of those [lines] were read on. A day of
-         * fewer than [DAY_LINES] of them is left out: too little happened, or
-         * the rest of it went with an earlier answer. A day [carried] on from
-         * what was written of its start is kept whatever its count: it is told whole.
-         */
-        fun days(answer: String, lines: List<GameLine>, zone: ZoneId, carried: Set<java.time.LocalDate> = emptySet()): List<DayText> {
-            val read = lines.groupingBy { ReadingStats.dayOf(it.timestamp, zone) }.eachCount()
-            val json = runCatching { OpenRouter.jsonIn(answer) }.getOrNull() ?: return emptyList()
-            return (json["days"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { d ->
-                val day = runCatching { java.time.LocalDate.parse(d.text("date").trim(), DAY) }.getOrNull() ?: return@mapNotNull null
-                val count = read[day] ?: 0
-                if (count == 0 || (count < DAY_LINES && day !in carried) || (d.text("title").isBlank() && d.text("summary").isBlank())) return@mapNotNull null
-                DayText(day, d.text("title").trim(), d.text("summary").trim())
-            }
-        }
-
-        /** Lines a day needs before the diary tells it. */
-        const val DAY_LINES = 20
 
         /**
          * The screen while it is kept, which then stays for good (data/PictureKeeper.kt), so a
@@ -397,7 +337,7 @@ class Recapper(
         fun askSystem(into: String, language: Language = Language.JAPANESE) =
             "You are helping someone playing ${language.aGame}, and learning ${language.title}, understand what has happened " +
                 "so far, in $into. Answer their question about the recap, plot, characters or events in plain text, no Markdown, " +
-                "using only the recap, diary notes and lines they have read: never spoil anything past those lines or use outside " +
+                "using only the recap and lines they have read: never spoil anything past those lines or use outside " +
                 "knowledge of the game. When the lines show the answer, explain clearly in a few sentences and briefly quote the " +
                 "relevant ${language.title} line with its meaning if it helps. If what they ask about hasn't been explained yet " +
                 "in the lines provided, say plainly that it hasn't been revealed yet rather than guessing. No greeting, and do not " +
@@ -405,12 +345,11 @@ class Recapper(
                 "short follow-up questions in $into, one a line with no numbering, that the player might ask next about the story " +
                 "so far, none of them asked already. Each under eight words."
 
-        /** The recap, any earlier diary summaries, the lines read, any cast, and the player's question. */
+        /** The recap, the lines read, any cast, and the player's question. */
         fun askPrompt(
             game: String,
             saved: Recap?,
             recapText: String?,
-            diaryDays: List<DiaryDay>,
             lines: List<String>,
             question: String,
             into: String,
@@ -430,16 +369,6 @@ class Recapper(
             val shown = recapText?.trim().orEmpty()
             if (shown.isNotBlank() && (saved == null || (shown != saved.last.trim() && shown != storyText(saved).trim()))) {
                 append("\n\nThe recap I'm looking at right now:\n<current_recap>\n").append(shown).append("\n</current_recap>")
-            }
-            if (diaryDays.isNotEmpty()) {
-                append("\n\nEarlier diary summaries by day:\n<diary>\n")
-                for (d in diaryDays) {
-                    val date = java.time.LocalDate.ofEpochDay(d.day).format(DAY)
-                    append(date).append(" — ")
-                    if (d.title.isNotBlank()) append(d.title).append(": ")
-                    append(d.summary.replace('\n', ' ')).append('\n')
-                }
-                append("</diary>")
             }
             if (lines.isNotEmpty()) {
                 append("\n\nLines I have read in the game, oldest first (do not spoil past these):\n<lines>\n")

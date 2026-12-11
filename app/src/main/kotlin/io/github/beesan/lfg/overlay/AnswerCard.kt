@@ -61,16 +61,14 @@ internal class CardContent(
 /**
  * What a slice of the wheel opens, in a card over the game: a translation or
  * an explanation under the line it is about, a recap and its three choices, a
- * question and its answer, the game's last lines, or a note being written.
- * It only shows what [OverlayHost] gives it ([show], [showNote]).
+ * question and its answer, or the game's last lines.
+ * It only shows what [OverlayHost] gives it ([show]).
  */
 @SuppressLint("ViewConstructor")
 internal class AnswerCard(
     context: Context,
     private val onClose: () -> Unit,
     private val onAsk: (String) -> Unit,
-    onSaveNote: (text: String, keepPicture: Boolean) -> Unit,
-    onNoteBack: () -> Unit,
 ) : LinearLayout(context) {
     private val pad = context.dp(16f)
     private val title = context.label(12f, Ink.DIM, bold = true)
@@ -89,13 +87,9 @@ internal class AnswerCard(
     private val asks = LinearLayout(context)
     private var shownKey = ""
     private var shownTurns = 0
-    private val note = NoteEditor(context, onSaveNote, onNoteBack)
     private val hints = context.keyHints("")
     private val close = context.pill("Close", primary = false, sizeSp = 12.5f) { onClose() }
     private var closable = true
-
-    /** Whether the note editor is up in place of the rest. */
-    val writing: Boolean get() = note.visibility == VISIBLE
 
     init {
         orientation = VERTICAL
@@ -164,8 +158,6 @@ internal class AnswerCard(
         scroll.isVerticalScrollBarEnabled = false
         scroll.addView(content)
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        note.visibility = GONE
-        addView(note, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         prompt.setPadding(pad, context.dp(8f), pad, 0)
         addView(prompt)
         asks.orientation = VERTICAL
@@ -176,7 +168,6 @@ internal class AnswerCard(
     }
 
     fun show(next: CardContent) {
-        note.visibility = GONE
         scroll.visibility = VISIBLE
         bar.visibility = VISIBLE
         title.text = next.title.uppercase()
@@ -289,15 +280,6 @@ internal class AnswerCard(
         setOnClickListener { a.onPress() }
     }
 
-    /** The note editor in place of the rest, ready to write in. */
-    fun showNote(heading: String) {
-        bar.visibility = GONE
-        scroll.visibility = GONE
-        hints.visibility = GONE
-        note.visibility = VISIBLE
-        note.open(heading)
-    }
-
     private fun row(r: CardRow): View = LinearLayout(context).apply {
         orientation = HORIZONTAL
         setPadding(context.dp(6f), context.dp(7f), context.dp(6f), context.dp(7f))
@@ -354,7 +336,7 @@ internal class AnswerCard(
 
     /**
      * The window with focus decides whether the system bars show. A game hides them, and one that shows
-     * them for long is taken for an ordinary app: the card, with focus while a note or a question is
+     * them for long is taken for an ordinary app: the card, with focus while a question is
      * written, would then be put away under the player's fingers.
      */
     private fun hideBars() {
@@ -376,8 +358,7 @@ internal class AnswerCard(
     private fun slideStarts(event: MotionEvent): Boolean {
         val dx = event.rawX - downX
         val dy = event.rawY - downY
-        // Not a note: a slip of the finger must not throw away what was written.
-        return !writing && closable && dx > slop && dx > abs(dy) * 1.5f
+        return closable && dx > slop && dx > abs(dy) * 1.5f
     }
 
     private fun track(event: MotionEvent) {

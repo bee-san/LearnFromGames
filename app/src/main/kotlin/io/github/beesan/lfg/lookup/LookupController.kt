@@ -126,8 +126,6 @@ class LookupController(
     private val anki: AnkiBridge,
     private val store: LineStore,
     private val audio: WordAudio? = null,
-    /** Adds to a lookup's entries before they show: the user's notes on each word. */
-    private val decorate: suspend (List<Entry>) -> List<Entry> = { it },
     /**
      * Gives a line not kept in the store a row and a picture, the moment a
      * card is made from it: lines from apps are kept only when asked, and a
@@ -347,7 +345,7 @@ class LookupController(
         landed = false
         pending = Spot(target, line, at)
         selecting = scope.launch {
-            val entries = decorate(io.github.beesan.lfg.core.Perf.measure("lookup") { lookup(target.text.substring(index), target.gameId) })
+            val entries = io.github.beesan.lfg.core.Perf.measure("lookup") { lookup(target.text.substring(index), target.gameId) }
             val first = entries.firstOrNull()
             val character = (index + Character.charCount(target.text.codePointAt(index))).coerceAtMost(target.text.length)
             // A word no dictionary has is still one word: marked whole, and stepped over whole.
@@ -472,7 +470,7 @@ class LookupController(
         // A word on its way is let go for the one the link points at.
         pending = null
         selecting = scope.launch {
-            val entries = Linked.whole(decorate(lookup(word, line.gameId)))
+            val entries = Linked.whole(lookup(word, line.gameId))
             val shown = _state.value
             if (shown.line != before.line || shown.spanStart != before.spanStart || shown.selectedLine?.text != line.text) return@launch
             if (entries.isEmpty()) {

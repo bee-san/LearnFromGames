@@ -30,8 +30,6 @@ class ControllerInput(
     private val swapConfirm: () -> Boolean,
     private val stickWords: () -> Boolean,
     private val onClose: () -> Unit,
-    /** X: a note on the word shown. */
-    private val onNote: () -> Unit,
     private val onScroll: (Int) -> Unit,
     /** Select: the game's dialogue box is to be drawn. */
     private val onBox: () -> Unit,
@@ -109,11 +107,8 @@ class ControllerInput(
             }
             // On release, and not when the two were the shortcut being pressed.
             KeyEvent.KEYCODE_BUTTON_Y -> if (!down && !chordActive()) controller.playAudio()
-            // On release: the note's field then takes the controller's keys, and must not get this one's up.
-            // Without word notes, X steps through the headword's kanji and then the words its entry points at, as a tap on one does.
-            KeyEvent.KEYCODE_BUTTON_X -> if (!down && !chordActive()) {
-                if (io.github.beesan.lfg.data.Notes.WORD_NOTES) onNote() else controller.stepKanji()
-            }
+            // X steps through the headword's kanji and then the words its entry points at, as a tap on one does.
+            KeyEvent.KEYCODE_BUTTON_X -> if (!down && !chordActive()) controller.stepKanji()
             // On release, and not when it was the shortcut being pressed with Start.
             KeyEvent.KEYCODE_BUTTON_SELECT -> if (!down && !chordActive()) onBox()
             // The card the word already has takes this line; nothing for a word with none. On release, as Select.

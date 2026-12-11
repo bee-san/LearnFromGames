@@ -77,14 +77,9 @@ data class Entry(
 
     /**
      * The glossaries that are meanings. JMdict also lists an entry's written
-     * forms as one, tagged `forms`; the user's own notes are not meanings either.
+     * forms as one, tagged `forms`.
      */
-    val meanings: List<Glossary> get() = glossaries.filter { "forms" !in it.definitionTags.split(' ') && it.dictionary != MY_NOTES }
+    val meanings: List<Glossary> get() = glossaries.filter { "forms" !in it.definitionTags.split(' ') }
 
     val sources: List<String> get() = glossaries.map { it.dictionary }.distinct()
-
-    companion object {
-        /** The dictionary a word's notes show as, first in its entry. */
-        const val MY_NOTES = "My notes"
-    }
 }

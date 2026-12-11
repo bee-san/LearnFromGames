@@ -65,7 +65,7 @@ fun BackupScreen(
         Card("Export lines", "A spreadsheet of every line") { LfgButton("Export…", onExport) }
     }
     Group("Included in backups") {
-        Card("Screenshots", "Of lines and diary notes · manual and automatic") {
+        Card("Screenshots", "Of lines · manual and automatic") {
             Choice(listOf("in" to "Include", "out" to "Leave out"), if (prefs.backupPictures) "in" else "out") { v -> onChange { it.copy(backupPictures = v == "in") } }
         }
     }
@@ -170,7 +170,7 @@ fun StorageScreen(
         Group("Space used") {
             Card("Screenshots", "${formatSize(usage.screens)} · ${usage.screenCount} screenshots, ${usage.keptScreens} kept")
             Card("Line crops", formatSize(usage.crops))
-            Card("Cards and notes", formatSize(usage.cards + usage.notes))
+            Card("Cards", formatSize(usage.cards))
             Card("Dictionaries", formatSize(usage.dictionaries))
             Card("Text recognition", formatSize(usage.reader))
             Card("Lines and stats", formatSize(usage.database))

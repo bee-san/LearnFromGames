@@ -15,7 +15,7 @@ import kotlin.math.atan2
 
 /** The headings the tiles are listed under where a wheel is edited. */
 enum class WheelGroup(val label: String) {
-    WHEELS("Wheels"), READ("Read"), AI("AI"), CARDS("Cards and sound"), DIARY("Diary"), LFG("LFG")
+    WHEELS("Wheels"), READ("Read"), AI("AI"), CARDS("Cards and sound"), LFG("LFG")
 }
 
 /**
@@ -61,10 +61,6 @@ enum class WheelAction(val id: String, val label: String, val about: String, val
     ALOUD("aloud", "Read aloud", "Speak the line using device voice", WheelGroup.CARDS, "Speak the line using Android's voice, for lines without game audio."),
     COPY("copy", "Copy", "Copy this line to the clipboard", WheelGroup.CARDS, "Copy this line to the clipboard."),
 
-    NOTE("entry", "Note", "Write a diary note for this moment", WheelGroup.DIARY, "Write a diary note for this moment."),
-    KEEP("keep", "Keep", "Save this screenshot to today's diary", WheelGroup.DIARY, "Save this screenshot to today's diary without writing a note."),
-    DIARY("diary", "Diary", "Open today's diary page", WheelGroup.DIARY, "Open today's diary page for this game."),
-
     LINES("lines", "Lines", "Browse recent lines", WheelGroup.LFG, "Browse the lines read recently in this game."),
     STATS("stats", "Stats", "Reading time and goals", WheelGroup.LFG, "View your reading time, speed and daily goals."),
     NAMES("names", "Names", "This game's characters", WheelGroup.LFG, "View this game's character names from VNDB."),
@@ -84,7 +80,7 @@ enum class WheelAction(val id: String, val label: String, val about: String, val
 
     /** Done at once with nothing opened over the game, so a wheel set to stay open can stay for it. */
     val quick: Boolean
-        get() = this == KEEP || this == COPY || this == HEAR || this == ALOUD || this == CARD || this == LAST_CARD ||
+        get() = this == COPY || this == HEAR || this == ALOUD || this == CARD || this == LAST_CARD ||
             this == FURIGANA || this == KNOWN || this == OTHER_SCREEN
 
     companion object {
@@ -260,7 +256,7 @@ data class WheelSet(val wheels: Map<String, Wheel> = DEFAULT.wheels) {
                 TOP to Wheel(
                     "Wheel",
                     listOf(
-                        WheelSlice(WheelAction.WHEEL, wheel = AI), WheelSlice(WheelAction.NOTE), WheelSlice(WheelAction.KEEP),
+                        WheelSlice(WheelAction.WHEEL, wheel = AI), WheelSlice(WheelAction.CARD), WheelSlice(WheelAction.FURIGANA),
                         WheelSlice(WheelAction.READ_ONCE), WheelSlice(WheelAction.BOXES), WheelSlice(WheelAction.LINES),
                     ),
                 ),

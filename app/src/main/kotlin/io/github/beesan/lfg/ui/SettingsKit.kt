@@ -228,7 +228,6 @@ internal val SETTINGS_GROUPS = listOf(
             SettingsEntry(Page.ANKI, "Anki", "Where cards go", "M4 7h12v13H4zM8 7V4h12v13h-4"),
             SettingsEntry(Page.MEDIA, "Sound and pictures", "Audio and images on cards", "M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15.5 9h.01"),
             SettingsEntry(Page.TRANSLATION, "Translation", "Translate, explain, ask", "M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c-1 4-4 7-7 8M13 21l4-9 4 9M14.5 18h5"),
-            SettingsEntry(Page.DIARY_SETTINGS, "Diary", "Daily summaries", "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"),
         ),
     ),
     SettingsGroup(

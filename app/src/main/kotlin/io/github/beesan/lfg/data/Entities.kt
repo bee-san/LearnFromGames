@@ -150,52 +150,6 @@ data class Card(
 }
 
 /**
- * A note about what happened in a game, or about a word in it (an item, a
- * place, a person). With [term], and [inLookups] on, it shows first in that
- * word's lookups, as the dictionary "My notes".
- */
-@Entity(tableName = "notes", indices = [Index("term"), Index("game_id")])
-data class Note(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    @ColumnInfo(name = "game_id") val gameId: String,
-    @ColumnInfo(name = "game_name") val gameName: String,
-    /** The line it was made from, or null for a note on its own. */
-    @ColumnInfo(name = "line_id") val lineId: String? = null,
-    @ColumnInfo(name = "line_text") val lineText: String = "",
-    /** The word it is about, as the dictionary has it, or empty. */
-    val term: String = "",
-    val reading: String = "",
-    /** The word's first meaning, to remind the note's reader. */
-    val gloss: String = "",
-    val title: String = "",
-    val text: String,
-    /** Its own copy of the picture, so clearing old pictures never takes it. */
-    @ColumnInfo(name = "picture_path") val picturePath: String? = null,
-    @ColumnInfo(name = "in_lookups") val inLookups: Boolean = true,
-    @ColumnInfo(name = "created_at") val createdAt: Long,
-)
-
-/**
- * A day of a game in the diary: the picture it keeps for good, chosen before
- * the day's screens are cleared ([io.github.beesan.lfg.core.DayPicture]), and
- * the title and few sentences the model wrote of it, when it has.
- */
-@Entity(tableName = "diary_days", primaryKeys = ["game_id", "day"])
-data class DiaryDay(
-    @ColumnInfo(name = "game_id") val gameId: String,
-    /** The day ([io.github.beesan.lfg.core.ReadingStats.dayOf]) as days since 1970. */
-    val day: Long,
-    @ColumnInfo(defaultValue = "") val title: String = "",
-    @ColumnInfo(defaultValue = "") val summary: String = "",
-    @ColumnInfo(name = "picture_path") val picturePath: String? = null,
-    /** The line [picturePath] is the screen of, or empty. */
-    @ColumnInfo(name = "line_id", defaultValue = "") val lineId: String = "",
-    @ColumnInfo(defaultValue = "") val model: String = "",
-    /** When the title and summary were written, or 0. */
-    @ColumnInfo(name = "written_at", defaultValue = "0") val writtenAt: Long = 0,
-)
-
-/**
  * A game's story so far, as JSON ([io.github.beesan.lfg.recap.Recap]), from
  * its lines up to [lastLineId]. The next recap carries on from the newest one.
  */

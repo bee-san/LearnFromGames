@@ -12,16 +12,14 @@ import androidx.compose.runtime.setValue
 import io.github.beesan.lfg.ask.Explainer
 import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.data.GameLine
-import io.github.beesan.lfg.data.Note
 import io.github.beesan.lfg.lookup.LookupLine
-import io.github.beesan.lfg.lookup.storyLine
 import io.github.beesan.lfg.ui.EntryLink
 import io.github.beesan.lfg.ui.EntryScroller
 import io.github.beesan.lfg.ui.LineRowUi
 import io.github.beesan.lfg.ui.MainActivity
 import io.github.beesan.lfg.ui.TalkUi
 
-/** A row of the lines' screen: a kept line, text on screen that is not kept, or a note. */
+/** A row of the lines' screen: a kept line, or text on screen that is not kept. */
 internal class PanelRow(
     val key: String,
     val time: Long,
@@ -29,7 +27,6 @@ internal class PanelRow(
     val saved: GameLine? = null,
     /** Its place among the state's lines while it is on screen, else -1. */
     val onScreen: Int = -1,
-    val note: Note? = null,
 )
 
 /**
@@ -69,10 +66,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
     /** The game the panel is about, as its title names it. */
     fun titleNow(): String = title()
 
-    /** The line on screen now that a note on the game is hung on: the newest kept one, for its picture. */
-    private fun newestOnScreen(): LookupLine? = host.state.lines.storyLine()
-
-    /** The lines, the notes among them, and the sheet under them, as they are now. */
+    /** The lines and the sheet under them, as they are now. */
     fun refresh() {
         val next = rowsNow()
         val current = next.lastOrNull { it.onScreen >= 0 }?.key
@@ -145,7 +139,6 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
             lit = lit,
             markStart = if (mark) host.state.spanStart else 0,
             markEnd = if (mark) host.state.markEnd else 0,
-            note = row.note,
         )
     }
 
@@ -240,7 +233,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
         return if (row.onScreen >= 0) host.state.line == row.onScreen else row.saved != null && line.lineId == row.key
     }
 
-    /** This game's newest lines, oldest first, with its notes among them at their time. */
+    /** This game's newest lines, oldest first. */
     private fun rowsNow(): List<PanelRow> {
         val screen = host.state.lines.withIndex().filter { it.value.geometry != null }
         val game = screen.firstOrNull()?.value?.gameName ?: host.state.lines.firstOrNull()?.gameName ?: host.session?.first
@@ -252,8 +245,6 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
             // On screen: its text as the screen has it, which the picked word's place is counted in.
             out += PanelRow(line.id, line.createdAt, at?.value?.text ?: line.lineText, saved = line, onScreen = at?.index ?: -1)
         }
-        val since = kept.lastOrNull()?.createdAt
-        if (since != null) for (n in host.notes) if (n.gameName == game && n.createdAt >= since) out += PanelRow("n:${n.id}", n.createdAt, n.text, note = n)
         out.sortBy { it.time }
         // Text on screen that is not a kept line (a menu, an ordinary app) comes last, while none of it is.
         if (out.none { it.onScreen >= 0 }) {
@@ -292,13 +283,6 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
         }
 
         override fun tab(tab: OverlayHost.SheetTab) = pickTab(tab)
-
-        /** Note in the sheet: on the line it is about, or on the game from the recap. */
-        override fun noteTab() {
-            val line = sheetLine()
-            if (host.sheetTab == OverlayHost.SheetTab.RECAP || line == null) host.beginNote(OverlayHost.Noting(newestOnScreen(), null), "Diary note for " + title())
-            else host.beginNote(OverlayHost.Noting(host.lookupLine(line), null), "Diary note for this line")
-        }
 
         override fun closeSheet() {
             host.confirmAgain = null
@@ -362,8 +346,6 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
         }
 
         override fun recapButton() = host.openSheet(if (host.sheetTab == OverlayHost.SheetTab.RECAP) null else OverlayHost.SheetTab.RECAP)
-
-        override fun note() = host.beginNote(OverlayHost.Noting(newestOnScreen(), null), "Diary note for " + title())
 
         override fun openApp() = host.openApp()
 

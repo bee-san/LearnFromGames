@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import io.github.beesan.lfg.data.Notes
 import android.content.Intent
 import io.github.beesan.lfg.ask.OpenRouter
 import io.github.beesan.lfg.backup.BackupWorker
@@ -69,8 +68,7 @@ class App : Application() {
         io.github.beesan.lfg.ask.Explainer(database, { settings.prefs.value }, promptContext) { lineId -> cards.refreshExplained(lineId) }
             .also { made -> scope.launch(Dispatchers.IO) { made.load() } }
     }
-    val diary by lazy { io.github.beesan.lfg.data.Diary(database) }
-    val recapper by lazy { Recapper(database, { settings.prefs.value }, diary = diary, extra = promptContext) }
+    val recapper by lazy { Recapper(database, { settings.prefs.value }, extra = promptContext) }
     val asker by lazy { Asker(database, { settings.prefs.value }, extra = promptContext) }
 
     /** The characters lines name, and a line's words with their readings, for the AI prompts. */
@@ -128,8 +126,7 @@ class App : Application() {
         )
     }
     val models by lazy { ModelStore(this) }
-    val pictures by lazy { PictureKeeper(database, filesDir, diary) }
-    val notes by lazy { Notes(database, File(filesDir, "notes")) }
+    val pictures by lazy { PictureKeeper(database, filesDir) }
     val gameFinder by lazy { GameFinder(this, scope) { settings.prefs.value } }
     val characterNames by lazy { io.github.beesan.lfg.names.CharacterNames(this, database, dictionaries, scope, { settings.prefs.value }) }
 
@@ -183,11 +180,6 @@ class App : Application() {
             settings.prefs.map { it.sentenceAudio || it.animatedPicture }.distinctUntilChanged().collect { on ->
                 if (!on && io.github.beesan.lfg.capture.SoundCapture.running.value) io.github.beesan.lfg.capture.SoundCapture.stop(this@App)
             }
-        }
-        // The diary's days are written once each is over, while that is on and there is a key to write them with.
-        scope.launch {
-            settings.prefs.map { it.diaryWrite == Prefs.DIARY_EACH_DAY && it.aiReady }.distinctUntilChanged()
-                .collect { on -> io.github.beesan.lfg.data.DiaryWorker.schedule(this@App, on) }
         }
         // The same for the daily look for newer dictionaries, which is also set going on a first start.
         scope.launch { settings.prefs.map { it.updateDictionaries to it.wifiOnly }.distinctUntilChanged().collect { (on, wifi) -> io.github.beesan.lfg.dict.DictionaryUpdateWorker.schedule(this@App, on, wifi) } }

@@ -18,10 +18,6 @@ window.LFG_WHEEL = {
    "label": "Cards and sound"
   },
   {
-   "id": "DIARY",
-   "label": "Diary"
-  },
-  {
    "id": "LFG",
    "label": "LFG"
   }
@@ -238,27 +234,6 @@ window.LFG_WHEEL = {
    "more": "Copy this line to the clipboard."
   },
   {
-   "id": "entry",
-   "label": "Note",
-   "about": "Write a diary note for this moment",
-   "group": "DIARY",
-   "more": "Write a diary note for this moment."
-  },
-  {
-   "id": "keep",
-   "label": "Keep",
-   "about": "Save this screenshot to today's diary",
-   "group": "DIARY",
-   "more": "Save this screenshot to today's diary without writing a note."
-  },
-  {
-   "id": "diary",
-   "label": "Diary",
-   "about": "Open today's diary page",
-   "group": "DIARY",
-   "more": "Open today's diary page for this game."
-  },
-  {
    "id": "lines",
    "label": "Lines",
    "about": "Browse recent lines",
@@ -363,9 +338,6 @@ window.LFG_WHEEL = {
   "aloud": "M5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5M10.5 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7zM18 7.5a5 5 0 0 1 0 6M20.5 5a8.5 8.5 0 0 1 0 11",
   "copy": "M9 8.5h10.5v12H9zM5 15.5v-11A1 1 0 0 1 6 3.5h9.5",
   "star": "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8L3.5 9.7l5.9-.9z",
-  "entry": "M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4",
-  "keep": "M6.5 3.5h11v17L12 16.5l-5.5 4z",
-  "diary": "M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5v13c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5zM12 6v13",
   "lines": "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
   "stats": "M5 20V11M10 20V5M15 20v-7M20 20V9",
   "names": "M12 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4.5 20.5c.8-3.8 3.9-6 7.5-6s6.7 2.2 7.5 6",

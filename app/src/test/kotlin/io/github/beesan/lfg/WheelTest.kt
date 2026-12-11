@@ -21,11 +21,11 @@ class WheelTest {
     private val top = WheelSet.DEFAULT.level(WheelSet.TOP)
 
     @Test
-    fun `the first wheel is AI, Entry, Keep, Read once, Boxes and Lines, clockwise from the top`() {
+    fun `the first wheel is AI, Card, Furigana, Read once, Boxes and Lines, clockwise from the top`() {
         assertEquals(WheelAction.WHEEL, at(top, 0f, -1f))
         assertEquals("AI", top[0].label)
-        assertEquals(WheelAction.NOTE, at(top, 0.87f, -0.5f))
-        assertEquals(WheelAction.KEEP, at(top, 0.87f, 0.5f))
+        assertEquals(WheelAction.CARD, at(top, 0.87f, -0.5f))
+        assertEquals(WheelAction.FURIGANA, at(top, 0.87f, 0.5f))
         assertEquals(WheelAction.READ_ONCE, at(top, 0f, 1f))
         assertEquals(WheelAction.BOXES, at(top, -0.87f, 0.5f))
         assertEquals(WheelAction.LINES, at(top, -0.87f, -0.5f))
@@ -64,7 +64,7 @@ class WheelTest {
         assertEquals(WheelAction.COPY, added.top.slices.last().action)
         val (dropped, where) = WheelSet.DEFAULT.add(WheelSet.TOP, WheelAction.COPY, 1)
         assertEquals(1, where)
-        assertEquals(listOf(WheelAction.WHEEL, WheelAction.COPY, WheelAction.NOTE), dropped.top.slices.take(3).map { it.action })
+        assertEquals(listOf(WheelAction.WHEEL, WheelAction.COPY, WheelAction.CARD), dropped.top.slices.take(3).map { it.action })
     }
 
     @Test

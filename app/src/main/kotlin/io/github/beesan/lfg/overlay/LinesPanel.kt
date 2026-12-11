@@ -63,7 +63,6 @@ import io.github.beesan.lfg.ui.Lfg
 import io.github.beesan.lfg.ui.LfgButton
 import io.github.beesan.lfg.ui.LineItem
 import io.github.beesan.lfg.ui.LineRowUi
-import io.github.beesan.lfg.ui.NoteItem
 import io.github.beesan.lfg.ui.TalkChips
 import io.github.beesan.lfg.ui.TalkTurns
 import io.github.beesan.lfg.ui.TalkUi
@@ -132,7 +131,6 @@ interface PanelActions {
     fun tapCharacter(key: String, index: Int)
     fun touchRow(key: String)
     fun tab(tab: SheetTab)
-    fun noteTab()
     fun closeSheet()
     fun again()
 
@@ -156,7 +154,6 @@ interface PanelActions {
     fun clearRecapTalk()
     fun crop()
     fun recapButton()
-    fun note()
     fun openApp()
     fun entryLink(link: EntryLink, index: Int)
 }
@@ -167,12 +164,11 @@ interface PanelActions {
  * read, oldest first, the one on screen last and largest, drawn with the same
  * rows as the app's Lines page. Every character can be tapped. A touch beside
  * a line opens the sheet under the lines on it, whose tabs are its translation
- * and explanation, the game's recap, and a note. Under an explanation are the
+ * and explanation, and the game's recap. Under an explanation are the
  * questions asked about the line since, three more to ask with a tap, and a
  * box for one of your own, written on the app's page. The lines never move for it,
  * and the recap, about the whole game, takes their place until it is closed.
- * Notes written while playing sit among the lines, at their time. A word
- * picked here has its entry in the sheet.
+ * A word picked here has its entry in the sheet.
  */
 @Composable
 fun LinesPanel(
@@ -191,7 +187,6 @@ fun LinesPanel(
                 // Box draws the box the game is read in; while it is drawn it is Cancel, the only way out of a box drawn by finger.
                 LfgButton(if (ui.picking) "Cancel" else "Box", actions::crop, compact = true)
                 LfgButton("Recap", actions::recapButton, compact = true)
-                LfgButton("Note", actions::note, compact = true)
                 LfgButton("LFG", actions::openApp, compact = true)
             }
             Text(ui.stats, color = Lfg.Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
@@ -247,7 +242,7 @@ fun LinesPanel(
     }
 }
 
-/** The lines and the notes among them. New text pulls the list to its end, unless the sheet is about a line or the list was scrolled back. */
+/** The lines. New text pulls the list to its end, unless the sheet is about a line or the list was scrolled back. */
 @Composable
 private fun Lines(ui: PanelUi, actions: PanelActions, clock: SimpleDateFormat) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (ui.rows.size - 1).coerceAtLeast(0))
@@ -288,17 +283,12 @@ private fun Lines(ui: PanelUi, actions: PanelActions, clock: SimpleDateFormat) {
     }
     LazyColumn(state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 4.dp, bottom = 10.dp)) {
         items(ui.rows, key = { it.key }) { row ->
-            val note = row.note
-            if (note != null) {
-                NoteItem(note, clock)
-            } else {
-                LineItem(
-                    row, clock,
-                    onClick = { actions.touchRow(row.key) },
-                    modifier = Modifier.fillMaxWidth(),
-                    onTapCharacter = { actions.tapCharacter(row.key, it) },
-                )
-            }
+            LineItem(
+                row, clock,
+                onClick = { actions.touchRow(row.key) },
+                modifier = Modifier.fillMaxWidth(),
+                onTapCharacter = { actions.tapCharacter(row.key, it) },
+            )
         }
     }
 }
@@ -395,13 +385,12 @@ private fun ColumnScope.RecapSheet(sheet: PanelSheet.Recap, actions: PanelAction
     }
 }
 
-/** The sheet's tabs: the line's translation and explanation, the game's recap, and a note. */
+/** The sheet's tabs: the line's translation and explanation, and the game's recap. */
 @Composable
 private fun Tabs(open: SheetTab, actions: PanelActions, modifier: Modifier) {
     val shape = RoundedCornerShape(12.dp)
     Row(modifier.background(Lfg.Sunken, shape).border(1.dp, Lfg.Border, shape).padding(3.dp)) {
         for (tab in SheetTab.entries) Tab(tab.label, tab == open) { actions.tab(tab) }
-        Tab("Note", false, actions::noteTab)
     }
 }
 

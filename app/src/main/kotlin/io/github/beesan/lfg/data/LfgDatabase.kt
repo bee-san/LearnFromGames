@@ -6,6 +6,7 @@ import androidx.room.AutoMigration
 import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Dao
+import androidx.room.DeleteTable
 import androidx.room.Database
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -70,17 +71,6 @@ interface LineDao {
     @Query("SELECT DISTINCT screenshot_path FROM game_lines WHERE screenshot_path IS NOT NULL AND note_ids != ''")
     suspend fun keptPictures(): List<String>
 
-    /** The lines read before [before] (milliseconds) whose screens are still kept, in the order read: what the diary picks a day's picture from. */
-    @Query("SELECT * FROM game_lines WHERE screenshot_path IS NOT NULL AND created_at < :before AND source != 'practice' AND interface_text = 0 ORDER BY timestamp, rowid")
-    suspend fun withPicturesBefore(before: Long): List<GameLine>
-
-    /** The line of a game read just before [before]: the picture before, for a diary entry. */
-    @Query("SELECT * FROM game_lines WHERE game_id = :gameId AND timestamp < :before AND screenshot_path IS NOT NULL AND source != 'practice' AND interface_text = 0 ORDER BY timestamp DESC, rowid DESC LIMIT 1")
-    suspend fun pictureBefore(gameId: String, before: Double): GameLine?
-
-    @Query("SELECT * FROM game_lines WHERE game_id = :gameId AND timestamp > :after AND screenshot_path IS NOT NULL AND source != 'practice' AND interface_text = 0 ORDER BY timestamp, rowid LIMIT 1")
-    suspend fun pictureAfter(gameId: String, after: Double): GameLine?
-
     /** The screens of these lines that are still kept. */
     @Query("SELECT DISTINCT screenshot_path FROM game_lines WHERE id IN (:ids) AND screenshot_path IS NOT NULL")
     suspend fun picturesOf(ids: List<String>): List<String>
@@ -134,12 +124,9 @@ interface LineDao {
 
     /**
      * The tutorial's lines go when it ends, so practice is not counted as reading: every line of
-     * [gameId] but those a card or a note was made from.
+     * [gameId] but those a card was made from.
      */
-    @Query(
-        "DELETE FROM game_lines WHERE game_id = :gameId AND id NOT IN (SELECT line_id FROM cards) " +
-            "AND id NOT IN (SELECT line_id FROM notes WHERE line_id IS NOT NULL)",
-    )
+    @Query("DELETE FROM game_lines WHERE game_id = :gameId AND id NOT IN (SELECT line_id FROM cards)")
     suspend fun forgetPractice(gameId: String)
 
     /** Every line back in the lines list and the stats: telling interface text apart was turned off. */
@@ -192,10 +179,6 @@ interface GameDao {
 
     @Query("UPDATE game_lines SET game_name = :title WHERE game_id = :gameId")
     suspend fun renameLines(gameId: String, title: String)
-
-    /** The diary's entries on a game carry its name too. */
-    @Query("UPDATE notes SET game_name = :title WHERE game_id = :gameId")
-    suspend fun renameNotes(gameId: String, title: String)
 }
 
 @Dao
@@ -255,48 +238,6 @@ interface CardDao {
 }
 
 @Dao
-interface NoteDao {
-    @Insert
-    suspend fun insert(note: Note): Long
-
-    @Query("SELECT * FROM notes ORDER BY created_at DESC")
-    fun all(): Flow<List<Note>>
-
-    /** The notes shown in lookups of these words. */
-    @Query("SELECT * FROM notes WHERE in_lookups = 1 AND term IN (:terms) ORDER BY created_at DESC")
-    suspend fun forTerms(terms: List<String>): List<Note>
-
-    @Query("SELECT picture_path FROM notes WHERE picture_path IS NOT NULL")
-    suspend fun pictures(): List<String>
-
-    @Update
-    suspend fun update(note: Note)
-
-    @Query("SELECT * FROM notes WHERE id = :id")
-    suspend fun byId(id: Long): Note?
-
-    /** The diary's entries: every note that is not on a word, oldest first. */
-    @Query("SELECT * FROM notes WHERE term = '' ORDER BY created_at")
-    suspend fun entries(): List<Note>
-}
-
-@Dao
-interface DiaryDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun put(day: DiaryDay)
-
-    @Query("SELECT * FROM diary_days WHERE game_id = :gameId AND day = :day")
-    suspend fun of(gameId: String, day: Long): DiaryDay?
-
-    @Query("SELECT * FROM diary_days")
-    suspend fun all(): List<DiaryDay>
-
-    /** The screens the diary keeps for good. */
-    @Query("SELECT picture_path FROM diary_days WHERE picture_path IS NOT NULL")
-    suspend fun pictures(): List<String>
-}
-
-@Dao
 interface RecapDao {
     @Insert
     suspend fun insert(recap: RecapRow): Long
@@ -353,10 +294,15 @@ class KnownGamesWelcomed : AutoMigrationSpec {
     }
 }
 
+/** The diary and its notes were taken out of LFG: their tables go. */
+@DeleteTable(tableName = "notes")
+@DeleteTable(tableName = "diary_days")
+class NoDiary : AutoMigrationSpec
+
 /** Schema changes add a numbered migration; nothing here is ever rebuilt destructively. */
 @Database(
-    entities = [GameLine::class, Game::class, LookupRecord::class, Card::class, Note::class, RecapRow::class, QuestionRow::class, ExplanationRow::class, DiaryDay::class],
-    version = 11,
+    entities = [GameLine::class, Game::class, LookupRecord::class, Card::class, RecapRow::class, QuestionRow::class, ExplanationRow::class],
+    version = 12,
     exportSchema = true,
     // 2: a crop and a translation for each line, notes, and recaps. Room writes it from the exported schemas.
     // 3: a row for each game named inside an emulator.
@@ -368,10 +314,11 @@ class KnownGamesWelcomed : AutoMigrationSpec {
     // 9: the diary's days: the picture each keeps for good, and what the model wrote of it.
     // 10: whether the first-time game screen has been answered for a game.
     // 11: no change of schema; a game with lines kept is known, and is not asked about ([KnownGamesWelcomed]).
+    // 12: notes and the diary's days are gone ([NoDiary]).
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10),
-        AutoMigration(from = 10, to = 11, spec = KnownGamesWelcomed::class),
+        AutoMigration(from = 10, to = 11, spec = KnownGamesWelcomed::class), AutoMigration(from = 11, to = 12, spec = NoDiary::class),
     ],
 )
 abstract class LfgDatabase : RoomDatabase() {
@@ -379,11 +326,9 @@ abstract class LfgDatabase : RoomDatabase() {
     abstract fun games(): GameDao
     abstract fun lookups(): LookupDao
     abstract fun cards(): CardDao
-    abstract fun notes(): NoteDao
     abstract fun recaps(): RecapDao
     abstract fun questions(): QuestionDao
     abstract fun explanations(): ExplanationDao
-    abstract fun diary(): DiaryDao
 
     companion object {
         fun open(context: Context): LfgDatabase =

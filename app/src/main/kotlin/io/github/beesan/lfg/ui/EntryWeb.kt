@@ -31,7 +31,7 @@ import java.io.ByteArrayInputStream
  * number ([SensePicks.link]); [FIND] a link in a definition to another word, the entry and the word's place among
  * its links ([EntryHtml.links]) in one number the same way. [UPDATE] puts this line on the card the word already has.
  */
-enum class EntryLink { CARD, AUDIO, NOTE, KANJI, BACK, SENSE, FIND, UPDATE }
+enum class EntryLink { CARD, AUDIO, KANJI, BACK, SENSE, FIND, UPDATE }
 
 /** A card button's state as the entry page's script names it. */
 fun CardButton.htmlState() = when (this) {
@@ -150,7 +150,6 @@ class EntryWebView(
                 when (to) {
                     EntryHtml.CARD_URL -> handler(EntryLink.CARD, index)
                     EntryHtml.UPDATE_URL -> handler(EntryLink.UPDATE, index)
-                    EntryHtml.NOTE_URL -> handler(EntryLink.NOTE, index)
                     EntryHtml.KANJI_URL -> handler(EntryLink.KANJI, index)
                     EntryHtml.BACK_URL -> handler(EntryLink.BACK, index)
                     EntryHtml.AUDIO_URL.substringBeforeLast('/') -> handler(EntryLink.AUDIO, index)
@@ -185,7 +184,7 @@ class EntryWebView(
      */
     fun showList(
         entries: List<Entry>, styles: List<EntryHtml.Style>, states: List<String>, current: Int, message: String?, palette: Palette,
-        notes: Boolean = true, back: String? = null, picked: Map<Int, Set<Int>> = emptyMap(),
+        back: String? = null, picked: Map<Int, Set<Int>> = emptyMap(),
         /** The dictionary of the [current] entry whose name the pad stopped at, marked there; null for none. */
         onName: String? = null, keys: PadKeys? = null,
     ) {
@@ -199,7 +198,7 @@ class EntryWebView(
             return
         }
         val head = Perf.measure("entry.head") { EntryHtml.listHead(styles, palette, glass) }
-        val body = Perf.measure("entry.html") { EntryHtml.listBody(entries, notes, back) { audio?.has(it) == true } }
+        val body = Perf.measure("entry.html") { EntryHtml.listBody(entries, back) { audio?.has(it) == true } }
         val state = EntryHtml.foldScript(FoldedDictionaries.get(context)) + EntryHtml.pickedScript(picked) + EntryHtml.padScript(keys) + "lfgState([" + states.joinToString(",") { "'$it'" } + "],$current,$scroll);" +
             EntryHtml.atScript(current, onName, picked[current].orEmpty())
         val script = when {
@@ -318,12 +317,11 @@ fun EntryList(
     media: (String, String) -> ByteArray?,
     onLink: (EntryLink, Int) -> Unit,
     modifier: Modifier = Modifier,
-    notes: Boolean = true,
     scroller: EntryScroller? = null,
 ) {
     AndroidView(
         factory = { EntryWebView(it, media, onLink).also { view -> scroller?.view = view } },
-        update = { it.showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, Lfg.palette, notes, back = state.backTo, picked = state.picked, onName = state.onName) },
+        update = { it.showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, Lfg.palette, back = state.backTo, picked = state.picked, onName = state.onName) },
         modifier = modifier,
     )
 }

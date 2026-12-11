@@ -8,7 +8,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.hardware.display.DisplayManager
 import io.github.beesan.lfg.core.otherScreen
@@ -19,7 +18,6 @@ import android.provider.Settings
 import android.view.Display
 import android.widget.Toast
 import androidx.core.content.FileProvider
-import androidx.lifecycle.lifecycleScope
 import io.github.beesan.lfg.App
 import io.github.beesan.lfg.Profile
 import io.github.beesan.lfg.R
@@ -27,14 +25,7 @@ import io.github.beesan.lfg.anki.AnkiBridge
 import io.github.beesan.lfg.capture.DialogueSamples
 import io.github.beesan.lfg.capture.LfgAccessibilityService
 import io.github.beesan.lfg.capture.ProfileTile
-import io.github.beesan.lfg.core.ReadingStats
-import io.github.beesan.lfg.data.Note
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.time.LocalDate
-import java.time.ZoneId
 
 /* Intent routing, system settings, sharing and tile helpers for [MainActivity]. */
 
@@ -64,33 +55,10 @@ internal fun MainActivity.toSecondScreen(): Boolean {
     }
 }
 
-internal fun MainActivity.diaryToday(): LocalDate =
-    ReadingStats.dayOf(System.currentTimeMillis() / 1000.0, ZoneId.systemDefault())
-
-/** The entry's picture, with [words] written on it, handed to whatever app is picked to share it with. */
-internal fun MainActivity.shareEntry(entry: Note, picture: String?, words: Postcard.Words) {
-    lifecycleScope.launch {
-        val file = withContext(Dispatchers.IO) {
-            val dir = File(cacheDir, "share").apply { mkdirs() }
-            // One at a time: the last one shared is all that is kept.
-            dir.listFiles()?.forEach { it.delete() }
-            val out = File(dir, "lfg-diary-${entry.id}-${System.currentTimeMillis()}.jpg")
-            val card = Postcard.render(Postcard.decode(picture), words)
-            out.outputStream().use { card.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-            out
-        }
-        val uri = FileProvider.getUriForFile(this@shareEntry, "$packageName.files", file)
-        val send = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        send.clipData = ClipData.newRawUri("", uri)
-        open(Intent.createChooser(send, "Share note"))
-    }
-}
-
 internal fun MainActivity.take(intent: Intent?) {
     if (intent?.action == MainActivity.ACTION_STATS) requested.value = Page.STATS
     // A page picked on the wheel over a game.
     if (intent?.action == MainActivity.ACTION_OPEN) {
-        val game = intent.getStringExtra(MainActivity.EXTRA_GAME).orEmpty()
         when (intent.getStringExtra(MainActivity.EXTRA_PAGE)) {
             MainActivity.PAGE_STATS -> requested.value = Page.STATS
             MainActivity.PAGE_SETTINGS -> requested.value = Page.SETTINGS
@@ -100,10 +68,6 @@ internal fun MainActivity.take(intent: Intent?) {
                 model.search("")
                 model.searchFresh.value++
                 requested.value = Page.SEARCH
-            }
-            // Today's page of the game; with nothing kept of it today, the shelf.
-            MainActivity.PAGE_DIARY -> model.diary.openWidgetDay(game, diaryToday().toEpochDay()) { found ->
-                requested.value = if (found) Page.DIARY_DAY else Page.DIARY
             }
         }
     }
@@ -126,17 +90,6 @@ internal fun MainActivity.take(intent: Intent?) {
         if (game != null) model.askGame(game) else model.openAsk()
         gameAskFromGame = true
         requested.value = Page.ASK
-    }
-    noteFromGame = intent?.action == MainActivity.ACTION_NOTE
-    if (noteFromGame) {
-        model.diary.writeOn(intent?.getStringExtra(MainActivity.EXTRA_LINE), intent?.getStringExtra(MainActivity.EXTRA_GAME))
-        requested.value = Page.DIARY_WRITE
-    }
-    if (intent?.action == MainActivity.ACTION_DIARY_DAY) {
-        // The widget's day; a day that is gone opens the shelf instead.
-        model.diary.openWidgetDay(intent.getStringExtra(MainActivity.EXTRA_GAME).orEmpty(), intent.getLongExtra(MainActivity.EXTRA_DAY, 0)) { found ->
-            requested.value = if (found) Page.DIARY_DAY else Page.DIARY
-        }
     }
 }
 

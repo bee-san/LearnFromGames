@@ -29,7 +29,6 @@ import io.github.beesan.lfg.core.ShortcutHold
 import io.github.beesan.lfg.core.Updates
 import io.github.beesan.lfg.data.Game
 import io.github.beesan.lfg.data.GameLine
-import io.github.beesan.lfg.data.Note
 import io.github.beesan.lfg.dict.EntryHtml
 import io.github.beesan.lfg.dict.FoldedDictionaries
 import io.github.beesan.lfg.games.Hosts
@@ -236,7 +235,7 @@ class LfgAccessibilityService : AccessibilityService() {
             japanese = { app.settings.prefs.value.learning.japanese },
         )
         controller = LookupController(
-            scope, { text, gameId -> app.dictionaries.lookup(text, app.characterNames.vnFor(gameId)) }, app.cards, app.anki, app.lines, app.wordAudio, { app.notes.withNotes(it) }, { prepareLine(it) },
+            scope, { text, gameId -> app.dictionaries.lookup(text, app.characterNames.vnFor(gameId)) }, app.cards, app.anki, app.lines, app.wordAudio, { prepareLine(it) },
             selection = { app.settings.prefs.value.picking },
             lookupKanji = { app.dictionaries.lookupKanji(it, app.settings.prefs.value.kanjiDictionary) },
             // In the tutorial a word already in Anki counts as a card made, and AnkiDroid stays shut.
@@ -324,21 +323,6 @@ class LfgAccessibilityService : AccessibilityService() {
             onClearRecapTalk = { app.recapper.clearTalk(it) },
             styles = { styles },
             media = { dictionary, path -> app.dictionaries.mediaBlocking(dictionary, path) },
-            onSaveNote = { line, entry, text, keepPicture ->
-                // On a word, on a line alone, or on the game as it is now: then the newest screen is its picture.
-                val game = front?.game ?: pipeline.latest.value?.game
-                val picture = line?.framePath ?: pipeline.latest.value?.framePath
-                scope.launch {
-                    val note = Note(
-                        // The line's own game: the one in front may have lost its name inside an emulator meanwhile.
-                        gameId = line?.gameId ?: game?.id.orEmpty(), gameName = line?.gameName ?: game?.title.orEmpty(),
-                        lineId = line?.lineId, lineText = line?.text.orEmpty(),
-                        term = entry?.expression.orEmpty(), reading = entry?.reading.orEmpty(), gloss = entry?.senses()?.firstOrNull().orEmpty(),
-                        text = text, createdAt = System.currentTimeMillis(),
-                    )
-                    app.notes.save(note, if (keepPicture) picture else null)
-                }
-            },
             wheels = { app.wheels.of(front?.game?.id, app.settings.prefs.value.wheelPerGame) },
             onTile = { slice, line -> wheelTile(slice, line) },
             tileWhyNot = { slice, line -> tileWhyNot(slice, line) },
@@ -468,7 +452,6 @@ class LfgAccessibilityService : AccessibilityService() {
             // Enough of every game's newest lines that the lines' screen still has those of the one being played.
             app.database.lines().recent(80).collect(overlays::onHistory)
         }
-        scope.launch { app.notes.all.collect(overlays::onNotes) }
         // The first time a game is read, once it has a few lines, the box they were read in is offered.
         scope.launch {
             app.database.lines().recent(1).collect { rows ->

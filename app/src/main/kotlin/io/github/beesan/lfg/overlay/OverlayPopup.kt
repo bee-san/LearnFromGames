@@ -3,7 +3,6 @@ package io.github.beesan.lfg.overlay
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.Intent
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -16,15 +15,12 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.beesan.lfg.App
 import io.github.beesan.lfg.core.Box
-import io.github.beesan.lfg.core.WheelAction
-import io.github.beesan.lfg.data.Notes
 import io.github.beesan.lfg.lookup.CardButton
 import io.github.beesan.lfg.lookup.EntryPager
 import io.github.beesan.lfg.lookup.LookupState
 import io.github.beesan.lfg.ui.EntryLink
 import io.github.beesan.lfg.ui.EntryWebView
 import io.github.beesan.lfg.ui.GameSounds
-import io.github.beesan.lfg.ui.MainActivity
 import io.github.beesan.lfg.ui.htmlState
 
 internal fun OverlayHost.hidePopup() {
@@ -115,67 +111,11 @@ internal fun OverlayHost.onEntryLink(link: EntryLink, index: Int) {
     when (link) {
         EntryLink.CARD -> controller.addCard(index)
         EntryLink.AUDIO -> controller.playAudio(index)
-        EntryLink.NOTE -> startNote(index)
         EntryLink.KANJI -> controller.lookUpKanji(index)
         EntryLink.BACK -> controller.backToWord()
         EntryLink.SENSE -> controller.pickSense(index)
         EntryLink.FIND -> controller.followLink(index)
         EntryLink.UPDATE -> controller.updateCard(index)
-    }
-}
-
-/** The note button of an entry: the lines' screen, or the popup, becomes a note on its word. */
-internal fun OverlayHost.startNote(index: Int) {
-    if (!Notes.WORD_NOTES) return
-    val entry = state.entries.getOrNull(index) ?: return
-    val line = state.selectedLine ?: return
-    beginNote(OverlayHost.Noting(line, entry), "Note on ${entry.expression}")
-}
-
-internal fun OverlayHost.beginNote(next: OverlayHost.Noting, heading: String) {
-    // With a screen for the lines, the note is written on the app's own page there: nothing
-    // drawn over other apps can have the keyboard above it, and the page has the keyboard.
-    if (panel?.shown == true) {
-        // Its game goes with it: a note on the game as it is now has no kept line to say whose it is.
-        val game = listOfNotNull(next.gameId, state.lines.firstNotNullOfOrNull { it.gameId }, frontLine?.gameId).firstOrNull { it.isNotEmpty() }
-        openApp(
-            Intent(MainActivity.ACTION_NOTE)
-                .putExtra(MainActivity.EXTRA_LINE, next.line?.lineId)
-                .putExtra(MainActivity.EXTRA_GAME, game),
-        )
-        return
-    }
-    noting = next
-    if (next.entry == null) {
-        // On a line or on the game, from the wheel: written in the card over the game, which has no entry to hold it.
-        wheelOpen = false
-        cardFor = WheelAction.NOTE
-        render()
-        cardView?.showNote(heading)
-        return
-    }
-    popupView?.showNote(heading)
-    popup?.setFocusable(true)
-    render()
-}
-
-internal fun OverlayHost.saveNote(text: String, keepPicture: Boolean) {
-    val written = noting ?: return
-    if (text.isNotBlank()) onSaveNote(written.line, written.entry, text.trim(), keepPicture)
-    endNote()
-    render()
-}
-
-internal fun OverlayHost.endNote() {
-    if (noting == null) return
-    noting = null
-    popupView?.hideNote()
-    popup?.setFocusable(false)
-    panel?.setFocusable(false)
-    if (cardFor == WheelAction.NOTE) {
-        cardFor = null
-        card?.setFocusable(false)
-        card?.hide()
     }
 }
 
@@ -369,7 +309,6 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
     private val line = context.label(16f, Ink.TEXT)
     private val message = context.label(12.5f, Ink.DIM)
     private val pager = EntryPagerView(context)
-    private val note = NoteEditor(context, { text, keep -> host.saveNote(text, keep) }, { host.endNote(); host.render() })
 
     init {
         orientation = VERTICAL
@@ -384,16 +323,13 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
         pager.visibility = View.GONE
         addView(pager, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(entry, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        note.visibility = View.GONE
-        addView(note, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         val text = context.dp(14f)
         message.setPadding(text, context.dp(4f), text, 0)
         addView(message)
         // A tap outside closes it.
         setOnTouchListener { _, event ->
             if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) host.outsideTouch()
-            // Not while a note is written: the keyboard is outside the popup.
-            if (event.actionMasked == MotionEvent.ACTION_OUTSIDE && !host.state.controllerMode && host.noting == null) host.controller.clear()
+            if (event.actionMasked == MotionEvent.ACTION_OUTSIDE && !host.state.controllerMode) host.controller.clear()
             true
         }
     }
@@ -403,22 +339,7 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
         return super.dispatchTouchEvent(event)
     }
 
-    fun showNote(heading: String) {
-        line.visibility = View.GONE
-        entry.visibility = View.GONE
-        message.visibility = View.GONE
-        pager.visibility = View.GONE
-        note.visibility = View.VISIBLE
-        note.open(heading)
-    }
-
-    fun hideNote() {
-        note.visibility = View.GONE
-        entry.visibility = View.VISIBLE
-    }
-
     fun show(state: LookupState) {
-        if (note.visibility == View.VISIBLE) return
         host.showEntries(entry, state, pad = state.controllerMode)
         val away = state.selectedLine?.takeIf { state.selected && it.geometry == null }
         line.visibility = if (away == null) View.GONE else View.VISIBLE
