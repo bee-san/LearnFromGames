@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.beesan.lfg.guide
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+
+/** Gets a file's text from the web; throws IOException when it cannot, with HTTP 404 as [GuideMissing]. */
+fun interface GuideFetch {
+    fun get(url: String): String
+}
+
+/** The file is not there. */
+class GuideMissing(url: String) : IOException("Not found: $url")
+
+/**
+ * VN-Guide's files, fetched from GitHub and kept in [dir] so a guide keeps
+ * working offline: the list of games, and each game's guide and routes as
+ * VN-Guide wrote them. Everything here blocks: call it off the main thread.
+ */
+class GuideLibrary(
+    private val dir: File,
+    private val fetch: GuideFetch = HttpGuideFetch(),
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val catalogueFile get() = File(dir, "catalogue.json")
+
+    private fun gameDir(slug: String): File {
+        require(GuideFormat.safeId(slug)) { "Not a guide's folder: $slug" }
+        return File(dir, slug)
+    }
+
+    private fun fresh(file: File) = file.isFile && now() - file.lastModified() < REFRESH_MS
+
+    /**
+     * The games VN-Guide has guides for. The copy kept is used for a day;
+     * [refresh] asks GitHub at once. Offline, the copy kept is used however
+     * old, and with none the error is thrown. Without [online], only the copy
+     * kept is read: an empty list when there is none.
+     */
+    fun catalogue(refresh: Boolean = false, online: Boolean = true): List<GuideGame> {
+        val kept = catalogueFile.takeIf { it.isFile }?.let { runCatching { readCatalogue(it.readText()) }.getOrNull() }
+        if (!online) return kept.orEmpty()
+        if (kept != null && !refresh && fresh(catalogueFile)) return kept
+        return try {
+            fetchCatalogue().also { games ->
+                write(catalogueFile, buildJsonArray {
+                    for (g in games) add(buildJsonObject { put("slug", g.slug); put("vndb", g.vndbId); put("title", g.title); put("alttitle", g.alttitle) })
+                }.toString())
+            }
+        } catch (e: Exception) {
+            kept ?: throw e
+        }
+    }
+
+    private fun readCatalogue(text: String): List<GuideGame> = (kotlinx.serialization.json.Json.parseToJsonElement(text) as JsonArray).mapNotNull { e ->
+        val o = e as? JsonObject ?: return@mapNotNull null
+        fun s(key: String) = (o[key] as? JsonPrimitive)?.content.orEmpty()
+        GuideGame(s("slug"), s("vndb"), s("title"), s("alttitle")).takeIf { GuideFormat.safeId(it.slug) && GuideFormat.vndbId(it.vndbId) }
+    }
+
+    /** games.json, VN-Guide's older list, and the folders listed by catalog.json beside it: the newer way a game is added. */
+    private fun fetchCatalogue(): List<GuideGame> {
+        val legacy = try {
+            GuideFormat.legacyCatalogue(fetch.get(RAW + "games.json"))
+        } catch (_: GuideMissing) {
+            emptyList()
+        }
+        val known = legacy.mapTo(HashSet()) { it.slug }
+        val folders = try {
+            GuideFormat.foldersInTree(fetch.get(TREE))
+        } catch (e: Exception) {
+            // The older list alone still finds most games.
+            if (legacy.isEmpty()) throw e
+            emptyList()
+        }
+        val added = folders.filter { it !in known }
+        val pool = Executors.newFixedThreadPool(minOf(6, maxOf(1, added.size)))
+        val found = try {
+            val jobs: List<Future<GuideGame?>> = added.map { slug ->
+                pool.submit<GuideGame?> { GuideFormat.catalogEntry(slug, fetch.get("$RAW$slug/catalog.json")) }
+            }
+            jobs.mapNotNull { runCatching { it.get() }.getOrNull() }
+        } finally {
+            pool.shutdown()
+        }
+        val all = LinkedHashMap<String, GuideGame>()
+        (legacy + found).forEach { all.putIfAbsent(it.vndbId, it) }
+        if (all.isEmpty()) throw GuideException("VN-Guide lists no games.")
+        return all.values.sortedBy { it.title.lowercase() }
+    }
+
+    /** The guide in VN-Guide's folder [slug]: the copy kept, else fetched. [refresh] fetches it anew. */
+    fun guide(slug: String, refresh: Boolean = false): Guide = GuideFormat.guide(file(slug, "guide.json", refresh))
+
+    /** A route's steps. */
+    fun steps(slug: String, routeId: String, refresh: Boolean = false): List<GuideStep> {
+        require(GuideFormat.safeId(routeId)) { "Not a route: $routeId" }
+        return GuideFormat.route(file(slug, "route_$routeId.json", refresh))
+    }
+
+    /** Whether the copies kept of a guide are more than a day old, and worth fetching again. */
+    fun stale(slug: String, routeId: String): Boolean =
+        !fresh(File(gameDir(slug), "guide.json")) || !fresh(File(gameDir(slug), "route_$routeId.json"))
+
+    private fun file(slug: String, name: String, refresh: Boolean): String {
+        val file = File(gameDir(slug), name)
+        if (!refresh && file.isFile) return file.readText()
+        return try {
+            val text = fetch.get("$RAW$slug/$name")
+            // Only what reads as VN-Guide's is kept.
+            if (name == "guide.json") GuideFormat.guide(text) else GuideFormat.route(text)
+            write(file, text)
+            text
+        } catch (e: Exception) {
+            if (file.isFile) file.readText() else throw e
+        }
+    }
+
+    private fun write(file: File, text: String) {
+        file.parentFile?.mkdirs()
+        val part = File(file.path + ".part")
+        part.writeText(text)
+        if (!part.renameTo(file)) {
+            file.delete()
+            part.renameTo(file)
+        }
+    }
+
+    companion object {
+        const val SITE = "https://kanjieater.github.io/VN-Guide/"
+        const val RAW = "https://raw.githubusercontent.com/kanjieater/VN-Guide/main/"
+        const val TREE = "https://api.github.com/repos/kanjieater/VN-Guide/git/trees/main?recursive=1"
+
+        /** How long a copy kept is used before it is fetched again. */
+        const val REFRESH_MS = 24 * 60 * 60 * 1000L
+
+        /** A route changed upstream starts again from its first step: the place in the old one may not mean the same. */
+        fun fingerprint(steps: List<GuideStep>): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            for (s in steps) digest.update((s.kind.name + "\u0000" + s.text + "\u0001").toByteArray())
+            return digest.digest().take(12).joinToString("") { "%02x".format(it) }
+        }
+    }
+}
+
+/** Fetches over HTTPS from GitHub, at most [MAX_BYTES], with no redirects. */
+class HttpGuideFetch : GuideFetch {
+    override fun get(url: String): String {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.apply {
+                instanceFollowRedirects = false
+                connectTimeout = 12_000
+                readTimeout = 12_000
+                useCaches = false
+                setRequestProperty("User-Agent", "LearnFromGames")
+                setRequestProperty("Accept", "application/json")
+            }
+            val status = connection.responseCode
+            if (status == 404) throw GuideMissing(url)
+            if (status !in 200..299) throw IOException("VN-Guide couldn't be fetched (HTTP $status).")
+            val bytes = connection.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    out.write(buffer, 0, n)
+                    if (out.size() > MAX_BYTES) throw IOException("A guide's file is too large.")
+                }
+                out.toByteArray()
+            }
+            return bytes.toString(Charsets.UTF_8)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    companion object {
+        const val MAX_BYTES = 2 * 1024 * 1024
+    }
+}

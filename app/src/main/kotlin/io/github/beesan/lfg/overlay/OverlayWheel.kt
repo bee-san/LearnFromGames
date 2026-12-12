@@ -125,7 +125,7 @@ internal fun OverlayHost.wheelWhyNot(slice: WheelSlice): String? {
             else -> null
         }
         WheelAction.WHEEL, WheelAction.BOXES, WheelAction.READ_ONCE, WheelAction.NEW_BOX,
-        WheelAction.LINES, WheelAction.OTHER_SCREEN, WheelAction.HIDE,
+        WheelAction.LINES, WheelAction.OTHER_SCREEN, WheelAction.HIDE, WheelAction.GUIDE,
         -> null
         else -> tileWhyNot(slice, wheelLine)
     }
@@ -177,7 +177,8 @@ internal fun OverlayHost.pickWheel(slice: WheelSlice) {
             drawBox(slice.box)
         }
         WheelAction.NEW_BOX -> drawBox(gameBoxes().size + 1)
-        WheelAction.TRANSLATE, WheelAction.EXPLAIN, WheelAction.RECAP, WheelAction.NEXT, WheelAction.ASK, WheelAction.LINES -> openCard(slice.action)
+        WheelAction.TRANSLATE, WheelAction.EXPLAIN, WheelAction.RECAP, WheelAction.NEXT, WheelAction.ASK, WheelAction.LINES, WheelAction.GUIDE,
+        -> openCard(slice.action)
         WheelAction.RECENT -> {
             recentCursor = 0
             openCard(slice.action)

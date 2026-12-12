@@ -63,7 +63,7 @@ internal fun MainActivity.take(intent: Intent?) {
             MainActivity.PAGE_STATS -> requested.value = Page.STATS
             MainActivity.PAGE_SETTINGS -> requested.value = Page.SETTINGS
             // A game's characters are on its row of Games and apps: the visual novel it is, and its names.
-            MainActivity.PAGE_NAMES -> requested.value = Page.GAMES
+            MainActivity.PAGE_NAMES, MainActivity.PAGE_GAMES -> requested.value = Page.GAMES
             MainActivity.PAGE_SEARCH -> {
                 model.search("")
                 model.searchFresh.value++

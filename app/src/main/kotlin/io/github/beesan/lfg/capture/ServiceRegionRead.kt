@@ -21,6 +21,7 @@ import io.github.beesan.lfg.ocr.KanaRepair
 import io.github.beesan.lfg.ocr.TextClean
 import io.github.beesan.lfg.overlay.PickFor
 import io.github.beesan.lfg.overlay.Picked
+import io.github.beesan.lfg.overlay.guideOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -117,7 +118,7 @@ internal suspend fun LfgAccessibilityService.readAndShow(game: Game, target: Lfg
     }
     val reader = Readers.reader
     // Our notice on a picture of the whole screen is not the app's text.
-    val ours = if (shot?.whole == true) listOfNotNull(overlays.noticeOn(target.displayId)) else emptyList()
+    val ours = if (shot?.whole == true) listOfNotNull(overlays.noticeOn(target.displayId), overlays.guideOn(target.displayId)) else emptyList()
     val ocrLines = if (shot?.bitmap != null && reader != null) {
         withContext(Dispatchers.Default) { readPixels(reader, shot.bitmap, shot.offsetX, shot.offsetY, region, ours) }
     } else {
@@ -245,7 +246,7 @@ internal fun LfgAccessibilityService.startContinuous(game: Game, target: LfgAcce
             }
             try {
                 // A whole-screen picture has our notice in it.
-                val notice = if (shot.whole) listOfNotNull(overlays.noticeOn(target.displayId)) else emptyList()
+                val notice = if (shot.whole) listOfNotNull(overlays.noticeOn(target.displayId), overlays.guideOn(target.displayId)) else emptyList()
                 if (cut != null && drawn.isNotEmpty()) {
                     // Furigana and the known words' strokes: when the text under them changes, they go until the new
                     // text is read, as over a game.

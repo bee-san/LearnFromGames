@@ -64,6 +64,7 @@ enum class WheelAction(val id: String, val label: String, val about: String, val
     LINES("lines", "Lines", "Browse recent lines", WheelGroup.LFG, "Browse the lines read recently in this game."),
     STATS("stats", "Stats", "Reading time and goals", WheelGroup.LFG, "View your reading time, speed and daily goals."),
     NAMES("names", "Names", "This game's characters", WheelGroup.LFG, "View this game's character names from VNDB."),
+    GUIDE("guide", "Route guide", "The choice to pick next", WheelGroup.LFG, "Follow a visual novel's route from VN-Guide: the choice to pick at each menu, and when to save. Step it on or back here."),
     SEARCH("search", "Search", "Look up a word by typing it", WheelGroup.LFG, "Look up a word by typing it."),
     OTHER_SCREEN("screens", "Other screen", "Lines on the other screen, on or off", WheelGroup.LFG, "Turn the lines panel on the other screen on or off."),
     PAUSE("pause", "Pause reading", "Pause reading this game", WheelGroup.LFG, "Stop reading this game until you pick this slice again."),

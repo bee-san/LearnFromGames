@@ -162,6 +162,7 @@ object SettingsIndex {
             setting("Profile", "The profile LFG switches to when a game is played", "per game automatic switch language")
             setting("Boxes", "Draw the dialogue box so only what's inside is read", "dialogue box draw region area text ocr always read continuous second subtitles")
             setting("Character names", "Link a game to its visual novel on VNDB", "vn cast search")
+            setting("Route guide", "Follow a visual novel's route: the choice to pick next, from VN-Guide", "walkthrough choices vn-guide ending save")
         },
         page(Page.GAME_NAMES, "Game names", "Which game is open in an emulator: Cocoon, ES-DE, RetroArch, Eden and Steam", "emulator launcher front-end frontend") {
             setting("Cocoon", "The folder with Cocoon's files", "emulator launcher")

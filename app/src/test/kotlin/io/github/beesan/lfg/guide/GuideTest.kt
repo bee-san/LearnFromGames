@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.beesan.lfg.guide
+
+import io.github.beesan.lfg.core.Box
+import io.github.beesan.lfg.core.TextLine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+// Every guide here is made up; nothing is copied from VN-Guide.
+class GuideTest {
+    private val size = 1000
+
+    /** A piece of text alone at [top], [width] wide and centred, as a menu's answer is. */
+    private fun piece(text: String, top: Int, width: Int = 400, left: Int = (size - width) / 2) =
+        TextLine(text, Box(left, top, left + width, top + 40), emptyList())
+
+    /** The dialogue box's line, along the bottom of the screen. */
+    private fun dialogue(text: String) = TextLine(text, Box(60, 820, 940, 860), emptyList())
+
+    private fun rows(vararg lines: TextLine) = Choices.rows(lines.toList(), size, size)
+
+    private fun menu(vararg answers: String) = rows(*answers.mapIndexed { i, a -> piece(a, 300 + i * 80) }.toTypedArray())
+
+    @Test
+    fun readsAGuideAndItsRoute() {
+        val guide = GuideFormat.guide(
+            """{"title":"Made Up","vndb_id":"v1","guide_target":{"label":"PC edition"},
+               "routes":[{"id":"common","title":"Common","reviewed":true},{"id":"hana","title":"Hana","reviewed":false}]}""",
+        )
+        assertEquals("Made Up", guide.title)
+        assertEquals("PC edition", guide.target)
+        assertEquals(listOf(GuideRoute("common", "Common", true), GuideRoute("hana", "Hana", false)), guide.routes)
+        val steps = GuideFormat.route(
+            """[{"simpleJp":"ここでセーブする","enGuide":"Save here."},{"simpleJp":"花を見に行く"},
+                {"simpleJp":"セーブデータをロードする"},{"simpleJp":"戻る","isLoad":true}]""",
+        )
+        assertEquals(listOf(StepKind.SAVE, StepKind.CHOICE, StepKind.LOAD, StepKind.LOAD), steps.map { it.kind })
+        assertEquals("Save here.", steps[0].english)
+        assertThrows(GuideException::class.java) { GuideFormat.route("""[{"enGuide":"no instruction"}]""") }
+        assertThrows(GuideException::class.java) { GuideFormat.guide("""{"title":"x","routes":[{"id":"../x","title":"bad"}]}""") }
+    }
+
+    @Test
+    fun findsGamesInTheCatalogueAndTheTree() {
+        val legacy = GuideFormat.legacyCatalogue(
+            """{"v10":{"slug":"made-up","has_guide":true,"title":"Made Up","alttitle":"作り話"},
+                "v11":{"slug":"unfinished","has_guide":false,"title":"Unfinished"}}""",
+        )
+        assertEquals(listOf(GuideGame("made-up", "v10", "Made Up", "作り話")), legacy)
+        assertEquals(GuideGame("other", "v12", "Other"), GuideFormat.catalogEntry("other", """{"vndb_id":"v12","title":"Other"}"""))
+        assertNull(GuideFormat.catalogEntry("other", """{"vndb_id":"game:x","title":"Other"}"""))
+        val tree = """{"truncated":false,"tree":[
+            {"path":"a/catalog.json","type":"blob"},{"path":"a/guide.json","type":"blob"},
+            {"path":"b/catalog.json","type":"blob"},{"path":"c/guide.json","type":"blob"}]}"""
+        assertEquals(listOf("a"), GuideFormat.foldersInTree(tree))
+    }
+
+    @Test
+    fun comparesChoicesWithoutMarksAndForgivesASlip() {
+        assertEquals("花を見に行く", Choices.normalize("▶ 花を見に行く。"))
+        assertEquals("花を見に行く", Choices.normalize("1. 花を見に行く"))
+        assertEquals("ラーメン", Choices.normalize("ラーメン！"))
+        assertEquals(1.0, Choices.similarity("あいうえおかきくけこ", "あいうえおかきくけこ"), 0.0)
+        assertTrue(Choices.similarity("あいうえおかきくけこ", "あいうえおかさくけこ") > 0)
+        // Short choices must be read exactly.
+        assertEquals(0.0, Choices.similarity("はい", "いい"), 0.0)
+    }
+
+    @Test
+    fun aChoiceIsSeenInAMenuButNotInTheDialogue() {
+        val match = Choices.find(menu("花を見に行く", "家に帰る", "学校に残る"), "家に帰る")
+        assertNotNull(match)
+        assertTrue(match!!.menu)
+        assertEquals(setOf("家に帰る", "花を見に行く", "学校に残る"), match.options.toSet())
+        // The same words in the story's line are not a menu.
+        assertNull(Choices.find(rows(dialogue("家に帰る")), "家に帰る"))
+        // A longer answer alone in the middle of the screen is one: some games dim the others.
+        assertNotNull(Choices.find(rows(piece("もう一度だけ彼女に会いに行く", 400)), "もう一度だけ彼女に会いに行く"))
+    }
+
+    private fun route() = listOf(
+        GuideStep("ここでセーブ", StepKind.SAVE),
+        GuideStep("花を見に行く", StepKind.CHOICE),
+        GuideStep("家に帰る", StepKind.CHOICE),
+        GuideStep("学校に残る", StepKind.CHOICE),
+        GuideStep("屋上へ向かう", StepKind.CHOICE),
+    )
+
+    @Test
+    fun aSaveIsShownWithTheChoiceAfterIt() {
+        val tracker = GuideTracker(route())
+        assertEquals(1, tracker.index)
+        assertEquals(listOf("ここでセーブ"), tracker.saveInstructions)
+    }
+
+    @Test
+    fun movesOnOnceTheMenuHasGone() {
+        val tracker = GuideTracker(route())
+        tracker.observe(menu("花を見に行く", "帰る"), 0)
+        assertTrue(tracker.detected)
+        // The cursor moving over the menu changes nothing.
+        tracker.observe(menu("花を見に行く", "帰る"), 500)
+        assertEquals(1, tracker.index)
+        // A blank fade is not an answer.
+        tracker.observe(emptyList(), 800)
+        assertEquals(1, tracker.index)
+        tracker.observe(rows(dialogue("きれいな花だね。")), 1500)
+        assertEquals(2, tracker.index)
+        assertTrue(tracker.tentative)
+        assertFalse(tracker.detected)
+        tracker.back()
+        assertEquals(1, tracker.index)
+    }
+
+    @Test
+    fun aSaveScreenAtTheChoiceIsNotAnAnswer() {
+        val tracker = GuideTracker(route())
+        tracker.observe(menu("花を見に行く", "帰る"), 0)
+        tracker.observe(rows(piece("セーブ", 80, width = 120), piece("ファイル 01", 300)), 1000)
+        assertEquals(1, tracker.index)
+    }
+
+    @Test
+    fun catchesUpToALaterChoice() {
+        val tracker = GuideTracker(route(), 2)
+        tracker.observe(menu("屋上へ向かう", "帰る"), 0)
+        assertEquals(4, tracker.index)
+        assertEquals(2, tracker.recoveredFrom)
+        assertTrue(tracker.detected)
+        tracker.back()
+        assertEquals(2, tracker.index)
+    }
+
+    @Test
+    fun aSaveStillToMakeIsNeverSkippedPast() {
+        // At a choice with a save before it, only the next choice is looked for.
+        val tracker = GuideTracker(route())
+        tracker.observe(menu("学校に残る", "帰る"), 0)
+        assertEquals(1, tracker.index)
+        tracker.observe(menu("家に帰る", "帰らない"), 100)
+        assertEquals(2, tracker.index)
+    }
+
+    @Test
+    fun aStepTakenByHandWaitsForTheOldMenuToGo() {
+        val tracker = GuideTracker(route())
+        tracker.observe(menu("花を見に行く", "家に帰る"), 0)
+        tracker.next()
+        assertEquals(2, tracker.index)
+        // 家に帰る is in the old menu, still up: it is not the next choice seen.
+        tracker.observe(menu("花を見に行く", "家に帰る"), 100)
+        assertFalse(tracker.detected)
+        tracker.observe(rows(dialogue("きれいな花だね。")), 200)
+        tracker.observe(menu("家に帰る", "外へ出る"), 300)
+        assertTrue(tracker.detected)
+    }
+
+    @Test
+    fun theRouteEnds() {
+        val tracker = GuideTracker(route(), 4)
+        tracker.observe(menu("屋上へ向かう", "帰る"), 0)
+        tracker.observe(rows(dialogue("風が強い。")), 1000)
+        assertTrue(tracker.complete)
+        assertNull(tracker.current)
+    }
+}

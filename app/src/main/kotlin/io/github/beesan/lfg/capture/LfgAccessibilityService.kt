@@ -35,8 +35,11 @@ import io.github.beesan.lfg.games.Hosts
 import io.github.beesan.lfg.lookup.CardButton
 import io.github.beesan.lfg.lookup.LookupController
 import io.github.beesan.lfg.lookup.LookupLine
+import io.github.beesan.lfg.overlay.GuideCommand
 import io.github.beesan.lfg.overlay.OverlayHost
 import io.github.beesan.lfg.overlay.earlierLine
+import io.github.beesan.lfg.overlay.guideOn
+import io.github.beesan.lfg.overlay.onGuide
 import io.github.beesan.lfg.ui.GameSounds
 import io.github.beesan.lfg.ui.GameWelcomeActivity
 import io.github.beesan.lfg.ui.MainActivity
@@ -341,6 +344,14 @@ class LfgAccessibilityService : AccessibilityService() {
                 }
             },
             onVnAnswer = { question, yes -> scope.launch(Dispatchers.IO) { app.characterNames.answer(question, yes) } },
+            guideCommand = { command ->
+                when (command) {
+                    GuideCommand.NEXT -> app.routeGuides.next()
+                    GuideCommand.BACK -> app.routeGuides.back()
+                    GuideCommand.HIDE -> app.routeGuides.toggleHidden()
+                    GuideCommand.FOLLOW -> app.routeGuides.followOffered()
+                }
+            },
         )
         // A game just given a profile takes it up as it is next in front, though it was the last game played.
         scope.launch { app.profiles.games.drop(1).collect { arrivals.forget() } }
@@ -406,6 +417,8 @@ class LfgAccessibilityService : AccessibilityService() {
                     endAside(read = !reading.sameStory(asideFrom))
                 }
                 overlays.onScreen(reading.displayId, true, front != null)
+                // The route guide watches for its choice in what was read, and for the menu to go.
+                overlays.screen(reading.displayId)?.let { app.routeGuides.onReading(reading.game.id, reading.lines, it.width, it.height) }
                 // The box was drawn from lookup: lookup comes back on the first lines read in it.
                 if (reading.lines.isNotEmpty() && afterBox?.isActive == true) {
                     afterBox?.cancel()
@@ -448,6 +461,9 @@ class LfgAccessibilityService : AccessibilityService() {
                 overlays.askVn(game?.let { withContext(Dispatchers.IO) { app.characterNames.question(it.id) } })
             }
         }
+        // The route guide of the game in front, over it.
+        scope.launch { frontGame.collect { app.routeGuides.onFront(it) } }
+        scope.launch { app.routeGuides.view.collect { overlays.onGuide(it) } }
         scope.launch {
             // Enough of every game's newest lines that the lines' screen still has those of the one being played.
             app.database.lines().recent(80).collect(overlays::onHistory)
@@ -827,7 +843,7 @@ class LfgAccessibilityService : AccessibilityService() {
                     val changed = !lately && withContext(Dispatchers.Default) {
                         pipeline.watch(
                             frame.hash, frame, 0, 0, areas,
-                            drawn + listOfNotNull(overlays.noticeOn(now.displayId)),
+                            drawn + listOfNotNull(overlays.noticeOn(now.displayId), overlays.guideOn(now.displayId)),
                         )
                     }
                     if (changed && overlays.onlyTextMarks) {
@@ -861,7 +877,7 @@ class LfgAccessibilityService : AccessibilityService() {
                             if (whole) now.covered else emptyList(),
                             areas,
                             // A notice of ours on the screen's picture: cut out, not waited for.
-                            if (whole) listOfNotNull(overlays.noticeOn(now.displayId)) else emptyList(),
+                            if (whole) listOfNotNull(overlays.noticeOn(now.displayId), overlays.guideOn(now.displayId)) else emptyList(),
                         )
                     }
                 }

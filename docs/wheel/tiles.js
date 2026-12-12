@@ -255,6 +255,13 @@ window.LFG_WHEEL = {
    "more": "View this game's character names from VNDB."
   },
   {
+   "id": "guide",
+   "label": "Route guide",
+   "about": "The choice to pick next",
+   "group": "LFG",
+   "more": "Follow a visual novel's route from VN-Guide: the choice to pick at each menu, and when to save. Step it on or back here."
+  },
+  {
    "id": "search",
    "label": "Search",
    "about": "Look up a word by typing it",
@@ -341,6 +348,7 @@ window.LFG_WHEEL = {
   "lines": "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
   "stats": "M5 20V11M10 20V5M15 20v-7M20 20V9",
   "names": "M12 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4.5 20.5c.8-3.8 3.9-6 7.5-6s6.7 2.2 7.5 6",
+  "guide": "M12 3v18M6 5h10l3 2.5L16 10H6zM18 12H8l-3 2.5L8 17h10z",
   "search": "M5 4.5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3zM5 16.5a3 3 0 0 1 3-3h10",
   "screens": "M4 3.5h16v8H4zM6 14.5h12v6H6z",
   "pause": "M8 5v14M16 5v14",

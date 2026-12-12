@@ -102,6 +102,7 @@ internal fun OverlayHost.cardAgain() {
             recapOf?.takeIf { recapGame == game.gameId }?.let { askRecapOf(game, it) }
         }
         WheelAction.NEXT -> gameLineNow()?.takeIf { prefs().aiReady }?.let { askRecapOf(it, OverlayHost.RecapOf.NEXT) }
+        WheelAction.GUIDE -> if (guide?.following == true) guideCommand(GuideCommand.BACK)
         else -> if (cardFor?.asksOfLine == true && prefs().aiReady) cardSlice?.let { askLine(it, again = true) }
     }
     render()
@@ -464,6 +465,7 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
             }
             CardContent(title = "Ask about this game", question = p.aiReady && p.ask, body = text, bodyColor = color)
         }
+        WheelAction.GUIDE -> guideCardContent()
         WheelAction.LINES -> {
             val game = gameLineNow()
             val lines = if (game == null) emptyList() else history.filter { it.gameId == game.gameId }.take(OverlayHost.LINES_SHOWN).reversed()
@@ -532,7 +534,9 @@ internal fun OverlayHost.cardKey(event: KeyEvent): Boolean {
         KeyEvent.KEYCODE_DPAD_DOWN -> if (down && !moveAskCursor(1)) cardView?.scrollBy(step)
         // On release: the field the question is written in must not get this button's up.
         KeyEvent.KEYCODE_BUTTON_X -> if (!down && explainAsks() && cardCanType) startTyping()
-        KeyEvent.KEYCODE_BUTTON_Y -> if (down && event.repeatCount == 0 && cardFor == WheelAction.EXPLAIN && prefs().translateReady && wheelLine?.lineId != null) {
+        KeyEvent.KEYCODE_BUTTON_Y -> if (down && event.repeatCount == 0 && guideCard()) {
+            if (guide?.following == true) guideCommand(GuideCommand.HIDE)
+        } else if (down && event.repeatCount == 0 && cardFor == WheelAction.EXPLAIN && prefs().translateReady && wheelLine?.lineId != null) {
             openCard(WheelAction.TRANSLATE)
         }
         KeyEvent.KEYCODE_BUTTON_L1 -> if (!down) cardAgain()
@@ -628,6 +632,7 @@ internal fun OverlayHost.cardConfirm() {
             openApp()
         }
         WheelAction.RECENT -> cardAsks.getOrNull(recentCursor)?.onPress?.invoke()
+        WheelAction.GUIDE -> guideConfirm()
         else -> if (cardFor?.asksOfLine == true && prefs().aiReady) cardSlice?.let {
             askLine(it, again = true)
             render()

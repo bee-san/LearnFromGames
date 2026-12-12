@@ -128,6 +128,7 @@ class App : Application() {
     val models by lazy { ModelStore(this) }
     val pictures by lazy { PictureKeeper(database, filesDir) }
     val gameFinder by lazy { GameFinder(this, scope) { settings.prefs.value } }
+    val routeGuides by lazy { io.github.beesan.lfg.guide.RouteGuides(this, scope, { settings.prefs.value }, { database.games().byId(it) }) }
     val characterNames by lazy { io.github.beesan.lfg.names.CharacterNames(this, database, dictionaries, scope, { settings.prefs.value }) }
 
     override fun onCreate() {
