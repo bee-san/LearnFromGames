@@ -8,54 +8,57 @@ import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.core.TextLine
 import io.github.beesan.lfg.core.downloadProblem
 import io.github.beesan.lfg.data.Game
+import io.github.beesan.lfg.names.CastMember
+import io.github.beesan.lfg.names.Portraits
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/** One route of a guide, as the routes wheel shows it: its [face], a path, when it is one character's. */
+data class RouteChoice(val id: String, val title: String, val reviewed: Boolean, val face: String = "")
+
 /**
  * The route guide of the game in front, as the overlay shows it. [following]
- * false: not followed, and [offer] is VN-Guide's guide for it, or null.
+ * false: not followed, and [routes] are those of VN-Guide's guide for it, to
+ * follow one of; none when it has none.
  */
 data class RouteView(
     val gameId: String,
     val following: Boolean,
-    val offer: GuideGame? = null,
-    val guideTitle: String = "",
+    val routes: List<RouteChoice> = emptyList(),
+    /** The route followed. */
+    val routeId: String = "",
     val routeTitle: String = "",
-    val reviewed: Boolean = true,
     val index: Int = 0,
-    val start: Int = 0,
     val total: Int = 0,
     val text: String = "",
-    val english: String = "",
     val kind: StepKind? = null,
+    /** What to save before the current choice is made. */
     val saves: List<String> = emptyList(),
-    /** The current choice is on the screen now. */
-    val detected: Boolean = false,
-    /** Moved on by what was read; Back undoes it. */
-    val tentative: Boolean = false,
-    val recoveredFrom: Int? = null,
+    /** Where the current choice is on the screen now; null when it is not there. */
+    val seen: ChoiceRow? = null,
     val complete: Boolean = false,
-    val nextRoute: GuideRoute? = null,
-    /** The choice just taken as made, said for a moment. */
-    val chose: String? = null,
-    /** Hidden over the game until the next choice shows. */
-    val dismissed: Boolean = false,
-    /** Shown over the game at every step, not only at a choice. */
-    val always: Boolean = false,
     val loading: Boolean = false,
     val error: String? = null,
 ) {
-    /** Whether the hint shows over the game: always, or only at a choice, a save or load to make, and a choice just made. */
-    fun showing(): Boolean = following && !loading && error == null && !dismissed &&
-        (always || detected || chose != null || kind != StepKind.CHOICE)
+    /** What the note over the game says: a save or load to make now; null for none. */
+    val note: String?
+        get() = when {
+            !following || complete || loading || error != null -> null
+            kind == StepKind.LOAD -> "Load your save"
+            kind == StepKind.SAVE || saves.isNotEmpty() -> "Save now"
+            else -> null
+        }
+
+    /** The note's detail: the guide's own words for the save or load, if it has any. */
+    val noteDetail: String
+        get() = if (kind == StepKind.SAVE || kind == StepKind.LOAD) text else saves.lastOrNull().orEmpty()
 }
 
 /** How the settings show a game's guide. */
@@ -75,7 +78,7 @@ data class GuideInfo(
  * Route guides for games, from VN-Guide: which game follows which guide and
  * route, how far it is, and the guide of the game in front, moved on by
  * what is read ([onReading]). Each game's choice is its own, kept in the
- * `route_guides` store; nothing is followed until the player says so.
+ * `route_guides` store; nothing is followed until the player picks a route.
  */
 class RouteGuides(
     private val context: Context,
@@ -83,29 +86,31 @@ class RouteGuides(
     private val prefs: () -> Prefs,
     /** A game's row, read from the database. */
     private val gameById: suspend (String) -> Game?,
+    /** The visual novel a game is linked to and its cast, for faces; null for none. */
+    private val castOf: suspend (String) -> Pair<String, List<CastMember>>? = { null },
     val library: GuideLibrary = GuideLibrary(File(context.filesDir, "vn-guide")),
+    private val faces: RouteFaces = RouteFaces(File(context.filesDir, "faces")),
 ) {
     private val store = context.getSharedPreferences("route_guides", Context.MODE_PRIVATE)
 
     private class Loaded(
         val gameId: String,
-        val game: GuideGame,
         val guide: Guide,
         val route: GuideRoute,
         val steps: List<GuideStep>,
         val fingerprint: String,
         val tracker: GuideTracker,
+        val slug: String,
     )
 
     private val lock = Any()
     private var frontId: String? = null
     private var loaded: Loaded? = null
     private var offer: GuideGame? = null
+    private var offered: Guide? = null
+    private var routeFaces: Map<String, String> = emptyMap()
     private var loading = false
     private var error: String? = null
-    private var dismissed = false
-    private var chose: String? = null
-    private var choseJob: Job? = null
     private var loadJob: Job? = null
 
     private val _view = MutableStateFlow<RouteView?>(null)
@@ -143,15 +148,6 @@ class RouteGuides(
         if (following(gameId) == null || !GuideFormat.safeId(routeId)) return
         store.edit().putString(KEY_ROUTE + gameId, routeId).apply()
         changedFor(gameId)
-    }
-
-    /** Whether the game's hint shows at every step, not only at a choice. */
-    fun always(gameId: String): Boolean = store.getBoolean(KEY_ALWAYS + gameId, false)
-
-    fun setAlways(gameId: String, on: Boolean) {
-        store.edit().putBoolean(KEY_ALWAYS + gameId, on).apply()
-        _changed.value++
-        if (gameId == synchronized(lock) { frontId }) publish()
     }
 
     /** The game's route from its first step again. */
@@ -212,7 +208,7 @@ class RouteGuides(
     }
 
     private fun save(l: Loaded) {
-        store.edit().putString("$KEY_AT${l.game.slug}/${l.route.id}", "${l.tracker.index}:${l.fingerprint}").apply()
+        store.edit().putString("$KEY_AT${l.slug}/${l.route.id}", "${l.tracker.index}:${l.fingerprint}").apply()
         _changed.value++
     }
 
@@ -233,9 +229,9 @@ class RouteGuides(
             loadJob?.cancel()
             loaded = null
             offer = null
+            offered = null
+            routeFaces = emptyMap()
             error = null
-            dismissed = false
-            chose = null
             loading = frontId != null
             frontId
         }
@@ -243,28 +239,35 @@ class RouteGuides(
         if (gameId == null) return
         loadJob = scope.launch(Dispatchers.IO) {
             val game = gameById(gameId)
-            val result = runCatching { load(gameId, game) }
+            val result = runCatching { load(gameId) }
             if (result.exceptionOrNull() is CancellationException) return@launch
             synchronized(lock) {
                 if (frontId != gameId) return@launch
                 loading = false
                 result.onSuccess { loaded = it }.onFailure { error = downloadProblem(it as? Exception ?: Exception(it), "The route guide couldn't be fetched.") }
             }
-            if (result.getOrNull() == null && game != null) {
+            if (result.getOrNull() == null && result.isSuccess && game != null) {
+                // Not followed: the routes of VN-Guide's guide for it, to pick one of on the wheel.
                 val found = foundFor(game)
-                synchronized(lock) { if (frontId == gameId && loaded == null) offer = found }
+                val guide = found?.let { runCatching { library.guide(it.slug) }.getOrNull() }
+                synchronized(lock) {
+                    if (frontId == gameId && loaded == null && guide != null) {
+                        offer = found
+                        offered = guide
+                    }
+                }
             }
             publish()
+            facesFor(gameId)
         }
     }
 
-    private fun load(gameId: String, game: Game?): Loaded? {
+    private fun load(gameId: String): Loaded? {
         val (slug, route) = following(gameId) ?: return null
         val guide = library.guide(slug)
         val chosen = guide.routes.firstOrNull { it.id == route } ?: guide.routes.first()
         val steps = library.steps(slug, chosen.id)
         val fingerprint = GuideLibrary.fingerprint(steps)
-        val entry = GuideGame(slug, game?.linkedVn.orEmpty(), guide.title)
         // A copy more than a day old is fetched again behind the game, for the next time it is opened.
         if (library.stale(slug, chosen.id) && networkAllowed()) scope.launch(Dispatchers.IO) {
             runCatching {
@@ -272,98 +275,93 @@ class RouteGuides(
                 library.steps(slug, chosen.id, refresh = true)
             }.onFailure { Log.i(TAG, "guide not refreshed: ${it.message}") }
         }
-        return Loaded(gameId, entry, guide, chosen, steps, fingerprint, GuideTracker(steps, savedIndex(slug, chosen.id, steps)))
+        return Loaded(gameId, guide, chosen, steps, fingerprint, GuideTracker(steps, savedIndex(slug, chosen.id, steps)), slug)
     }
 
-    /** A reading of the game in front: [lines] read on its screen, [width] by [height]. */
-    fun onReading(gameId: String, lines: List<TextLine>, width: Int, height: Int, nowMs: Long = System.currentTimeMillis()) {
+    /** The faces of the routes named for one character, kept the first time they are needed. */
+    private suspend fun facesFor(gameId: String) {
+        val routes = synchronized(lock) { (loaded?.guide ?: offered)?.routes.orEmpty() }
+        if (routes.isEmpty()) return
+        val (vn, cast) = castOf(gameId) ?: return
+        val found = HashMap<String, String>()
+        for (route in routes) {
+            val member = RouteFaces.whose(route.title, cast) ?: continue
+            val file = faces.kept(vn, member) ?: member.image.takeIf { it.isNotEmpty() && networkAllowed() }?.let { url ->
+                runCatching { Portraits.fetch(url)?.let { faces.keep(vn, member, it.bytes) } }.getOrNull()
+            }
+            file?.let { found[route.id] = it.path }
+        }
+        if (found.isEmpty()) return
+        synchronized(lock) { if (frontId == gameId) routeFaces = found else return }
+        publish()
+    }
+
+    /**
+     * A reading of the game in front: [lines] read on its screen, [width] by [height]. [choices] is what
+     * was read in its choice box, or null for a game without one: then only it is looked in for answers.
+     */
+    fun onReading(gameId: String, lines: List<TextLine>, choices: List<TextLine>?, width: Int, height: Int, nowMs: Long = System.currentTimeMillis()) {
         val changed = synchronized(lock) {
             val l = loaded?.takeIf { it.gameId == gameId && frontId == gameId } ?: return
             val before = l.tracker.index
-            val wasSeen = l.tracker.detected
-            val step = l.tracker.current
-            l.tracker.observe(Choices.rows(lines, width, height), nowMs, autoAdvance = true)
-            if (l.tracker.index != before) {
-                dismissed = false
-                if (!l.tracker.detected && step?.kind == StepKind.CHOICE && l.tracker.recoveredFrom == null) said(step.text)
-                save(l)
-            }
-            if (l.tracker.detected && !wasSeen) {
-                // A choice seen is shown even after the hint was hidden.
-                dismissed = false
-                chose = null
-            }
-            l.tracker.index != before || l.tracker.detected != wasSeen
+            val wasSeen = l.tracker.seen
+            val rows = if (choices == null) Choices.rows(lines, width, height) else Choices.rows(choices, width, height, boxed = true)
+            // With a choice box, an empty box is a menu gone; only a screen with nothing on it says nothing.
+            if (rows.isEmpty() && (choices == null || lines.isEmpty())) return
+            l.tracker.observe(rows, nowMs, autoAdvance = true, blank = false)
+            if (l.tracker.index != before) save(l)
+            l.tracker.index != before || l.tracker.seen != wasSeen
         }
         if (changed) publish()
-    }
-
-    /** Says for a moment that [text] was taken as chosen. */
-    private fun said(text: String) {
-        chose = text
-        choseJob?.cancel()
-        choseJob = scope.launch {
-            delay(CHOSE_MS)
-            synchronized(lock) { chose = null }
-            publish()
-        }
     }
 
     private fun step(move: (GuideTracker) -> Unit) {
         synchronized(lock) {
             val l = loaded ?: return
             move(l.tracker)
-            dismissed = false
-            chose = null
             save(l)
         }
         publish()
     }
 
-    /** The next step: the save or load done, or the choice made. At a route's end, the route after it. */
-    fun next() {
-        val l = synchronized(lock) { loaded } ?: return
-        if (l.tracker.complete) {
-            val after = l.guide.routes.getOrNull(l.guide.routes.indexOf(l.route) + 1) ?: return
-            setRoute(l.gameId, after.id)
-            return
-        }
-        step { it.next() }
-    }
-
+    /** Back a step: a choice taken as made by mistake, or one to make again. */
     fun back() = step { it.back() }
 
-    /** Hides the hint over the game until the next choice shows; or shows it again. */
-    fun toggleHidden() {
-        synchronized(lock) { dismissed = !dismissed }
-        publish()
+    /** On a step by hand: a save made, or a choice the screen did not show. */
+    fun next() = step { it.next() }
+
+    /** Follows the route [routeId] of the game in front: of the guide it follows, or of the one found for it. */
+    fun pickRoute(routeId: String) {
+        val (gameId, found) = synchronized(lock) { frontId to offer }
+        if (gameId == null) return
+        when {
+            following(gameId) != null -> setRoute(gameId, routeId)
+            found != null -> follow(gameId, found, routeId)
+        }
     }
 
-    /** Follows the guide offered for the game in front. */
-    fun followOffered() {
-        val (gameId, found) = synchronized(lock) { frontId to offer }
-        if (gameId != null && found != null) follow(gameId, found)
+    /** Stops following a guide in the game in front. */
+    fun off() {
+        val gameId = synchronized(lock) { frontId } ?: return
+        follow(gameId, null)
     }
 
     private fun publish() {
         _view.value = synchronized(lock) {
             val gameId = frontId ?: return@synchronized null
             val l = loaded
+            fun choices(guide: Guide) = guide.routes.map { RouteChoice(it.id, it.title, it.reviewed, routeFaces[it.id].orEmpty()) }
             when {
                 l != null -> {
                     val t = l.tracker
-                    val at = l.guide.routes.indexOf(l.route)
                     RouteView(
-                        gameId, following = true, guideTitle = l.guide.title, routeTitle = l.route.title, reviewed = l.route.reviewed,
-                        index = t.index, start = t.startIndex, total = l.steps.size,
-                        text = t.current?.text.orEmpty(), english = t.current?.english.orEmpty(), kind = t.current?.kind,
-                        saves = t.saveInstructions, detected = t.detected, tentative = t.tentative, recoveredFrom = t.recoveredFrom,
-                        complete = t.complete, nextRoute = l.guide.routes.getOrNull(at + 1).takeIf { t.complete },
-                        chose = chose, dismissed = dismissed, always = always(gameId),
+                        gameId, following = true, routes = choices(l.guide), routeId = l.route.id, routeTitle = l.route.title,
+                        index = t.index, total = l.steps.size, text = t.current?.text.orEmpty(), kind = t.current?.kind,
+                        saves = t.saveInstructions, seen = t.seen, complete = t.complete,
                     )
                 }
                 loading || error != null -> RouteView(gameId, following = following(gameId) != null, loading = loading, error = error)
-                offer != null -> RouteView(gameId, following = false, offer = offer)
+                offered != null -> RouteView(gameId, following = false, routes = choices(offered!!))
                 else -> null
             }
         }
@@ -381,9 +379,5 @@ class RouteGuides(
         private const val KEY_ROUTE = "route."
         private const val KEY_TITLE = "title."
         private const val KEY_AT = "at."
-        private const val KEY_ALWAYS = "always."
-
-        /** How long "chosen" is said after a choice is taken as made. */
-        const val CHOSE_MS = 4_000L
     }
 }

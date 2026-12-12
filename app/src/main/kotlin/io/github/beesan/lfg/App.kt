@@ -114,6 +114,7 @@ class App : Application() {
     val settings by lazy { Settings(this) }
     val dialogueBoxes by lazy { DialogueBoxes(this) }
     val extraBoxes by lazy { ExtraBoxes(this) }
+    val choiceBoxes by lazy { DialogueBoxes(this, DialogueBoxes.CHOICES) }
     val wheels by lazy { Wheels(this) }
     val profiles by lazy { Profiles(this, settings, anki, scope) }
     val speech by lazy { Speech(this) { settings.prefs.value.learning } }
@@ -128,7 +129,9 @@ class App : Application() {
     val models by lazy { ModelStore(this) }
     val pictures by lazy { PictureKeeper(database, filesDir) }
     val gameFinder by lazy { GameFinder(this, scope) { settings.prefs.value } }
-    val routeGuides by lazy { io.github.beesan.lfg.guide.RouteGuides(this, scope, { settings.prefs.value }, { database.games().byId(it) }) }
+    val routeGuides by lazy {
+        io.github.beesan.lfg.guide.RouteGuides(this, scope, { settings.prefs.value }, { database.games().byId(it) }, { characterNames.castWithFaces(it) })
+    }
     val characterNames by lazy { io.github.beesan.lfg.names.CharacterNames(this, database, dictionaries, scope, { settings.prefs.value }) }
 
     override fun onCreate() {

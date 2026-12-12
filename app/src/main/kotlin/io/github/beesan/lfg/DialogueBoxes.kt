@@ -9,17 +9,18 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * The dialogue box drawn for each game, by the game's id. A game without one
  * is read on its whole screen. They are kept in the settings' own file, so a
- * backup carries them.
+ * backup carries them. With [key] [CHOICES], each game's choice box instead:
+ * where its menus' answers show, read for the route guide alone.
  */
-class DialogueBoxes(context: Context) {
+class DialogueBoxes(context: Context, private val key: String = KEY) {
     private val store = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val _boxes = MutableStateFlow(read())
     val boxes: StateFlow<Map<String, DialogueBox>> = _boxes
 
     private fun read(): Map<String, DialogueBox> = buildMap {
         for ((key, value) in store.all) {
-            if (!key.startsWith(KEY)) continue
-            (value as? String)?.let(DialogueBox::decode)?.let { put(key.removePrefix(KEY), it) }
+            if (!key.startsWith(this@DialogueBoxes.key)) continue
+            (value as? String)?.let(DialogueBox::decode)?.let { put(key.removePrefix(this@DialogueBoxes.key), it) }
         }
     }
 
@@ -27,7 +28,7 @@ class DialogueBoxes(context: Context) {
 
     /** This game is read in [box] from now on; with null, on its whole screen again. */
     operator fun set(gameId: String, box: DialogueBox?) {
-        store.edit().apply { if (box == null) remove(KEY + gameId) else putString(KEY + gameId, box.encode()) }.apply()
+        store.edit().apply { if (box == null) remove(key + gameId) else putString(key + gameId, box.encode()) }.apply()
         _boxes.value = if (box == null) _boxes.value - gameId else _boxes.value + (gameId to box)
     }
 
@@ -38,9 +39,12 @@ class DialogueBoxes(context: Context) {
         store.edit().putBoolean(OFFERED + gameId, true).apply()
     }
 
-    private companion object {
-        const val KEY = "dialogueBox."
-        const val OFFERED = "dialogueBoxOffered."
+    companion object {
+        private const val KEY = "dialogueBox."
+        private const val OFFERED = "dialogueBoxOffered."
+
+        /** The key the choice boxes are kept under. */
+        const val CHOICES = "choiceBox."
     }
 }
 

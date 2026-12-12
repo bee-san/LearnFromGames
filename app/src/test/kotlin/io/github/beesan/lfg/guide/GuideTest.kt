@@ -161,6 +161,52 @@ class GuideTest {
     }
 
     @Test
+    fun knowsWhereTheAnswerIsOnTheScreen() {
+        val tracker = GuideTracker(route())
+        tracker.observe(menu("花を見に行く", "帰る"), 0)
+        val seen = tracker.seen
+        assertNotNull(seen)
+        assertEquals(0.3, seen!!.y1, 1e-9)
+        assertEquals(0.34, seen.y3, 1e-9)
+        tracker.observe(rows(dialogue("きれいな花だね。")), 1000)
+        assertNull(tracker.seen)
+    }
+
+    @Test
+    fun inTheChoiceBoxEveryRowIsAnAnswer() {
+        // Short answers, not lined up as a menu: outside a choice box they would not count.
+        val steps = listOf(GuideStep("はい", StepKind.CHOICE), GuideStep("いいえ", StepKind.CHOICE))
+        val boxed = { lines: List<TextLine> -> Choices.rows(lines, size, size, boxed = true) }
+        val loose = listOf(piece("はい", 300, width = 80, left = 200), piece("いいえ", 300, width = 100, left = 600))
+        assertNull(Choices.find(rows(*loose.toTypedArray()), "はい"))
+        val tracker = GuideTracker(steps)
+        tracker.observe(boxed(loose), 0)
+        assertTrue(tracker.detected)
+        // An empty box is the menu gone, though the dialogue is still on the screen.
+        tracker.observe(boxed(emptyList()), 1000, blank = false)
+        assertEquals(1, tracker.index)
+    }
+
+    @Test
+    fun aSaveOrLoadNeedsNoPress() {
+        val steps = listOf(
+            GuideStep("セーブ1にセーブ", StepKind.SAVE),
+            GuideStep("セーブ1をロード", StepKind.LOAD),
+            GuideStep("学校に残る", StepKind.CHOICE),
+        )
+        val tracker = GuideTracker(steps)
+        assertEquals(0, tracker.index)
+        tracker.observe(rows(dialogue("放課後になった。")), 0)
+        assertEquals(0, tracker.index)
+        // The choice after them on the screen says both were done.
+        tracker.observe(menu("学校に残る", "帰る"), 100)
+        assertEquals(2, tracker.index)
+        assertTrue(tracker.detected)
+        tracker.back()
+        assertEquals(0, tracker.index)
+    }
+
+    @Test
     fun theRouteEnds() {
         val tracker = GuideTracker(route(), 4)
         tracker.observe(menu("屋上へ向かう", "帰る"), 0)

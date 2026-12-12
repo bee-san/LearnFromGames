@@ -12,6 +12,12 @@ object WheelIcons {
     /** A box's corners, with room for its number in the middle. */
     const val BOX = "M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"
 
+    /** The routes wheel's own: a route, back a step, off, and the choice box (a box with answers in it). */
+    const val GUIDE_ROUTE = "M6 21V4M6 4h11l-2 4 2 4H6"
+    const val GUIDE_BACK = "M10 6l-6 6 6 6M4 12h16"
+    const val GUIDE_OFF = "M6 6l12 12M18 6L6 18"
+    const val GUIDE_CHOICE_BOX = BOX + "M8 10h8M8 14h8"
+
     val LFG: Map<String, String> = linkedMapOf(
         "wheel" to "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM12 3v5.5M12 15.5V21M3 12h5.5M15.5 12H21",
         "ai" to "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z",

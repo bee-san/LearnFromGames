@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 /**
  * A game's route guide, in its card in Games and apps: VN-Guide's guide for
  * its visual novel, or one picked by hand; the route followed, how far it
- * is, and when the hint shows over the game.
+ * is.
  */
 @Composable
 fun GameGuideRow(game: Game, guides: RouteGuides, changed: Int) {
@@ -65,9 +65,6 @@ fun GameGuideRow(game: Game, guides: RouteGuides, changed: Int) {
                     }
                 }
             }
-            Choice(listOf("choices" to "At choices", "always" to "Always"), if (guides.always(game.id)) "always" else "choices") {
-                guides.setAlways(game.id, it == "always")
-            }
             Buttons {
                 LfgButton("Start over", { scope.launch(kotlinx.coroutines.Dispatchers.IO) { guides.restart(game.id) } })
                 LfgButton("Other guide…", { picking = !picking })
@@ -78,7 +75,10 @@ fun GameGuideRow(game: Game, guides: RouteGuides, changed: Int) {
                 i.found?.let { found -> LfgButton("Follow", { guides.follow(game.id, found) }, primary = true) }
                 LfgButton(if (i.found == null) "Pick a guide…" else "Other guide…", { picking = !picking })
             }
-            Text("It tells you what's ahead: follow it only if you want to.", color = Lfg.Dim, fontSize = 13.sp)
+            Text(
+                "Or pick a route from Route guide on the wheel while you play. It tells you what's ahead: follow it only if you want to.",
+                color = Lfg.Dim, fontSize = 13.sp,
+            )
         }
         if (picking) GuidePicker(guides, followed?.slug) { picked ->
             picking = false

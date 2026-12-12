@@ -19,6 +19,10 @@ data class CastMember(
     val sex: String = "",
     /** main, primary, side or appears. */
     val role: String = "",
+    /** VNDB's id for the character (c123); empty in a cast kept before it was. */
+    val id: String = "",
+    /** The character's picture on VNDB, only one rated safe: empty for none. */
+    val image: String = "",
 ) {
     /** Every way the character is written that the lines could hold, longest first. Aliases only find them: one may give away who they really are. */
     val spellings: List<String>
@@ -38,10 +42,14 @@ object Cast {
     /** Most characters one prompt names: the lines rarely hold more, and a long list costs for nothing. */
     const val MOST = 12
 
+    /** Below this rating of VNDB's, a picture is safe to show over a game. */
+    private const val SAFE = 0.5
+
     fun of(characters: List<Character>): List<CastMember> = characters.distinctBy { it.id }.map { c ->
         CastMember(
             written = c.nameOriginal.ifBlank { c.name }, reading = NameReadingsParser.generateNameReadings(c.nameOriginal, c.name).full.takeIf { c.nameOriginal.isNotBlank() }.orEmpty(),
             romanised = c.name, aliases = c.aliases, sex = when (c.sex) { "m" -> "male"; "f" -> "female"; else -> "" }, role = c.role,
+            id = c.id, image = c.imageUrl?.takeIf { (c.imageSexual ?: 2.0) < SAFE }.orEmpty(),
         )
     }
 

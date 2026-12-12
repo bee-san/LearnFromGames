@@ -151,13 +151,15 @@ data class ChoiceRow(
     val isolated: Boolean,
     val number: Int? = null,
     val numbered: Boolean = false,
+    /** Read in the game's choice box: every row there is an answer of the menu. */
+    val boxed: Boolean = false,
 ) {
     val height get() = y3 - y1
     val center get() = (x1 + x3) / 2
 }
 
 /** A choice of the guide found on the screen: the menu's [options] as read, the guide's own first. */
-data class ChoiceMatch(val text: String, val observed: String, val exact: Boolean, val menu: Boolean, val options: List<String>)
+data class ChoiceMatch(val text: String, val observed: String, val exact: Boolean, val menu: Boolean, val options: List<String>, val row: ChoiceRow? = null)
 
 object Choices {
     private val lead = Regex("^(?:[▶▷►●○・]\\s*|\\d{1,2}[.)．、]\\s*)")
@@ -174,8 +176,11 @@ object Choices {
 
     fun isSaveControl(text: String): Boolean = saveControl.containsMatchIn(text)
 
-    /** The rows of [lines], read on a screen [width] by [height], as choices are looked for in them. */
-    fun rows(lines: List<TextLine>, width: Int, height: Int): List<ChoiceRow> {
+    /**
+     * The rows of [lines], read on a screen [width] by [height], as choices are looked for in them;
+     * [boxed]: read in the game's choice box, where each row is an answer.
+     */
+    fun rows(lines: List<TextLine>, width: Int, height: Int, boxed: Boolean = false): List<ChoiceRow> {
         if (width <= 0 || height <= 0 || lines.size > 500) return emptyList()
         val out = ArrayList<ChoiceRow>()
         for (line in lines) {
@@ -195,7 +200,7 @@ object Choices {
                 val number = Regex("^(\\d{1,2})[.)、]\\s*(?=[^\\d\\s])").find(source)?.groupValues?.get(1)?.toInt()
                 out += ChoiceRow(
                     normalize(text), x1.coerceIn(0.0, 1.0), y1.coerceIn(0.0, 1.0), x3.coerceIn(0.0, 1.0), y3.coerceIn(0.0, 1.0),
-                    isolated, number, Regex("^\\d{1,2}[.)、]").containsMatchIn(source),
+                    isolated || boxed, number, Regex("^\\d{1,2}[.)、]").containsMatchIn(source), boxed,
                 )
             }
         }
@@ -260,6 +265,13 @@ object Choices {
             if (allowFuzzy) lines.filter { similarity(it.text, target) > 0 && (it.isolated || hasMenuLayout(it)) } else emptyList()
         }
         val match = matches.singleOrNull() ?: return null
+        // In the choice box every row is an answer, however short, and the others there are the rest of the menu.
+        if (match.boxed) {
+            val similarity = similarity(match.text, target)
+            if (similarity < 0.85) return null
+            val others = lines.filter { it.boxed && it !== match && it.text.isNotEmpty() && !isSaveControl(it.text) }.map { it.text }
+            return ChoiceMatch(target, match.text, similarity == 1.0, true, (listOf(target, match.text) + others).distinct(), match)
+        }
         val short = target.codePointCount(0, target.length) <= 4
         val peers = lines.filter { line ->
             if (line === match || line.text.isEmpty() || line.text == target || isSaveControl(line.text)) return@filter false
@@ -277,7 +289,7 @@ object Choices {
         val similarity = similarity(match.text, target)
         val confidence = similarity + if (menu) 0.03 else 0.0
         if (similarity < 1 && (!(match.isolated || hasMenuLayout(match)) || confidence < 0.88)) return null
-        return ChoiceMatch(target, match.text, similarity == 1.0, menu, (listOf(target, match.text) + peers.map { it.text }).distinct())
+        return ChoiceMatch(target, match.text, similarity == 1.0, menu, (listOf(target, match.text) + peers.map { it.text }).distinct(), match)
     }
 }
 
@@ -294,7 +306,7 @@ object Choices {
  */
 class GuideTracker(val steps: List<GuideStep>, start: Int = 0) {
     /** A choice seen on the screen: its menu's answers, and the save buttons that were already there. */
-    private data class Armed(val options: List<String>, val since: Long, val saveControls: List<ChoiceRow>)
+    private data class Armed(val options: List<String>, val since: Long, val saveControls: List<ChoiceRow>, val row: ChoiceRow?)
 
     var index: Int = choiceAfterSave(start.takeIf { it in 0..steps.size } ?: 0)
         private set
@@ -317,6 +329,9 @@ class GuideTracker(val steps: List<GuideStep>, start: Int = 0) {
 
     /** The current choice is on the screen now. */
     val detected: Boolean get() = armed != null
+
+    /** Where the current choice is on the screen now, as last read; null when it is not there. */
+    val seen: ChoiceRow? get() = armed?.row
 
     /** The first step shown with the current one: the saves that come just before a choice are done at it. */
     val startIndex: Int
@@ -380,13 +395,18 @@ class GuideTracker(val steps: List<GuideStep>, start: Int = 0) {
 
     /**
      * A reading of the screen, its rows as [Choices.rows] gives them, at
-     * [nowMs]. With [autoAdvance] off, a choice is only seen, never taken as made.
+     * [nowMs]. With [autoAdvance] off, a choice is only seen, never taken as made. [blank]: nothing
+     * at all is on the screen, which says nothing of the menu.
      */
-    fun observe(rows: List<ChoiceRow>, nowMs: Long, autoAdvance: Boolean = true) {
+    fun observe(rows: List<ChoiceRow>, nowMs: Long, autoAdvance: Boolean = true, blank: Boolean = rows.isEmpty()) {
         val step = current ?: return
-        if (step.kind != StepKind.CHOICE) return
-        // A blank screen, as a fade between scenes, says nothing about the menu.
-        if (rows.isEmpty()) return
+        // A blank screen, as a fade between scenes, says nothing about the menu. An empty choice box does: it has gone.
+        if (blank) return
+        if (step.kind != StepKind.CHOICE) {
+            // A save or load needs no press: the next choice on the screen says it was done.
+            if (autoAdvance) afterSaveOrLoad(rows, nowMs)
+            return
+        }
         blocked?.let { left ->
             if (rows.any { Choices.containsOption(left, it.text) }) return
             blocked = null
@@ -406,7 +426,7 @@ class GuideTracker(val steps: List<GuideStep>, start: Int = 0) {
         }
         match?.let { found ->
             val before = armed
-            armed = Armed(found.options, before?.since ?: nowMs, rows.filter { Choices.isSaveControl(it.text) })
+            armed = Armed(found.options, before?.since ?: nowMs, rows.filter { Choices.isSaveControl(it.text) }, found.row)
             return
         }
         val seen = armed ?: return
@@ -423,6 +443,19 @@ class GuideTracker(val steps: List<GuideStep>, start: Int = 0) {
         tentative = true
         // This reading may already show the next menu.
         observe(rows, nowMs, autoAdvance = false)
+    }
+
+    /** At a save or load: the choice after it, shown as a menu, is where the player is now. */
+    private fun afterSaveOrLoad(rows: List<ChoiceRow>, nowMs: Long) {
+        var at = index
+        while (steps.getOrNull(at)?.kind.let { it == StepKind.SAVE || it == StepKind.LOAD } && at - index < LOOK_AHEAD) at++
+        if (steps.getOrNull(at)?.kind != StepKind.CHOICE) return
+        val found = Choices.find(rows, steps[at].text, allowFuzzy = false, requireMenu = true) ?: return
+        val from = index
+        jump(at)
+        tentative = true
+        recoveredFrom = from
+        armed = Armed(found.options, nowMs, rows.filter { Choices.isSaveControl(it.text) }, found.row)
     }
 
     companion object {

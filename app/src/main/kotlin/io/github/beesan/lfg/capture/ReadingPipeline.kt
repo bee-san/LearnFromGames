@@ -43,6 +43,8 @@ data class Reading(
     val atMs: Long,
     /** When each line began to appear on screen, which is before it settled and was read. */
     val appearedAtMs: List<Long> = emptyList(),
+    /** What was read in the game's choice box: for the route guide only, never kept as lines. */
+    val choices: List<TextLine> = emptyList(),
 ) {
     /** Whether [other] has the same story text, give or take how it was read: a menu's text does not count. */
     fun sameStory(other: Reading?): Boolean = other != null && game.id == other.game.id && sameLetters(story(), other.story())
@@ -86,6 +88,10 @@ class ReadingPipeline(
 
     /** The boxes the last picture was read in, or none for the whole of it. */
     private var lastAreas: List<Box> = emptyList()
+
+    /** The game's choice box, as last given to [onFrame], and what was last read in it. */
+    private var choiceAreas: List<Box> = emptyList()
+    private var choiceRows: List<TextLine> = emptyList()
 
     /** Reused between frames, as [buffer] is: the part of the picture a dialogue box has read. */
     private var cutBuffer: IntArray? = null
@@ -422,10 +428,13 @@ class ReadingPipeline(
      * [ours] is where this app draws on the picture (a notice), in display pixels: it is blanked out
      * before anything looks at the pixels, so it is neither read nor taken for a change, and no line
      * running through it is kept.
+     *
+     * [choices] is the game's choice box, in display pixels, if it has one: read beside [areas], and
+     * what is in it is published as [Reading.choices], not kept as lines.
      */
     suspend fun onFrame(
         hash: Long, picture: Picture, game: Game, displayId: Int, nowMs: Long, offsetX: Int = 0, offsetY: Int = 0,
-        covered: List<Box> = emptyList(), areas: List<Box> = emptyList(), ours: List<Box> = emptyList(),
+        covered: List<Box> = emptyList(), areas: List<Box> = emptyList(), ours: List<Box> = emptyList(), choices: List<Box> = emptyList(),
     ): Boolean {
         val engine = reader() ?: return false
         forgetNow()
@@ -438,7 +447,7 @@ class ReadingPipeline(
             previousFound = null
             lastGame = game.id
             kept[game.id]?.recent = null
-        } else if (areas != lastAreas) {
+        } else if (areas != lastAreas || choices != choiceAreas) {
             // The box was drawn, moved or taken away: what the probe made of the old part says nothing of this one.
             detector.reset()
             lastSignature = null
@@ -446,6 +455,7 @@ class ReadingPipeline(
             previousFound = null
         }
         lastAreas = areas
+        choiceAreas = choices
         if (eager) {
             detector.settleNext()
             eager = false
@@ -476,8 +486,8 @@ class ReadingPipeline(
         }
         buffer = pixels
         val whole = Frame(width, height, pixels)
-        // What is probed and read: the whole picture, or the part the game's dialogue box is in.
-        val cut = cutFor(areas, offsetX, offsetY, width, height)
+        // What is probed and read: the whole picture, or the part the game's dialogue box is in, and its choice box.
+        val cut = cutFor(if (areas.isEmpty()) areas else areas + choices, offsetX, offsetY, width, height)
         val frame by lazy(LazyThreadSafetyMode.NONE) {
             if (cut == null) whole else Perf.measure("cut") {
                 cut.of(whole, cutBuffer).also { cutBuffer = it.argb }
@@ -497,7 +507,10 @@ class ReadingPipeline(
                 detector.offer(signature, nowMs)
                 readMissed(engine, game, displayId, width, height, offsetX, offsetY, covered, cut, areas, ours)
                 interfaceText.onReading(emptyList())
-                if (!forgetting && _latest.value?.lines?.isNotEmpty() == true) _latest.value = Reading(game, displayId, emptyList(), emptyList(), null, nowMs)
+                choiceRows = emptyList()
+                if (!forgetting && (_latest.value?.lines?.isNotEmpty() == true || _latest.value?.choices?.isNotEmpty() == true)) {
+                    _latest.value = Reading(game, displayId, emptyList(), emptyList(), null, nowMs)
+                }
                 // A game going on with no text in it, as at the look before, is as good as a still screen
                 // and is looked at as seldom: an emulator needs the processor more. A line appearing ends that.
                 return known != null && known.isEmpty()
@@ -577,6 +590,11 @@ class ReadingPipeline(
             .map { it.moved(offsetX + (cut?.box?.left ?: 0), offsetY + (cut?.box?.top ?: 0)) }
             // Text under another window (a system dialog on a whole-screen picture) is not the game's.
             .filter { line -> covered.none { it.intersects(line.box) } && ours.none { across(line, it) } }
+            // What is in the choice box is the route guide's alone: a menu's answers, never the story's lines.
+            .let { rows ->
+                choiceRows = if (choiceAreas.isEmpty()) emptyList() else TreeText.within(rows, choiceAreas)
+                if (choiceRows.isEmpty()) rows else rows.filter { row -> choiceRows.none { it === row } }
+            }
             // The room read around a box is for reading its edges well, not for what lies in it.
             .let { rows -> if (cut != null && areas.isNotEmpty()) TreeText.within(rows, areas) else rows }
         // A reader returns rows; the game shows sentences. From here on a piece is a whole piece of text.
@@ -584,7 +602,9 @@ class ReadingPipeline(
         if (pieces.isEmpty()) {
             interfaceText.onReading(emptyList())
             // Nothing of the game's text is on screen now: the lines before are not there to tap.
-            if (publish && !forgetting && _latest.value?.lines?.isNotEmpty() == true) _latest.value = Reading(game, displayId, emptyList(), emptyList(), null, nowMs)
+            if (publish && !forgetting && (_latest.value?.lines?.isNotEmpty() == true || _latest.value?.choices != choiceRows)) {
+                _latest.value = Reading(game, displayId, emptyList(), emptyList(), null, nowMs, choices = choiceRows)
+            }
             return
         }
         val telling = apart()
@@ -716,7 +736,7 @@ class ReadingPipeline(
         memory.rows.keys.retainAll(named)
         memory.appeared.keys.retainAll(named)
         Perf.measure("save.crops") { saveCrops(bitmap, fresh, offsetX, offsetY) }
-        if (publish && !forgetting) _latest.value = Reading(game, displayId, lines, saved, framePath, nowMs, appeared)
+        if (publish && !forgetting) _latest.value = Reading(game, displayId, lines, saved, framePath, nowMs, appeared, choiceRows)
     }
 
     /**

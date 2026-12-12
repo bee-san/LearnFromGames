@@ -346,12 +346,12 @@ class LfgAccessibilityService : AccessibilityService() {
             onVnAnswer = { question, yes -> scope.launch(Dispatchers.IO) { app.characterNames.answer(question, yes) } },
             guideCommand = { command ->
                 when (command) {
-                    GuideCommand.NEXT -> app.routeGuides.next()
-                    GuideCommand.BACK -> app.routeGuides.back()
-                    GuideCommand.HIDE -> app.routeGuides.toggleHidden()
-                    GuideCommand.FOLLOW -> app.routeGuides.followOffered()
+                    is GuideCommand.Route -> app.routeGuides.pickRoute(command.id)
+                    GuideCommand.Back -> app.routeGuides.back()
+                    GuideCommand.Off -> app.routeGuides.off()
                 }
             },
+            choiceBoxDrawn = { front?.game?.id?.let { app.choiceBoxes[it] } != null },
         )
         // A game just given a profile takes it up as it is next in front, though it was the last game played.
         scope.launch { app.profiles.games.drop(1).collect { arrivals.forget() } }
@@ -418,7 +418,10 @@ class LfgAccessibilityService : AccessibilityService() {
                 }
                 overlays.onScreen(reading.displayId, true, front != null)
                 // The route guide watches for its choice in what was read, and for the menu to go.
-                overlays.screen(reading.displayId)?.let { app.routeGuides.onReading(reading.game.id, reading.lines, it.width, it.height) }
+                overlays.screen(reading.displayId)?.let {
+                    val boxed = app.choiceBoxes[reading.game.id] != null && reading.game.packageName != packageName
+                    app.routeGuides.onReading(reading.game.id, reading.lines, reading.choices.takeIf { boxed }, it.width, it.height)
+                }
                 // The box was drawn from lookup: lookup comes back on the first lines read in it.
                 if (reading.lines.isNotEmpty() && afterBox?.isActive == true) {
                     afterBox?.cancel()
@@ -825,6 +828,7 @@ class LfgAccessibilityService : AccessibilityService() {
             Perf.add("shot", System.nanoTime() - shotAt)
             // Where this game's dialogue is, if the player has drawn it, and any box read beside it: only those are read.
             val areas = readingAreas(now.game, now.displayId)
+            val choiceBox = choiceAreas(now.game, now.displayId)
             // A picture of the game's window has nothing of ours in it. One of the whole screen (all there is
             // before Android 14) shows our mark and entry, and cannot be read: it is only watched for the text
             // around them changing. When it has, they stand aside for one clean picture, read as any other.
@@ -842,7 +846,7 @@ class LfgAccessibilityService : AccessibilityService() {
                     val lately = asideForNothing != 0L && SystemClock.uptimeMillis() - asideForNothing < asideWait
                     val changed = !lately && withContext(Dispatchers.Default) {
                         pipeline.watch(
-                            frame.hash, frame, 0, 0, areas,
+                            frame.hash, frame, 0, 0, if (areas.isEmpty()) areas else areas + choiceBox,
                             drawn + listOfNotNull(overlays.noticeOn(now.displayId), overlays.guideOn(now.displayId)),
                         )
                     }
@@ -878,6 +882,7 @@ class LfgAccessibilityService : AccessibilityService() {
                             areas,
                             // A notice of ours on the screen's picture: cut out, not waited for.
                             if (whole) listOfNotNull(overlays.noticeOn(now.displayId), overlays.guideOn(now.displayId)) else emptyList(),
+                            choiceBox,
                         )
                     }
                 }

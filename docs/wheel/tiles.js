@@ -257,9 +257,9 @@ window.LFG_WHEEL = {
   {
    "id": "guide",
    "label": "Route guide",
-   "about": "The choice to pick next",
+   "about": "Pick a route to follow",
    "group": "LFG",
-   "more": "Follow a visual novel's route from VN-Guide: the choice to pick at each menu, and when to save. Step it on or back here."
+   "more": "A wheel of the visual novel's routes from VN-Guide: pick one, and the answer to choose is outlined at each menu. Shown by itself for a game with a guide."
   },
   {
    "id": "search",

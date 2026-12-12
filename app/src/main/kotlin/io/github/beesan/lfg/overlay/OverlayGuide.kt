@@ -1,28 +1,42 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.beesan.lfg.overlay
 
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.view.Display
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.beesan.lfg.core.Box
-import io.github.beesan.lfg.core.WheelAction
+import io.github.beesan.lfg.core.WheelLevels
+import io.github.beesan.lfg.core.WheelSlice
 import io.github.beesan.lfg.guide.RouteView
-import io.github.beesan.lfg.guide.StepKind
-import io.github.beesan.lfg.ui.MainActivity
 
 /*
- * The route guide over the game: a quiet hint along the top of its screen
- * at a choice, and the Route guide tile's card, where it is stepped by hand.
- * The hint takes no touch or button, and is cut out of every picture read,
- * as a notice is.
+ * The route guide over the game: the answer to pick outlined where the menu
+ * shows it, and a small note in the corner when the guide says to save or
+ * load. Neither takes a touch or a button. The Route guide tile opens the
+ * routes wheel, where a route is picked, a step undone, the guide turned off
+ * and the choice box drawn.
  */
 
-/** What the route guide's card and hint ask of [io.github.beesan.lfg.guide.RouteGuides]. */
-enum class GuideCommand { NEXT, BACK, HIDE, FOLLOW }
+/** What the routes wheel asks of [io.github.beesan.lfg.guide.RouteGuides]. */
+sealed interface GuideCommand {
+    data class Route(val id: String) : GuideCommand
+    data object Back : GuideCommand
+    data object Off : GuideCommand
+}
 
-/** Where the route guide's hint is on [displayId], in display pixels, or null for none. */
+/** Where the route guide's note is on [displayId], in display pixels, or null for none: cut out of what is read, as a notice is. */
 fun OverlayHost.guideOn(displayId: Int): Box? = guideWin?.takeIf { it.shown && guideDisplay == displayId }?.let { Box(it.x, it.y, it.x + it.width, it.y + it.height) }
+
+/**
+ * Where the outline round the answer is, in display pixels, or null for none. It is over the game's own
+ * text, so it is one of the marks drawn on it: it stands aside for a clean picture when the screen changes.
+ */
+internal fun OverlayHost.guideOutline(): Box? = guideOutlineWin?.takeIf { it.shown }?.let { Box(it.x, it.y, it.x + it.width, it.y + it.height) }
 
 /** The guide of the game in front changed. */
 fun OverlayHost.onGuide(view: RouteView?) {
@@ -31,133 +45,116 @@ fun OverlayHost.onGuide(view: RouteView?) {
     render()
 }
 
-/** The hint's two lines: what it is, and what to do. */
-private fun guideHint(v: RouteView): Pair<String, String>? {
-    val step = "${minOf(v.index + 1, v.total)} / ${v.total}"
+/** Whether the game in front has a guide to pick a route of: the Route guide tile shows itself on the wheel then. */
+internal fun OverlayHost.guideOffered(): Boolean = guide?.let { it.following || it.routes.isNotEmpty() } == true
+
+/** Why the Route guide tile cannot open its wheel now; null when it can. */
+internal fun OverlayHost.guideWhyNot(): String? {
+    val v = guide ?: return "No route guide for this game"
     return when {
-        v.chose != null -> "Route guide · chosen" to v.chose
-        v.complete -> "Route guide · ${v.routeTitle}" to (v.nextRoute?.let { "Route complete · next: ${it.title}" } ?: "Route complete")
-        v.kind == StepKind.SAVE -> "Save your game · $step" to v.text
-        v.kind == StepKind.LOAD -> "Load your save · $step" to v.text
-        v.detected -> (if (v.saves.isEmpty()) "Choose · $step" else "Save, then choose · $step") to v.text
-        else -> "Next choice · $step" to v.text
+        v.loading -> "Getting the route guide…"
+        v.error != null -> v.error
+        v.routes.isEmpty() -> "No route guide for this game"
+        else -> null
     }
 }
 
-/** Draws the hint, or takes it away. Called at the end of every drawing. */
+/** The routes wheel of the game in front. */
+internal fun OverlayHost.guideLevel(): List<WheelSlice> {
+    val v = guide ?: return emptyList()
+    val at = if (v.complete) "done" else "step ${minOf(v.index + 1, v.total)} of ${v.total}"
+    val routes = v.routes.map { WheelLevels.Route(it.id, it.title, it.face, v.following && it.id == v.routeId, at) }
+    return WheelLevels.guide(routes, v.following, choiceBoxDrawn())
+}
+
+/** A slice of the routes wheel picked. */
+internal fun OverlayHost.pickGuide(slice: WheelSlice) {
+    when {
+        slice.guide.startsWith(WheelSlice.GUIDE_ROUTE) -> guideCommand(GuideCommand.Route(slice.guide.removePrefix(WheelSlice.GUIDE_ROUTE)))
+        slice.guide == WheelSlice.GUIDE_BACK -> guideCommand(GuideCommand.Back)
+        slice.guide == WheelSlice.GUIDE_OFF -> guideCommand(GuideCommand.Off)
+        slice.guide == WheelSlice.GUIDE_CHOICE_BOX -> return drawBox(PickFor.CHOICE, fresh = !choiceBoxDrawn())
+    }
+    render()
+}
+
+/** Why a slice of the routes wheel cannot act now; null when it can. */
+internal fun OverlayHost.guideSliceWhyNot(slice: WheelSlice): String? = when {
+    slice.guide == WheelSlice.GUIDE_BACK && guide?.let { it.index == 0 && !it.complete } == true -> "This is the route's first step"
+    else -> null
+}
+
+/** Draws the outline and the note, or takes them away. Called at the end of every drawing. */
 internal fun OverlayHost.renderGuide() {
     val v = guide
-    val text = v?.takeIf { it.showing() && gameInFront && !hidden && !picking && !wheelUp && !vnShown() }?.let(::guideHint)
     val displayId = gameDisplay
-    if (text == null || displayId == Display.INVALID_DISPLAY) {
+    val clear = v == null || !v.following || displayId == Display.INVALID_DISPLAY || !gameInFront || hidden || picking || wheelUp || vnShown()
+    if (displayId != guideDisplay) {
+        guideWin?.remove()
+        guideOutlineWin?.remove()
+        guideWin = null
+        guideOutlineWin = null
+        guideDisplay = displayId
+    }
+    val host = if (clear) null else manager(displayId)
+    val screen = if (clear) null else bounds(displayId)
+    if (v == null || host == null || screen == null) {
+        guideWin?.hide()
+        guideOutlineWin?.hide()
+        return
+    }
+    val context = host.first
+    // The answer, outlined where it is: not while ours stand aside for a clean picture of the screen.
+    val row = v.seen?.takeIf { !aside }
+    if (row == null) guideOutlineWin?.hide() else {
+        val win = guideOutlineWin ?: Win(OutlineView(context), host.second, OverlayHost.PASSIVE_FLAGS).also { guideOutlineWin = it }
+        val pad = context.dp(6f)
+        val left = (row.x1 * screen.width).toInt() - pad
+        val top = (row.y1 * screen.height).toInt() - pad
+        val right = (row.x3 * screen.width).toInt() + pad
+        val bottom = (row.y3 * screen.height).toInt() + pad
+        win.place(left, top, right - left, bottom - top)
+    }
+    val note = v.note
+    if (note == null) {
         guideWin?.hide()
         return
     }
-    if (displayId != guideDisplay) {
-        guideWin?.remove()
-        guideWin = null
-        guideDisplay = displayId
-    }
-    val host = manager(displayId) ?: return
-    val screen = bounds(displayId) ?: return
-    val context = host.first
     val win = guideWin ?: Win(
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(Ink.SURFACE, Ink.BORDER_STRONG, context.dp(8f).toFloat())
-            setPadding(context.dp(14f), context.dp(8f), context.dp(14f), context.dp(10f))
-            addView(context.label(12f, Ink.DIM, bold = true))
-            addView(context.label(16f, Ink.TEXT))
-            // The guide's own words are Japanese: shown in Japanese type.
-            (getChildAt(1) as TextView).textLocale = java.util.Locale.JAPANESE
+            background = rounded(Ink.FILL, Ink.FILL, context.dp(14f).toFloat())
+            setPadding(context.dp(12f), context.dp(5f), context.dp(12f), context.dp(6f))
+            addView(context.label(13f, Ink.ON_FILL, bold = true))
+            addView(context.label(12f, Ink.ON_FILL).apply { textLocale = java.util.Locale.JAPANESE })
         },
         host.second, OverlayHost.PASSIVE_FLAGS,
     ).also { guideWin = it }
     val view = win.view as LinearLayout
-    (view.getChildAt(0) as TextView).text = text.first
-    (view.getChildAt(1) as TextView).text = text.second
-    val width = minOf(screen.width - context.dp(32f), context.dp(560f))
-    view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(screen.height / 3, View.MeasureSpec.AT_MOST))
-    win.place((screen.width - width) / 2, context.dp(12f), width, view.measuredHeight)
+    (view.getChildAt(0) as TextView).text = note
+    (view.getChildAt(1) as TextView).apply {
+        text = v.noteDetail
+        visibility = if (v.noteDetail.isBlank()) View.GONE else View.VISIBLE
+    }
+    val most = minOf(screen.width / 3, context.dp(260f))
+    view.measure(View.MeasureSpec.makeMeasureSpec(most, View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(screen.height / 4, View.MeasureSpec.AT_MOST))
+    // The top corner, out of the way of the story and of most menus.
+    win.place(screen.width - view.measuredWidth - context.dp(12f), context.dp(12f), view.measuredWidth, view.measuredHeight)
 }
 
-/** The Route guide tile's card. */
-internal fun OverlayHost.guideCardContent(): CardContent {
-    val p = prefs()
-    val confirm = if (p.swapConfirm) "B" else "A"
-    val close = if (p.swapConfirm) "A" else "B"
-    fun keys(text: String) = if (hasController()) text else ""
-    val v = guide
-    val routes = CardPill("Routes…") {
-        putAwayWheel()
-        openPage(MainActivity.PAGE_GAMES, v?.gameId)
+/** The ring round the answer to pick, in the accent colour; nothing inside it, so the game's text shows through. */
+private class OutlineView(context: Context) : View(context) {
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = context.dp(3f).toFloat()
     }
-    return when {
-        v == null -> CardContent(
-            title = "Route guide",
-            body = "No route guide for this game. VN-Guide has guides for some visual novels: link the game to its visual novel " +
-                "in Settings › Games and apps, or pick a guide there.",
-            bodyColor = Ink.DIM,
-            pills = listOf(routes),
-            hints = keys("$close: Close"),
-        )
-        !v.following && v.offer != null -> CardContent(
-            title = "Route guide",
-            line = v.offer.title,
-            body = "VN-Guide has a guide for this game: the choice to pick at each menu, and when to save. " +
-                "It tells you what's ahead, so follow it only if you want to.",
-            bodyColor = Ink.DIM,
-            pills = listOf(CardPill("Follow") { guideCommand(GuideCommand.FOLLOW) }, routes),
-            hints = keys("$confirm: Follow    $close: Close"),
-        )
-        v.loading -> CardContent(title = "Route guide", body = "Getting the guide…", bodyColor = Ink.DIM, hints = keys("$close: Close"))
-        v.error != null -> CardContent(title = "Route guide", body = v.error, bodyColor = Ink.ACCENT, pills = listOf(routes), hints = keys("$close: Close"))
-        else -> {
-            val status = when {
-                v.complete -> v.nextRoute?.let { "Route complete. Next: ${it.title}." } ?: "That was the guide's last route."
-                v.kind == StepKind.SAVE -> "Save your game, then press Done."
-                v.kind == StepKind.LOAD -> "Load your save, then press Done."
-                v.recoveredFrom != null -> "Caught up from step ${v.recoveredFrom + 1}. Back undoes this."
-                v.detected -> if (v.saves.isEmpty()) "On screen now: choose this." else "On screen now: save, then choose this."
-                v.tentative -> "Moved on when the menu went. Back undoes this."
-                v.saves.isNotEmpty() -> "At the next choice, save first, then choose this."
-                else -> "Shown at the choice when it comes. Next moves on by hand."
-            }
-            val next = when {
-                v.complete -> v.nextRoute?.let { "Continue" }
-                v.kind == StepKind.SAVE || v.kind == StepKind.LOAD -> "Done"
-                else -> "Next"
-            }
-            CardContent(
-                title = "Route guide · ${v.routeTitle} · ${minOf(v.index + 1, v.total)} / ${v.total}" + if (v.reviewed) "" else " · not yet checked",
-                line = if (v.complete) "おつかれさま！" else v.text,
-                body = listOfNotNull(
-                    status,
-                    v.saves.takeIf { it.isNotEmpty() && !v.complete }?.let { "Save first: " + it.joinToString(" · ") },
-                    v.english.takeIf { it.isNotBlank() && !v.complete },
-                ).joinToString("\n\n"),
-                bodyColor = Ink.DIM,
-                pills = listOfNotNull(
-                    CardPill("Back", enabled = v.start > 0 || v.complete) { guideCommand(GuideCommand.BACK) },
-                    next?.let { CardPill(it) { guideCommand(GuideCommand.NEXT) } },
-                    CardPill(if (v.dismissed) "Show" else "Hide") { guideCommand(GuideCommand.HIDE) },
-                    routes,
-                ),
-                hints = keys(listOfNotNull(next?.let { "$confirm: $it" }, "L1: Back", "Y: ${if (v.dismissed) "Show" else "Hide"}", "$close: Close").joinToString("    ")),
-                key = "guide:${v.gameId}:${v.index}",
-            )
-        }
+    private val rect = RectF()
+
+    override fun onDraw(canvas: Canvas) {
+        ring.color = Ink.ACCENT
+        val half = ring.strokeWidth / 2
+        rect.set(half, half, width - half, height - half)
+        val corner = context.dp(8f).toFloat()
+        canvas.drawRoundRect(rect, corner, corner, ring)
     }
 }
-
-/** A on the card: the next step, or the guide offered followed. */
-internal fun OverlayHost.guideConfirm() {
-    val v = guide ?: return
-    when {
-        !v.following && v.offer != null -> guideCommand(GuideCommand.FOLLOW)
-        v.following && !v.loading && v.error == null && (!v.complete || v.nextRoute != null) -> guideCommand(GuideCommand.NEXT)
-    }
-}
-
-/** Whether the open card is the route guide's. */
-internal fun OverlayHost.guideCard() = cardFor == WheelAction.GUIDE

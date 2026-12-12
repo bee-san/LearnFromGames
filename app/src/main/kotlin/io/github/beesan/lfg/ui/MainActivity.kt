@@ -831,7 +831,6 @@ class MainActivity : ComponentActivity() {
         const val PAGE_NAMES = "names"
         const val PAGE_SEARCH = "search"
         const val PAGE_SETTINGS = "settings"
-        const val PAGE_GAMES = "games"
         internal const val EXTRA_MOVED = "moved"
     }
 }
