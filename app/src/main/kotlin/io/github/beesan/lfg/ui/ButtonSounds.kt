@@ -30,8 +30,10 @@ import kotlin.random.Random
  * again when it is let go. Seven recordings of each, from Josh Comeau's
  * `button-sounds` (MIT), cut into `res/raw/click_down_N` and `click_up_N`.
  *
- * Played as a sonification, not as media: the sound LFG records from a game
- * for a card takes only media and game sound, so a click never lands on a card.
+ * Played as game sound, so the volume keys set it and muting the device
+ * silences it; as sonification it went on the system stream and was still
+ * heard with the sound off. It never lands on a card: the game sound LFG
+ * records leaves out everything LFG plays itself (`SoundCapture.listen`).
  */
 object ButtonSounds {
     /** Off, [down] and [up] play nothing. Settings › Appearance. */
@@ -78,7 +80,7 @@ object ButtonSounds {
         if (pool != null) return
         val made = runCatching {
             SoundPool.Builder().setMaxStreams(4).setAudioAttributes(
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
             ).build()
         }.getOrNull() ?: return

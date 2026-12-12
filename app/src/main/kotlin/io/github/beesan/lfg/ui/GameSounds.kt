@@ -17,8 +17,9 @@ import java.util.concurrent.ConcurrentHashMap
  * under the game, not over it. The tick is one sound, the same every time, as
  * a console's menu has: it is heard many times a minute.
  *
- * Played as sonification, like [ButtonSounds], so the sound LFG records from
- * a game for a card never has them in it.
+ * Played as game sound, like [ButtonSounds], so they follow the volume keys
+ * and are silent when the device is muted; the sound LFG records from a game
+ * for a card leaves out LFG's own, so they are never in it.
  */
 object GameSounds {
     /** Each sound, its recording, and how loud it plays beside the others. */
@@ -60,7 +61,7 @@ object GameSounds {
         if (pool != null) return
         val made = runCatching {
             SoundPool.Builder().setMaxStreams(4).setAudioAttributes(
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
             ).build()
         }.getOrNull() ?: return
