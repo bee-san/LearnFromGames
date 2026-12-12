@@ -207,3 +207,218 @@ You didn't make this for me, right?
     [1.1s  prompt 227 tok @ 381/s, out 17 tok @ 29.9/s]
 total 16.4s
 ```
+
+# The other features
+
+LFG's own prompts (Japanese into English), llama-server, 4 x86 cores, CPU only, temperature 0. The long texts are the first 150 sentences of 走れメロス. The "+words" runs add LFG's dictionary readings (`LineWords`), written by hand here as the dictionaries would give them.
+
+## Gemma 4 E2B Q4_0, with its vision file
+
+````
+### explain  [6.5s; prompt 408 tok @ 489/s, out 128 tok @ 22.7/s]
+It means I guess there's no other choice I'll go back before it gets dark
+
+カイトしょうがねえな
+しょうがねえな (shou ga nee na) - I guess there is no other way
+
+日が暮れる前に
+ひがくれるまえに (hi ga kureru mae ni) - before the sun sets
+
+戻るぞ
+もどるぞ (modoru zo) - I will return
+
+This line shows resignation and a decision to act
+
+What is the nuance of shou ga nee na
+How is modoru zo used
+What is the tone of this line
+
+### explain-melos  [6.5s; prompt 115 tok @ 387/s, out 142 tok @ 22.9/s]
+Melos decided that he must not leave the wicked and tyrannical king
+
+必ず (かならず) must certainly
+かの (かの) that
+邪智暴虐 (じゃぼぼうぎゃく) wicked tyranny
+の (の) possessive particle
+王 (おう) king
+を (を) direct object particle
+除か (のぞか) exclude
+なければならぬ (なければならぬ) must not have to
+と (と) quotation particle
+決意した (けついした) decided
+
+This line shows strong determination and a sense of duty
+
+What is the meaning of kanarazu
+How is nakereba naru used
+What is the tone of the sentence
+
+### tile-grammar  [2.4s; prompt 246 tok @ 492/s, out 46 tok @ 23.5/s]
+しょうがねえな-しょうがねえな-It expresses resignation or a feeling of having no choice.
+戻るぞ-戻るぞ-This is a strong imperative form indicating a firm intention to return.
+
+### tile-readings  [1.0s; prompt 247 tok @ 478/s, out 13 tok @ 24.6/s]
+しょうがねえな (しょうがねえな)
+
+### tile-nuance  [5.0s; prompt 253 tok @ 501/s, out 105 tok @ 23.0/s]
+The tone is casual and slightly resigned, suggesting a sense of reluctant agreement. The feeling is one of giving up on the argument and accepting the situation. The ending しょうがねえな (shou ga nee na) is blunt and informal, indicating a casual dismissal of the previous point. The phrase 戻るぞ (modoru zo) is a firm, slightly commanding statement, showing a clear intention to leave. A native speaker would understand this as a casual, slightly grumpy decision to go back before dark.
+
+### scene  [2.8s; prompt 1014 tok @ 460/s, out 14 tok @ 21.8/s]
+Melos wakes up and immediately visits the bride's house.
+
+### next  [10.3s; prompt 2424 tok @ 442/s, out 100 tok @ 20.5/s]
+You have just woken up and visited the groom's house.
+
+The next concrete step is to look at the lines that describe what you should do now.
+
+The lines say: "眼が覚めたのは夜だった。メロスは起きてすぐ、花婿の家を訪れた。" (The eyes opened at night. Melos woke up immediately and visited the groom's house.)
+
+Your next step is to see what happens when you visit the groom's house.
+
+### recap-150  [35.7s; prompt 3136 tok @ 421/s, out 549 tok @ 19.4/s] JSON ok
+```json
+{
+  "arcs": [
+  ],
+  "last": "Melos leaves the city and returns to his village the next morning, where he prepares for his sister's wedding. He falls into a deep sleep, waking up the following night to visit the groom's house.",
+  "moments": [
+  ]
+}
+```
+
+### ask-screen  [9.8s; prompt 391 tok @ 70/s, out 94 tok @ 22.4/s]
+1. **たたかう (Tatakau):** This is the attack option.
+2. **じゅもん (Jumon):** This is likely a dialogue or question option.
+3. **どうぐ (Dougu):** This is likely an item or equipment option.
+4. **にげる (Nigeru):** This is the escape option.
+
+The enemy is an "あおスライム" (Ao Slime).
+
+### ask-knowledge  [2.2s; prompt 131 tok @ 406/s, out 47 tok @ 24.1/s]
+1. The Treasure in Kamoshida's Palace is usually found in the final area of the palace.
+2. Check the in-game map or quest log for specific instructions regarding the Treasure location and the deadline.
+
+````
+
+## Gemma 4 E2B Q4_0, with the dictionary's readings
+
+````
+### explain+words  [7.7s; out 139 tok]
+It means I guess that's no use. I'll go back before it gets dark.
+
+カイト 【かいと】 - Kaito the subject marker
+しょうがねえ → しょうがない - to be hopeless or no use
+日 【ひ】 - sun day
+が 【が】 - subject particle
+暮れる 【くれる】 - to darken or set
+前 【まえ】 - before
+に 【に】 - time particle
+戻る 【もどる】 - to return
+
+This line shows resignation and a decision to leave.
+
+What is the nuance of しょうがない
+How is the tone of ぞ
+What is the grammar of 戻る
+
+### explain-melos+words  [7.0s; out 141 tok]
+I decided that I must not exclude that wicked cruel king
+
+必ず かならず - must certainly
+かの かの - that
+邪智 じゃち - Jachi
+暴虐 ぼうぎゃく - cruelty
+の の - possessive particle
+王 おう - king
+を を - direct object particle
+除か のぞく - to exclude
+なければならぬ なければならぬ - must not be
+と と - quotation particle
+決意した けついした - decided
+
+This is a very strong statement of resolve.
+
+What is the nuance of kanarazu
+How is nakereba naru used
+What is the tone of ketsui shita
+
+### tile-readings+words  [1.0s; out 5 tok]
+日 【ひ】
+
+### tile-grammar+words  [5.2s; out 101 tok]
+必ず - かならず - indicates necessity or certainty
+かの - かの - indicates a specific, often distant, person or thing
+の - の - indicates possession or modification
+を - を - marks the direct object
+除か - 除く - indicates exclusion or exception
+なければならぬ - なければならぬ - expresses strong obligation or necessity
+と - と - indicates quotation or stating a resolved thought
+決意した - 決意する - indicates the past tense of making a decision
+
+````
+
+## Gemma 4 E4B Q4_0 (no vision file, so ask-screen failed)
+
+````
+### explain  [11.9s; prompt 408 tok @ 147/s, out 112 tok @ 12.2/s]
+I guess I have no choice then I will return before it gets dark
+しょうがねえな (shouganee na) - I have no choice
+日が (hi ga) - sun day
+暮れる (kureru) - to get dark
+前に (mae ni) - before
+戻るぞ (modoru zo) - I will return
+Note: This is a casual and slightly gruff way of agreeing to something.
+
+What does shouganee mean
+Is this polite enough
+How else can he say this
+
+### explain-melos  [13.4s; prompt 115 tok @ 114/s, out 144 tok @ 11.6/s]
+He decided that he must remove that king of evil wisdom and tyranny
+必ず (kanarazu) - surely certainly
+かの (kaka no) - that of
+邪智暴虐 (ja chi bou gyaku) - evil wisdom and tyranny
+の (no) - possessive particle
+王 (ou) - king
+を (o) - direct object particle
+除かなければならぬ (ke nakereba naranun) - must remove
+と (to) - quotation particle
+決意した (ketsui shita) - decided
+
+Questions
+What does "kanarazu" mean
+How is "ke nakereba naranun" formed
+Can this be said more simply
+
+### tile-grammar  [3.1s; prompt 246 tok @ 140/s, out 17 tok @ 12.4/s]
+しょうがねえな-しょうがない-It's unavoidable/I guess
+
+### tile-readings  [2.0s; prompt 247 tok @ 146/s, out 5 tok @ 13.0/s]
+暮れる くれる
+
+### tile-nuance  [6.5s; prompt 253 tok @ 153/s, out 62 tok @ 12.5/s]
+This line conveys a reluctant acceptance, sounding somewhat resigned and slightly gruff. The phrase しょうがねえな carries a tone of having no choice, while the ending ぞ adds a firm, masculine insistence to the statement. A native speaker would perceive this as a grudging agreement, not enthusiastic consent.
+
+### scene  [8.3s; prompt 1014 tok @ 145/s, out 16 tok @ 11.2/s]
+Melos woke up at night and immediately visited the groom's house.
+
+### next  [25.5s; prompt 2424 tok @ 140/s, out 90 tok @ 10.8/s]
+You have just woken up at night. You need to visit the groom's house.
+
+The lines that indicate this are:
+"眼が覚めたのは夜だった。メロスは起きてすぐ、花婿の家を訪れた。" (You woke up at night. As soon as Melos woke up, he visited the groom's house.)
+
+Your next concrete step is to go to the groom's house.
+
+### recap-150  [59.8s; prompt 3136 tok @ 145/s, out 414 tok @ 10.8/s] JSON ok
+```json
+{
+  "arcs": [
+  ],
+  "last": "After a strange and unsettling feeling about the city, Melos learned from an old man that the King was killing people because he could not trust anyone. Melos, enraged by this tyranny, confronted the King, Dionysius, and declared his intention to save the city. He was arrested, but managed to negotiate a three-day reprieve to get back to his village for his sister's wedding, offering his friend Selinuntius as a hostage.",
+  "moments": [
+  ]
+}
+```
+
+````

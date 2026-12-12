@@ -8,9 +8,12 @@ Someone with no key, or no internet, gets translations that are much better than
 
 ## What it is for, and what it is not
 
-- **Translate, yes.** A line, the card's SentenceTranslation, and "Every line". Short answers (10 to 30 tokens), asked often: what a small model does well.
-- **Explain, maybe later.** A few hundred tokens out, so ten seconds or more at the speeds below, and small models explain grammar poorly. Only if the Thor numbers allow it.
-- **Ask and Recap, no.** Ask needs the web search tool; Recap reads the whole game's lines and answers in JSON. Both stay with OpenRouter.
+Every AI feature was tried with LFG's own prompts (below, "The other features"). In short:
+
+- **Translate, yes.** A line, the card's SentenceTranslation, and "Every line".
+- **Recap, later, in the background.** Gemma 4 E2B wrote a right and well-formed recap of 150 lines. It cannot take LFG's 2,000-line pieces on a phone.
+- **Nuance tile, perhaps.** Both Gemmas described the tone well.
+- **Explain, Grammar, Readings, Scene, Next and Ask, no.** They stay with OpenRouter and keep saying they need a key. A small model got the line's meaning backwards in Explain and missed words in Readings: for a learner that is worse than no answer. Ask needs the web.
 
 ## Is there something native first?
 
@@ -41,6 +44,26 @@ llama.cpp (master of 2026-12-12) on this container: 4 x86 cores, CPU only, `llam
 
 Every answer is in `local-model-outputs.md`. These are a desktop's speeds; the Thor has one big core (Cortex-X3) and seven smaller, so its speeds are unknown until step 1. Nothing here says what a game's frame rate does while it runs.
 
+### The other features
+
+Gemma 4 E2B Q4_0 (with its 557 MB vision file for the picture) and Gemma 4 E4B Q4_0 (4.6 GB), with `Explainer`, `LineAsker`, `Recapper` and `Asker`'s prompts for Japanese into English, copied from the code. The long texts are the first 150 sentences of Dazai's 走れメロス (Aozora Bunko), standing in for a game's lines. The models may know that story already, so the recap may look better than it would for an unknown game.
+
+| Feature | E2B | E4B | Verdict |
+|---|---|---|---|
+| Explain | Got the meaning backwards: 除かなければならぬ as "must not exclude". Romaji, though told not to. Read 邪智暴虐 as じゃぼぼうぎゃく. No QUESTIONS line, so `Explainer.split` finds no questions. LFG's dictionary readings in the prompt (`LineWords`) fixed the readings but not the meaning. 7 s. | Meaning right; romaji, and かの as "kaka no". 13 s. | No |
+| Grammar tile | Two points for a line with four; repeated the words as their own dictionary form. | One point. | No |
+| Readings tile | One word of four (日), even with the dictionary's readings in the prompt. | One of four. | No |
+| Nuance tile | Right: resigned, blunt, ぞ firm. | Right, and shorter. | Perhaps |
+| Scene (60 lines) | One sentence, about the last line only, where three or four were asked for. | The same. | No |
+| Next (150 lines) | Repeated the last line back. | The same. | No |
+| Recap (150 lines) | Valid JSON (in a code fence, which `OpenRouter.jsonIn` reads past), two right arcs, seven moments on the right lines. 36 s. | Valid JSON, one arc, a better "last". 60 s. | Yes, with small pieces |
+| Ask, with the screen | Read the menu and the enemy's name off the picture. Took じゅもん for "dialogue" (it is spells). | Not tried (no vision file loaded). | Not without the web |
+| Ask, needing the web | "Check the in-game map": no help, but made nothing up. | — | No |
+
+Recap's speed is the catch. LFG sends up to 2,000 lines at a time (`Recapper.CHUNK`), about 50,000 tokens: minutes of reading on a phone and gigabytes of cache. With the device's model it would go in pieces of about 150 lines, each carrying the recap so far (the prompt already does), written in the background after the game closes, while charging.
+
+E4B is three times slower than E2B and still fails Explain, so it is not worth its 4.6 GB on a handheld.
+
 Licences: Gemma 4 is Apache-2.0. LFM2 is Liquid's LFM Open License 1.0: free below USD 10 M a year of revenue. LFG never ships either: the user downloads them from Hugging Face.
 
 ## How it would work
@@ -61,11 +84,11 @@ Licences: Gemma 4 is Apache-2.0. LFM2 is Liquid's LFM Open License 1.0: free bel
 2. Download, checksum, delete, in Settings › Translation; a row in `SettingsIndex.ALL`.
 3. `DeviceModel` in `Translator`, the mark, `translateReady`, the card's translation.
 4. "Every line" with the small model.
-5. Later, if step 1 allows: Explain with Gemma 4 E2B.
+5. Later, with Gemma 4 E2B only: Recap in pieces of about 150 lines, in the background; then perhaps the Nuance tile. Explain, the other tiles, Scene, Next and Ask stay with OpenRouter, or with the address below.
 
 ## A cheaper door, worth doing either way
 
-OpenRouter speaks OpenAI's chat completions, and so do Ollama, LM Studio and llama.cpp's own server. Letting Settings name another address (`OpenRouter.API`), with the key optional and the web search tool and `reasoning` sent only to OpenRouter, lets someone use a big model on their own PC over Wi-Fi for everything, Ask and Recap included. A few dozen lines; no model on the device.
+OpenRouter speaks OpenAI's chat completions, and so do Ollama, LM Studio and llama.cpp's own server. Letting Settings name another address (`OpenRouter.API`), with the key optional and the web search tool and `reasoning` sent only to OpenRouter, lets someone use a big model on their own PC over Wi-Fi for everything, Ask and Recap included. A few dozen lines; no model on the device. Since a phone-sized model cannot do Explain or the wheel's questions, this is the only way to have those without OpenRouter. Ask would still lack the web search.
 
 ## Open questions
 
