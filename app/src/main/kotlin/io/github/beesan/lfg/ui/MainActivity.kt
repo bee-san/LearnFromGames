@@ -645,6 +645,7 @@ class MainActivity : ComponentActivity() {
                         page == Page.GAMES -> {
                             val allProfiles by model.profiles.collectAsStateWithLifecycle()
                             val gameProfiles by model.gameProfiles.collectAsStateWithLifecycle()
+                            val guideChanged by model.app.routeGuides.changed.collectAsStateWithLifecycle()
                             val recentGames by model.recentGames.collectAsStateWithLifecycle()
                             GamesScreen(
                                 recentGames, packageName, { model.updateGame(it) }, ::back,
@@ -672,6 +673,8 @@ class MainActivity : ComponentActivity() {
                                     onRemove = { model.removeNames(it) },
                                 ),
                                 profileRow = { game -> GameProfileRow(game, allProfiles, gameProfiles[game.id]) { model.gameProfile(game.id, it) } },
+                                // VN-Guide's guides are of Japanese visual novels.
+                                guideRow = { game -> if (prefs.learning.japanese) GameGuideRow(game, model.app.routeGuides, guideChanged) },
                             )
                         }
                         page == Page.BOX_DRAW -> boxDraw?.let { draw ->

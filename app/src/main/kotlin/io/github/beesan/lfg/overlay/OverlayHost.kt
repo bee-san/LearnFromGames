@@ -112,6 +112,10 @@ class OverlayHost(
     internal val onAskLine: (lineId: String, slice: WheelSlice) -> Unit,
     /** The question over a new game answered: yes, it is this visual novel, or no. */
     private val onVnAnswer: (VnQuestion, Boolean) -> Unit,
+    /** The routes wheel asked for a route, a step back, or the guide off. */
+    internal val guideCommand: (GuideCommand) -> Unit = {},
+    /** Whether the game in front has a choice box drawn. */
+    internal val choiceBoxDrawn: () -> Boolean = { false },
     /** The wheel has opened: today's figures for its corner are counted afresh, and come back through [onToday]. */
     internal val onWheelOpened: () -> Unit = {},
 ) {
@@ -342,6 +346,12 @@ class OverlayHost(
     /** Whether the game in front is to be asked which visual novel it is, over it. */
     val askingVn: Boolean get() = vnAsk != null
 
+    /** The route guide of the game in front, as [renderGuide] and its card show it; null for none. */
+    internal var guide: io.github.beesan.lfg.guide.RouteView? = null
+    internal var guideWin: Win? = null
+    internal var guideOutlineWin: Win? = null
+    internal var guideDisplay = Display.INVALID_DISPLAY
+
     /** The visual novel found for the game in front, asked about until answered; null for none. */
     internal var vnAsk: VnQuestion? = null
 
@@ -377,7 +387,7 @@ class OverlayHost(
      */
     fun drawnOn(displayId: Int): List<Box> = if (displayId != gameDisplay) emptyList() else
         (marks + listOfNotNull(popup)).filter { it.shown }.map { Box(it.x, it.y, it.x + it.width, it.y + it.height) } +
-            if (textLayer?.shown == true) textDrawn else emptyList()
+            listOfNotNull(guideOutline()) + if (textLayer?.shown == true) textDrawn else emptyList()
 
     /**
      * The mark and the entry are off the game's screen while this is set, and the word stays chosen:
@@ -678,8 +688,10 @@ class OverlayHost(
         if (Lfg.palette != palette) Lfg.palette = palette
         if (palette != Ink.palette) {
             Ink.palette = palette
-            (marks + listOfNotNull(popup, shade, panel, card)).forEach { it.remove() }
+            (marks + listOfNotNull(popup, shade, panel, card, guideWin, guideOutlineWin)).forEach { it.remove() }
             marks.clear()
+            guideWin = null
+            guideOutlineWin = null
             popup = null
             popupView = null
             shade = null
@@ -787,6 +799,7 @@ class OverlayHost(
             }
         }
         renderCard(other)
+        renderGuide()
     }
 
     // ── furigana and known words ─────────────────────────────────────────────
@@ -999,6 +1012,8 @@ class OverlayHost(
         // Everything posted, the popup's prewarm and the checks among it, would run on windows that are gone.
         handler.removeCallbacksAndMessages(null)
         notice?.remove()
+        guideWin?.remove()
+        guideOutlineWin?.remove()
         picker?.remove()
         pickerView = null
         readButton?.remove()
@@ -1161,6 +1176,9 @@ class OverlayHost(
 
         /** The boxes' wheel among the wheels gone into: it fills itself, and is none of the player's. */
         const val BOXES_LEVEL = "\u0000boxes"
+
+        /** The routes wheel's id in the path of wheels gone into: it fills itself with the guide's routes. */
+        const val GUIDE_LEVEL = "\u0000guide"
 
         /** How long after LFG is pressed the lines' screen stays away, for the app's page to come to the front. */
         const val APP_OPENING_MS = 2000L

@@ -64,6 +64,7 @@ enum class WheelAction(val id: String, val label: String, val about: String, val
     LINES("lines", "Lines", "Browse recent lines", WheelGroup.LFG, "Browse the lines read recently in this game."),
     STATS("stats", "Stats", "Reading time and goals", WheelGroup.LFG, "View your reading time, speed and daily goals."),
     NAMES("names", "Names", "This game's characters", WheelGroup.LFG, "View this game's character names from VNDB."),
+    GUIDE("guide", "Route guide", "Pick a route to follow", WheelGroup.LFG, "A wheel of the visual novel's routes from VN-Guide: pick one, and the answer to choose is outlined at each menu. Shown by itself for a game with a guide."),
     SEARCH("search", "Search", "Look up a word by typing it", WheelGroup.LFG, "Look up a word by typing it."),
     OTHER_SCREEN("screens", "Other screen", "Lines on the other screen, on or off", WheelGroup.LFG, "Turn the lines panel on the other screen on or off."),
     PAUSE("pause", "Pause reading", "Pause reading this game", WheelGroup.LFG, "Stop reading this game until you pick this slice again."),
@@ -108,11 +109,21 @@ data class WheelSlice(
     val name: String = "",
     /** For a wheel slice looked up in its set: the names of the first tiles in its wheel, said in the middle. */
     val inside: String = "",
+    /**
+     * In the routes wheel ([WheelLevels.guide]): what the slice does there, one of [GUIDE_BACK],
+     * [GUIDE_OFF], [GUIDE_CHOICE_BOX], or [GUIDE_ROUTE] and the route's id. Empty everywhere else.
+     */
+    val guide: String = "",
+    /** A picture drawn in place of the icon, round: a route's character's face, a file's path. */
+    val face: String = "",
+    /** In the routes wheel: what the slice says in the wheel's middle. */
+    val said: String = "",
 ) {
     val label: String
         get() = when (action) {
             WheelAction.BOX -> "Box $box"
             WheelAction.WHEEL -> name.ifBlank { "Wheel" }
+            WheelAction.GUIDE -> name.ifBlank { action.label }
             else -> action.label
         }
     val about: String
@@ -121,6 +132,7 @@ data class WheelSlice(
             action == WheelAction.BOX -> "Read box $box"
             action == WheelAction.PROMPT && prompt.isNotBlank() -> prompt
             action == WheelAction.WHEEL -> inside.ifBlank { "An empty wheel" }
+            said.isNotEmpty() -> said
             else -> action.about
         }
 
@@ -131,12 +143,26 @@ data class WheelSlice(
     val iconPath: String
         get() = WheelIcons.ALL[icon] ?: when (action) {
             WheelAction.WHEEL -> if (wheel == WheelSet.AI) WheelIcons.ALL.getValue("ai") else WheelIcons.ALL.getValue("wheel")
+            WheelAction.GUIDE -> when {
+                guide == GUIDE_BACK -> WheelIcons.GUIDE_BACK
+                guide == GUIDE_OFF -> WheelIcons.GUIDE_OFF
+                guide == GUIDE_CHOICE_BOX -> WheelIcons.GUIDE_CHOICE_BOX
+                guide.startsWith(GUIDE_ROUTE) -> WheelIcons.GUIDE_ROUTE
+                else -> WheelIcons.ALL.getValue(action.id)
+            }
             WheelAction.BOX -> WheelIcons.BOX
             else -> WheelIcons.ALL.getValue(action.id)
         }
 
     /** The number drawn in a box's frame: not under an icon of the player's own. */
     val number: String get() = if (action == WheelAction.BOX && !custom) box.toString() else ""
+
+    companion object {
+        const val GUIDE_ROUTE = "route:"
+        const val GUIDE_BACK = "back"
+        const val GUIDE_OFF = "off"
+        const val GUIDE_CHOICE_BOX = "choicebox"
+    }
 }
 
 /** A wheel of a [WheelSet]: its name, and its slices clockwise from the top. */
@@ -306,10 +332,32 @@ data class WheelSet(val wheels: Map<String, Wheel> = DEFAULT.wheels) {
     }
 }
 
-/** The wheel's one level that fills itself: the game's boxes. */
+/** The wheel's levels that fill themselves: the game's boxes, and its guide's routes. */
 object WheelLevels {
     /** A game's [count] boxes, box 1 always among them, drawn or not, and one more to draw. */
     fun boxes(count: Int): List<WheelSlice> = (1..maxOf(count, 1)).map { WheelSlice(WheelAction.BOX, it) } + WheelSlice(WheelAction.NEW_BOX)
+
+    /** One route of a guide, as the routes wheel shows it: [at] says how far it is when it is the one followed. */
+    data class Route(val id: String, val title: String, val face: String = "", val followed: Boolean = false, val at: String = "")
+
+    /**
+     * The routes wheel: each route of the game's guide, then, while one is followed, Back a step and
+     * Off; and the choice box, [drawn] or not yet.
+     */
+    fun guide(routes: List<Route>, following: Boolean, drawn: Boolean): List<WheelSlice> =
+        routes.map { r ->
+            WheelSlice(
+                WheelAction.GUIDE, guide = WheelSlice.GUIDE_ROUTE + r.id, name = r.title, face = r.face,
+                said = if (r.followed) "Following · ${r.at}" else "Follow this route",
+            )
+        } + listOfNotNull(
+            WheelSlice(WheelAction.GUIDE, guide = WheelSlice.GUIDE_BACK, name = "Back a step", said = "The choice before, again").takeIf { following },
+            WheelSlice(WheelAction.GUIDE, guide = WheelSlice.GUIDE_OFF, name = "Off", said = "Stop following the guide").takeIf { following },
+            WheelSlice(
+                WheelAction.GUIDE, guide = WheelSlice.GUIDE_CHOICE_BOX, name = "Choice box",
+                said = if (drawn) "Keep, draw again or remove it" else "Draw a box where the answers show",
+            ),
+        )
 }
 
 /** How big a wheel of so many slices is drawn, in the design's units: it grows with its tiles. */

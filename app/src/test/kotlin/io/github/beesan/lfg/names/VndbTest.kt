@@ -132,7 +132,7 @@ class VndbTest {
     @Test
     fun characterFieldListMatchesTheReferenceBuilder() {
         assertEquals(
-            "id,name,original,image.url,sex,birthday,age,blood_type,height,weight,description,aliases,vns.role,vns.id,traits.name,traits.group_name,traits.spoiler",
+            "id,name,original,image.url,image.sexual,sex,birthday,age,blood_type,height,weight,description,aliases,vns.role,vns.id,traits.name,traits.group_name,traits.spoiler",
             Vndb.CHARACTER_FIELDS,
         )
     }

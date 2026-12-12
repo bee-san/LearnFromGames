@@ -198,7 +198,7 @@ class Vndb(
 
         /** The reference builder's field list, kept identical so both builders see the same data. */
         const val CHARACTER_FIELDS =
-            "id,name,original,image.url,sex,birthday,age,blood_type,height,weight,description,aliases,vns.role,vns.id,traits.name,traits.group_name,traits.spoiler"
+            "id,name,original,image.url,image.sexual,sex,birthday,age,blood_type,height,weight,description,aliases,vns.role,vns.id,traits.name,traits.group_name,traits.spoiler"
 
         const val SEARCH_FIELDS =
             "id,title,alttitle,aliases,titles.title,titles.latin,titles.lang,titles.official,titles.main,released,platforms,languages,olang,votecount"
@@ -280,6 +280,7 @@ class Vndb(
                 engagesIn = engagesIn,
                 subjectOf = subjectOf,
                 imageUrl = data.obj("image")?.str("url"),
+                imageSexual = (data.obj("image")?.get("sexual") as? JsonPrimitive)?.content?.toDoubleOrNull(),
                 seiyuu = voiceActors[id],
             )
         }

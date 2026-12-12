@@ -51,7 +51,13 @@ internal fun OverlayHost.sound(sound: GameSounds.Sound) = GameSounds.play(sound)
 /** The wheel shows the wheel [id], gone into from the one showing, or with [back] come back to: nothing is pointed at. */
 internal fun OverlayHost.showLevel(id: String, back: Boolean = false) {
     if (!back) wheelPath += id
-    wheelLevel = if (id == OverlayHost.BOXES_LEVEL) WheelLevels.boxes(gameBoxes().size) else wheelSet.level(id)
+    wheelLevel = when (id) {
+        OverlayHost.BOXES_LEVEL -> WheelLevels.boxes(gameBoxes().size)
+        OverlayHost.GUIDE_LEVEL -> guideLevel()
+        // A game with a route guide has its tile on the wheel, put there by itself when the player has not.
+        WheelSet.TOP -> wheelSet.level(id).let { top -> if (guideOffered() && top.none { it.action == WheelAction.GUIDE }) top + WheelSlice(WheelAction.GUIDE) else top }
+        else -> wheelSet.level(id)
+    }
     padHeld.clear()
     aimAfresh = true
     val wheel = focusView()?.wheel ?: return
@@ -59,6 +65,7 @@ internal fun OverlayHost.showLevel(id: String, back: Boolean = false) {
     wheel.heading = when {
         wheelPath.size <= 1 -> ""
         id == OverlayHost.BOXES_LEVEL -> "Boxes"
+        id == OverlayHost.GUIDE_LEVEL -> "Routes"
         else -> wheelSet[id]?.name.orEmpty()
     }
     // It opens pointing where it was picked last, when Settings says so.
@@ -79,6 +86,7 @@ internal fun OverlayHost.putAwayWheelImpl() {
 internal fun OverlayHost.levelOf(slice: WheelSlice): String? = when (slice.action) {
     WheelAction.WHEEL -> slice.wheel.takeIf { wheelSet[it] != null }
     WheelAction.BOXES -> OverlayHost.BOXES_LEVEL
+    WheelAction.GUIDE -> OverlayHost.GUIDE_LEVEL.takeIf { slice.guide.isEmpty() }
     else -> null
 }
 
@@ -124,6 +132,7 @@ internal fun OverlayHost.wheelWhyNot(slice: WheelSlice): String? {
             !p.ask -> "Turn on Ask in Settings › Translation"
             else -> null
         }
+        WheelAction.GUIDE -> if (slice.guide.isEmpty()) guideWhyNot() else guideSliceWhyNot(slice)
         WheelAction.WHEEL, WheelAction.BOXES, WheelAction.READ_ONCE, WheelAction.NEW_BOX,
         WheelAction.LINES, WheelAction.OTHER_SCREEN, WheelAction.HIDE,
         -> null
@@ -161,6 +170,11 @@ internal fun OverlayHost.pickWheel(slice: WheelSlice) {
         return render()
     }
     if (slice.action == WheelAction.BACK) return backWheel()
+    if (slice.action == WheelAction.GUIDE) {
+        sound(GameSounds.Sound.PICK)
+        wheelOpen = false
+        return pickGuide(slice)
+    }
     sound(GameSounds.Sound.PICK)
     // Settings › Wheel can keep it open after a tile that opens nothing over the game: Keep or Copy several times.
     val stay = prefs().wheelStay && slice.action.quick
@@ -177,7 +191,8 @@ internal fun OverlayHost.pickWheel(slice: WheelSlice) {
             drawBox(slice.box)
         }
         WheelAction.NEW_BOX -> drawBox(gameBoxes().size + 1)
-        WheelAction.TRANSLATE, WheelAction.EXPLAIN, WheelAction.RECAP, WheelAction.NEXT, WheelAction.ASK, WheelAction.LINES -> openCard(slice.action)
+        WheelAction.TRANSLATE, WheelAction.EXPLAIN, WheelAction.RECAP, WheelAction.NEXT, WheelAction.ASK, WheelAction.LINES,
+        -> openCard(slice.action)
         WheelAction.RECENT -> {
             recentCursor = 0
             openCard(slice.action)
@@ -203,14 +218,15 @@ internal fun OverlayHost.pickWheel(slice: WheelSlice) {
 
 /**
  * The game's box [slot], or with [once] a box to read once, is drawn anew over the game from the wheel,
- * with the controller too, which stays LFG's until it is drawn.
+ * with the controller too, which stays LFG's until it is drawn. Not [fresh]: the box drawn before is
+ * shown first, to keep, draw again or remove.
  */
-internal fun OverlayHost.drawBox(slot: Int, once: Boolean = false) {
+internal fun OverlayHost.drawBox(slot: Int, once: Boolean = false, fresh: Boolean = true) {
     wheelOpen = false
     wheelHeld = false
     pickerPad = true
     render()
-    onPickBox(true, once, slot, true)
+    onPickBox(true, once, slot, fresh)
 }
 
 /** A line chosen in Recent lines: the wheel opens again, to act on it. */

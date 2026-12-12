@@ -50,6 +50,8 @@ fun GamesScreen(
     namesActions: NamesRowActions? = null,
     /** The profile a game changes to ([GameProfileRow]), under how it is read. */
     profileRow: @Composable (Game) -> Unit = {},
+    /** The game's route guide ([GameGuideRow]), last. */
+    guideRow: @Composable (Game) -> Unit = {},
 ) = Page("Games and apps", onBack) {
     val all = games.filter { it.packageName != ownPackage }
     if (all.isEmpty()) Hint("Nothing read yet · games appear here once played")
@@ -126,6 +128,7 @@ fun GamesScreen(
                 val vn = game.linkedVn
                 GameNamesRow(game, vn?.let { id -> names.firstOrNull { it.vndb == id } }, vn?.let { builds[it] }, namesActions)
             }
+            if (!game.app) guideRow(game)
         }
     }
 }

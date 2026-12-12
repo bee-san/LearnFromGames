@@ -32,7 +32,12 @@ class PickFor(
     val gameId: String, val title: String, val saved: Box?, val slot: Int = 1, val always: Boolean = false,
     /** [saved] is not the game's box yet but one LFG offers, where its lines have been: Keep or No. */
     val offered: Boolean = false,
-)
+) {
+    companion object {
+        /** The [slot] of a game's choice box: where its menus' answers show, for the route guide. */
+        const val CHOICE = 0
+    }
+}
 
 /** What was chosen for a box drawn on the screen. Boxes are in the display's pixels. */
 sealed interface Picked {
@@ -147,7 +152,7 @@ internal class RegionPicker(
         val done = drawing.stage == BoxDrawing.Stage.DONE
         // As in Rubi: the second corner is the end. A box to read once is read, and a game's dialogue box is kept,
         // at once. Box 2 onwards asks when it is read.
-        if (done && drawing.changed && (once || game?.slot == 1)) {
+        if (done && drawing.changed && (once || game?.slot == 1 || game?.slot == PickFor.CHOICE)) {
             take(if (once) Option("") { Picked.Once(it) } else Option("") { Picked.ForGame(game!!, it) })
             return
         }
@@ -161,6 +166,7 @@ internal class RegionPicker(
         once -> "Read once"
         game == null -> "Read"
         game.slot == 1 -> "${game.title} — Dialogue box"
+        game.slot == PickFor.CHOICE -> "${game.title} — Choice box"
         else -> "${game.title} — Box ${game.slot}"
     }
 
@@ -175,6 +181,8 @@ internal class RegionPicker(
                 game != null && game.offered && !drawing.changed ->
                     "Read ${game.title} only in this box? Its lines have been here." + if (pad) " $backName adjusts it." else " Or draw your own."
                 game != null && game.slot == 1 && !drawing.changed -> "Reading only inside this box for ${game.title}." + if (pad) " $backName adjusts it." else " Draw a new one to change it."
+                game != null && game.slot == PickFor.CHOICE && !drawing.changed ->
+                    "The route guide looks for answers only in this box." + if (pad) " $backName adjusts it." else " Draw a new one to change it."
                 game != null && !drawing.changed -> what() + (if (game.always) ": always read." else ": read when picked.") + if (pad) " $backName adjusts it." else " Draw a new one to change it."
                 pad -> "$size · $confirmName confirms. $backName adjusts corner."
                 else -> size
@@ -187,6 +195,7 @@ internal class RegionPicker(
         game == null -> listOf(Option("Read once") { Picked.Once(it) }, Option("Keep reading") { Picked.Keep(it) }, Option("Cancel") { Picked.Cancelled })
         game.offered && game.slot == 1 -> listOf(Option("Keep") { Picked.ForGame(game, it) }, Option("No") { Picked.Cancelled })
         game.slot == 1 -> listOf(Option("Keep this box") { Picked.Cancelled }, Option("Read the whole screen") { Picked.WholeScreen(game) })
+        game.slot == PickFor.CHOICE -> listOf(Option("Keep this box") { Picked.Cancelled }, Option("Remove box") { Picked.WholeScreen(game) })
         // As it was read before first, so that a box drawn again stays as it was with one press.
         drawing.changed -> listOf(Option("Read when picked") { Picked.ForGame(game, it) }, Option("Always read") { Picked.ForGame(game, it, always = true) })
             .let { if (game.always) it.reversed() else it }

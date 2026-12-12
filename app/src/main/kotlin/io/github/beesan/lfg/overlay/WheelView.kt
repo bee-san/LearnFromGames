@@ -3,6 +3,9 @@ package io.github.beesan.lfg.overlay
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
@@ -10,6 +13,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
@@ -154,6 +158,29 @@ internal class WheelView(
     private var icons = slices.map(::iconOf)
 
     private fun iconOf(slice: WheelSlice): Path = parsed.getOrPut(slice.iconPath) { PathParser.createPathFromPathData(slice.iconPath) }
+
+    /** Faces drawn in place of icons, by their file's path; null for one that could not be read. */
+    private val faces = HashMap<String, Bitmap?>()
+    private val facePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val faceMatrix = Matrix()
+
+    private fun faceOf(path: String): Bitmap? = faces.getOrPut(path) { runCatching { BitmapFactory.decodeFile(path) }.getOrNull() }
+
+    /** A round [face], [size] across, centred on ([x], [y]), with a ring of [ink] round it. */
+    private fun drawFace(canvas: Canvas, face: Bitmap, x: Float, y: Float, size: Float, ink: Int) {
+        val shader = BitmapShader(face, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        val scale = size / minOf(face.width, face.height)
+        faceMatrix.setScale(scale, scale)
+        faceMatrix.postTranslate(x - face.width * scale / 2, y - face.height * scale / 2)
+        shader.setLocalMatrix(faceMatrix)
+        facePaint.shader = shader
+        canvas.drawCircle(x, y, size / 2, facePaint)
+        rim.color = ink
+        val width = rim.strokeWidth
+        rim.strokeWidth = context.dp(1.5f).toFloat()
+        canvas.drawCircle(x, y, size / 2, rim)
+        rim.strokeWidth = width
+    }
 
     private val dim = Paint().apply { color = Color.argb(153, 0, 0, 0) }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -310,7 +337,8 @@ internal class WheelView(
             canvas.drawPath(shapes[i], fill)
             canvas.drawPath(shapes[i], edge)
             // A rim on a slice that opens a wheel, and on the one pointed at.
-            val opens = actions[i].action == WheelAction.WHEEL || actions[i].action == WheelAction.BOXES
+            val opens = actions[i].action == WheelAction.WHEEL || actions[i].action == WheelAction.BOXES ||
+                actions[i].action == WheelAction.GUIDE && actions[i].guide.isEmpty()
             if (on || opens) {
                 rim.color = if (on) Ink.ACCENT else Ink.DIM
                 canvas.drawPath(rims[i], rim)
@@ -325,7 +353,11 @@ internal class WheelView(
             val y = cy + middle * sin(angle).toFloat()
             // The icons are drawn on a 24-unit square, as the design's are.
             val slice = actions[i]
-            if (slice.glyph.isNotEmpty()) {
+            val face = slice.face.takeIf { it.isNotEmpty() }?.let(::faceOf)
+            if (face != null) {
+                // A route's character, in place of its flag.
+                drawFace(canvas, face, x, y - lift, iconSize * 1.5f, ink)
+            } else if (slice.glyph.isNotEmpty()) {
                 // The player's own emoji or character, in place of an icon.
                 glyph.color = ink
                 canvas.drawText(slice.glyph, x, y - lift - (glyph.ascent() + glyph.descent()) / 2, glyph)

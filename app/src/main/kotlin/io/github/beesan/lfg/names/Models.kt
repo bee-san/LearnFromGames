@@ -31,6 +31,8 @@ data class Character(
     val engagesIn: List<CharacterTrait> = emptyList(),
     val subjectOf: List<CharacterTrait> = emptyList(),
     val imageUrl: String? = null,
+    /** VNDB's rating of the picture, 0 (safe) to 2 (explicit); null when not given. */
+    val imageSexual: Double? = null,
     /** The portrait after resizing, with its file extension and size; null when there is none or images are off. */
     val image: Portrait? = null,
     val seiyuu: String? = null,

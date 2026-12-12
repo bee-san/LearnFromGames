@@ -365,6 +365,21 @@ class CharacterNames(
         return emptyList()
     }
 
+    /**
+     * The visual novel the game of [gameId] is linked to and its cast, for the route guide's faces; null for none.
+     * A cast kept before characters' ids were is fetched again behind, once, for the next time.
+     */
+    suspend fun castWithFaces(gameId: String?): Pair<String, List<CastMember>>? {
+        val vn = vnFor(gameId) ?: return null
+        val kept = cast(gameId)
+        if (kept.isNotEmpty() && kept.none { it.id.isNotEmpty() } && networkAllowed() && castAsked.add(vn)) {
+            scope.launch(Dispatchers.IO) {
+                runCatching { saveCast(vn, vndb.fetchCharacters(vn)) }.onFailure { castAsked.remove(vn) }
+            }
+        }
+        return vn to kept
+    }
+
     private fun saveCast(vnId: String, characters: List<Character>) {
         if (characters.isEmpty()) return
         castDir.mkdirs()

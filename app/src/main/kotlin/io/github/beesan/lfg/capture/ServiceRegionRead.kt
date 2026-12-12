@@ -21,6 +21,7 @@ import io.github.beesan.lfg.ocr.KanaRepair
 import io.github.beesan.lfg.ocr.TextClean
 import io.github.beesan.lfg.overlay.PickFor
 import io.github.beesan.lfg.overlay.Picked
+import io.github.beesan.lfg.overlay.guideOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -117,7 +118,7 @@ internal suspend fun LfgAccessibilityService.readAndShow(game: Game, target: Lfg
     }
     val reader = Readers.reader
     // Our notice on a picture of the whole screen is not the app's text.
-    val ours = if (shot?.whole == true) listOfNotNull(overlays.noticeOn(target.displayId)) else emptyList()
+    val ours = if (shot?.whole == true) listOfNotNull(overlays.noticeOn(target.displayId), overlays.guideOn(target.displayId)) else emptyList()
     val ocrLines = if (shot?.bitmap != null && reader != null) {
         withContext(Dispatchers.Default) { readPixels(reader, shot.bitmap, shot.offsetX, shot.offsetY, region, ours) }
     } else {
@@ -245,7 +246,7 @@ internal fun LfgAccessibilityService.startContinuous(game: Game, target: LfgAcce
             }
             try {
                 // A whole-screen picture has our notice in it.
-                val notice = if (shot.whole) listOfNotNull(overlays.noticeOn(target.displayId)) else emptyList()
+                val notice = if (shot.whole) listOfNotNull(overlays.noticeOn(target.displayId), overlays.guideOn(target.displayId)) else emptyList()
                 if (cut != null && drawn.isNotEmpty()) {
                     // Furigana and the known words' strokes: when the text under them changes, they go until the new
                     // text is read, as over a game.
@@ -364,6 +365,10 @@ internal suspend fun LfgAccessibilityService.offerBox(playing: LfgAccessibilityS
     overlays.pickRegion(playing.displayId, PickFor(game.id, game.title, box, offered = true), lookup = app.settings.prefs.value.usesController)
 }
 
+/** The game's choice box on this screen, as a list of the one or none, for the reading. */
+internal fun LfgAccessibilityService.choiceAreas(game: Game, displayId: Int): List<Box> =
+    if (game.packageName == packageName) emptyList() else listOfNotNull(gameBox(game, displayId, PickFor.CHOICE))
+
 /** The game's dialogue box on this screen, or null for a game read on its whole screen. */
 internal fun LfgAccessibilityService.dialogueBox(game: Game, displayId: Int): Box? = gameBox(game, displayId, 1)
 
@@ -382,7 +387,11 @@ internal fun LfgAccessibilityService.readingAreas(game: Game, displayId: Int): L
 internal fun LfgAccessibilityService.gameBox(game: Game, displayId: Int, slot: Int): Box? {
     // The tutorial's screen says where its line is: its own instructions are not the game's text.
     if (game.packageName == packageName) return LfgAccessibilityService.practiceBox.takeIf { slot == 1 }
-    val kept = (if (slot == 1) app.dialogueBoxes[game.id] else app.extraBoxes[game.id].getOrNull(slot - 2)) ?: return null
+    val kept = when (slot) {
+        PickFor.CHOICE -> app.choiceBoxes[game.id]
+        1 -> app.dialogueBoxes[game.id]
+        else -> app.extraBoxes[game.id].getOrNull(slot - 2)
+    } ?: return null
     val screen = overlays.screen(displayId) ?: return null
     return kept.on(screen.width, screen.height)
 }
@@ -405,7 +414,12 @@ internal fun LfgAccessibilityService.onPicked(picked: Picked) {
             // Drawn with the controller, from the wheel, what is read once has the cursor too.
             if (picked is Picked.Once) ask(picked.box, thenController = lookup || pickingPad) else ask((picked as Picked.Keep).box, continuous = true)
         }
-        is Picked.ForGame -> if (picked.game.slot > 1) {
+        is Picked.ForGame -> if (picked.game.slot == PickFor.CHOICE) {
+            val screen = overlays.screen(pickingOn) ?: return
+            app.choiceBoxes[picked.game.gameId] = DialogueBox(picked.box, screen.width, screen.height)
+            toast("The route guide now looks for answers in this box.")
+            if (lookup) controller.exitControllerMode()
+        } else if (picked.game.slot > 1) {
             // Box 2 onwards is read when picked, or all the time beside the dialogue box: either way it was drawn
             // to be read, so it is read now.
             val screen = overlays.screen(pickingOn) ?: return
@@ -418,7 +432,10 @@ internal fun LfgAccessibilityService.onPicked(picked: Picked) {
             app.dialogueBoxes[picked.game.gameId] = DialogueBox(picked.box, screen.width, screen.height)
             readAfresh(lookup, "Now reading only inside this box for ${picked.game.title}.", picked.box)
         }
-        is Picked.WholeScreen -> if (picked.game.slot > 1) {
+        is Picked.WholeScreen -> if (picked.game.slot == PickFor.CHOICE) {
+            app.choiceBoxes[picked.game.gameId] = null
+            toast("Removed the choice box for ${picked.game.title}.")
+        } else if (picked.game.slot > 1) {
             app.extraBoxes.set(picked.game.gameId, picked.game.slot, null)
             toast("Removed Box ${picked.game.slot} for ${picked.game.title}.")
         } else {
