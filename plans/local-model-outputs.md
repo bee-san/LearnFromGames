@@ -279,9 +279,49 @@ Your next step is to see what happens when you visit the groom's house.
 ```json
 {
   "arcs": [
+    {
+      "title": "Melos's Departure and the City's Atmosphere",
+      "from": "12 December 2026",
+      "to": "12 December 2026",
+      "summary": "Melos, a shepherd, decides to leave his village and travel to the city of Shirasu to buy things for his sister's wedding. He observes that the city feels unusually quiet and desolate, leading him to question the local populace."
+    },
+    {
+      "title": "Confrontation with the Tyrant King",
+      "from": "12 December 2026",
+      "to": "12 December 2026",
+      "summary": "Melos confronts the tyrannical King Dionysus, who is known for killing people. Melos challenges the King's philosophy on power and human nature, leading to a tense exchange where Melos proposes a risky plan involving his friend."
+    }
   ],
   "last": "Melos leaves the city and returns to his village the next morning, where he prepares for his sister's wedding. He falls into a deep sleep, waking up the following night to visit the groom's house.",
   "moments": [
+    {
+      "line": 1,
+      "caption": "Melos becomes enraged and decides he must overcome the cruel king."
+    },
+    {
+      "line": 7,
+      "caption": "Melos leaves the village at dawn and travels to the city of Shirasu."
+    },
+    {
+      "line": 30,
+      "caption": "The old man reveals the King's brutal policy: 'The king kills people.'"
+    },
+    {
+      "line": 59,
+      "caption": "Melos boldly answers the King's question about his intentions."
+    },
+    {
+      "line": 88,
+      "caption": "Melos makes a desperate plea, offering a three-day deadline to marry his sister and return."
+    },
+    {
+      "line": 125,
+      "caption": "Melos's friend, Selinuntius, is summoned to the king's castle."
+    },
+    {
+      "line": 150,
+      "caption": "Melos wakes up and visits the groom's house."
+    }
   ]
 }
 ```
@@ -357,7 +397,7 @@ What is the tone of ketsui shita
 
 ````
 
-## Gemma 4 E4B Q4_0 (no vision file, so ask-screen failed)
+## Gemma 4 E4B Q4_0 (no vision file loaded, so the picture question failed and is left out)
 
 ````
 ### explain  [11.9s; prompt 408 tok @ 147/s, out 112 tok @ 12.2/s]
@@ -414,9 +454,39 @@ Your next concrete step is to go to the groom's house.
 ```json
 {
   "arcs": [
+    {
+      "title": "The Arrival in Syracuse",
+      "from": "12 December 2026",
+      "to": "12 December 2026",
+      "summary": "Melos, a simple herdsman, traveled to the city of Syracuse to buy things for his sister's upcoming wedding. He was initially excited to visit his friend, Selinuntius, a stonemason in the city."
+    }
   ],
   "last": "After a strange and unsettling feeling about the city, Melos learned from an old man that the King was killing people because he could not trust anyone. Melos, enraged by this tyranny, confronted the King, Dionysius, and declared his intention to save the city. He was arrested, but managed to negotiate a three-day reprieve to get back to his village for his sister's wedding, offering his friend Selinuntius as a hostage.",
   "moments": [
+    {
+      "line": 7,
+      "caption": "Melos arrives in Syracuse."
+    },
+    {
+      "line": 20,
+      "caption": "Melos feels uneasy about the city."
+    },
+    {
+      "line": 30,
+      "caption": "The old man reveals the King kills people."
+    },
+    {
+      "line": 88,
+      "caption": "Melos asks for three days to return for his sister's wedding."
+    },
+    {
+      "line": 133,
+      "caption": "Melos rushes back to the village after the three days."
+    },
+    {
+      "line": 150,
+      "caption": "Melos wakes up and visits the groom's house."
+    }
   ]
 }
 ```
