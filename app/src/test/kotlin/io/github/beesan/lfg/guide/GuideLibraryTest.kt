@@ -75,6 +75,12 @@ class GuideLibraryTest {
     }
 
     @Test
+    fun aFolderNamedInJapaneseIsEscaped() {
+        assertEquals(GuideLibrary.RAW + "%E5%87%8D%E4%BA%AC/guide.json", GuideLibrary.raw("凍京", "guide.json"))
+        assertEquals(GuideLibrary.RAW + "new-one/guide.json", GuideLibrary.raw("new-one", "guide.json"))
+    }
+
+    @Test
     fun keepingEveryGuideOfflineSaysSoToTryAgain() {
         val fetch = FakeFetch(files())
         val library = GuideLibrary(folder.root, fetch)

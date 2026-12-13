@@ -89,7 +89,7 @@ class GuideLibrary(
         val pool = Executors.newFixedThreadPool(minOf(6, maxOf(1, added.size)))
         val found = try {
             val jobs: List<Future<GuideGame?>> = added.map { slug ->
-                pool.submit<GuideGame?> { GuideFormat.catalogEntry(slug, fetch.get("$RAW$slug/catalog.json")) }
+                pool.submit<GuideGame?> { GuideFormat.catalogEntry(slug, fetch.get(raw(slug, "catalog.json"))) }
             }
             jobs.mapNotNull { runCatching { it.get() }.getOrNull() }
         } finally {
@@ -159,7 +159,7 @@ class GuideLibrary(
         val file = File(gameDir(slug), name)
         if (!refresh && file.isFile) return file.readText()
         return try {
-            val text = fetch.get("$RAW$slug/$name")
+            val text = fetch.get(raw(slug, name))
             // Only what reads as VN-Guide's is kept.
             if (name == "guide.json") GuideFormat.guide(text) else GuideFormat.route(text)
             write(file, text)
@@ -185,6 +185,10 @@ class GuideLibrary(
         /** The owner's fork of kanjieater's VN-Guide: upstream's guides and the owner's own (Clannad). */
         const val RAW = "https://raw.githubusercontent.com/bee-san/VN-Guide/main/"
         const val TREE = "https://api.github.com/repos/bee-san/VN-Guide/git/trees/main?recursive=1"
+
+        /** A file's address: a folder named in Japanese (マブラヴ-altered-fable) is escaped, or GitHub answers 400. */
+        fun raw(slug: String, name: String): String =
+            RAW + java.net.URLEncoder.encode(slug, "UTF-8").replace("+", "%20") + "/" + name
 
         /** How long a copy kept is used before it is fetched again. */
         const val REFRESH_MS = 24 * 60 * 60 * 1000L
