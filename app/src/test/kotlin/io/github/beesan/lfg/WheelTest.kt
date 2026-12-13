@@ -6,6 +6,7 @@ import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.core.WheelAim
 import io.github.beesan.lfg.core.WheelIcons
 import io.github.beesan.lfg.core.WheelLevels
+import io.github.beesan.lfg.core.WheelMiddle
 import io.github.beesan.lfg.core.WheelSet
 import io.github.beesan.lfg.core.WheelSize
 import io.github.beesan.lfg.core.WheelSlice
@@ -241,5 +242,45 @@ class WheelTest {
     @Test
     fun `a release with no press is nothing`() {
         assertEquals(ShortcutHold.Release.NONE, ShortcutHold().release())
+    }
+
+    @Test
+    fun `only route entries in the routes wheel count as routes`() {
+        val slices = WheelLevels.guide(
+            listOf(WheelLevels.Route("fuuko", "伊吹 風子（トゥルーエンド）", followed = true, at = "step 1 of 10")),
+            following = true,
+            drawn = false,
+        )
+        assertTrue(slices[0].isRoute)
+        assertTrue(slices.drop(1).none { it.isRoute })
+        assertFalse(WheelSlice(WheelAction.GUIDE).isRoute)
+    }
+
+    @Test
+    fun `middle circle fitting checks every line against its chord and rejects overflow or ellipsis`() {
+        val safe = 80f
+        assertEquals(160f, WheelMiddle.chord(safe, 0f), 0.01f)
+        assertEquals(96f, WheelMiddle.chord(safe, 64f), 0.01f)
+        assertEquals(0f, WheelMiddle.chord(safe, 80f), 0.01f)
+
+        val twoLineName = WheelMiddle.Block(
+            height = 36f,
+            lines = listOf(WheelMiddle.Line(0f, 18f, 90f), WheelMiddle.Line(18f, 36f, 120f)),
+            fits = true,
+        )
+        val note = WheelMiddle.Block(
+            height = 16f,
+            lines = listOf(WheelMiddle.Line(0f, 16f, 92f)),
+            fits = true,
+        )
+        // Face (54) + gap (5) + 2-line name (36) + smallGap (2) + note (16) = 113 -> spans [-56.5, +56.5].
+        assertTrue(WheelMiddle.fitsStack(safe, topHeight = 54f, gap = 5f, name = twoLineName, smallGap = 2f, more = note))
+        // An ellipsized name never counts as fitting.
+        assertFalse(WheelMiddle.fitsStack(safe, topHeight = 54f, gap = 5f, name = twoLineName.copy(fits = false), smallGap = 2f, more = note))
+        // A bottom note wider than the narrower chord at +56.5 (chord = 113.2) is rejected.
+        val wideNote = WheelMiddle.Block(height = 16f, lines = listOf(WheelMiddle.Line(0f, 16f, 130f)), fits = true)
+        assertFalse(WheelMiddle.fitsStack(safe, topHeight = 54f, gap = 5f, name = twoLineName, smallGap = 2f, more = wideNote))
+        // A stack taller than the circle diameter (160) is rejected.
+        assertFalse(WheelMiddle.fitsStack(safe, topHeight = 110f, gap = 5f, name = twoLineName, smallGap = 2f, more = note))
     }
 }

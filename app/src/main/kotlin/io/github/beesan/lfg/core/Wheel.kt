@@ -11,7 +11,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.sqrt
 
 /** The headings the tiles are listed under where a wheel is edited. */
 enum class WheelGroup(val label: String) {
@@ -156,6 +158,9 @@ data class WheelSlice(
 
     /** The number drawn in a box's frame: not under an icon of the player's own. */
     val number: String get() = if (action == WheelAction.BOX && !custom) box.toString() else ""
+
+    /** Whether this slice picks one of a route guide's routes in the routes wheel. */
+    val isRoute: Boolean get() = action == WheelAction.GUIDE && guide.startsWith(GUIDE_ROUTE)
 
     companion object {
         const val GUIDE_ROUTE = "route:"
@@ -364,6 +369,54 @@ object WheelLevels {
 object WheelSize {
     fun outer(count: Int): Float = maxOf(170f, 80f + 17f * count)
     fun inner(count: Int): Float = maxOf(70f, Math.round(outer(count) * 0.42f).toFloat())
+}
+
+/**
+ * Fits the wheel's middle circle: a top visual (face or stick dial) over a centred
+ * multi-line name and note, keeping every line inside the circle of radius `safe`.
+ */
+object WheelMiddle {
+    /** Horizontal chord inside a circle of radius [safe] at vertical offset [dy] from its centre. */
+    fun chord(safe: Float, dy: Float): Float {
+        val d = abs(dy)
+        return if (d >= safe) 0f else 2f * sqrt(safe * safe - d * d)
+    }
+
+    /** One measured line of a text block: its [top] and [bottom] from the block's top, and its [width]. */
+    data class Line(val top: Float, val bottom: Float, val width: Float)
+
+    /** A measured text block: its total [height], each line's extent, and whether every character [fits]. */
+    data class Block(val height: Float, val lines: List<Line>, val fits: Boolean)
+
+    /** Widest horizontal chord that stays inside [safe] across every vertical offset spanned by [block] at [top]. */
+    fun maxChord(safe: Float, top: Float, block: Block): Float {
+        if (block.lines.isEmpty()) return chord(safe, top)
+        val farthest = block.lines.maxOf { maxOf(abs(top + it.top), abs(top + it.bottom)) }
+        return chord(safe, farthest)
+    }
+
+    /** Whether every line of [block], drawn starting at [top] relative to the circle's centre, stays inside [safe]. */
+    fun fitsCircle(safe: Float, top: Float, block: Block): Boolean {
+        if (!block.fits) return false
+        for (line in block.lines) {
+            val d = maxOf(abs(top + line.top), abs(top + line.bottom))
+            if (d >= safe || line.width > chord(safe, d)) return false
+        }
+        return true
+    }
+
+    /**
+     * Whether a stack of a [topHeight]-tall visual (face or dial), [gap], [name], [smallGap] and [more],
+     * centred vertically in the circle of radius [safe], stays inside [safe] without clipping or ellipsis.
+     */
+    fun fitsStack(safe: Float, topHeight: Float, gap: Float, name: Block, smallGap: Float, more: Block): Boolean {
+        val total = topHeight + gap + name.height + smallGap + more.height
+        val start = -total / 2f
+        if (start < -safe || start + total > safe) return false
+        val nameTop = start + topHeight + gap
+        val moreTop = nameTop + name.height + smallGap
+        return fitsCircle(safe, nameTop, name) && fitsCircle(safe, moreTop, more)
+    }
 }
 
 /** Which slice of the wheel a stick, the D-pad or a finger points at. */

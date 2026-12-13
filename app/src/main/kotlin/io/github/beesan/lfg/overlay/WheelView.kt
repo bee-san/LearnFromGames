@@ -15,6 +15,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.text.LineBreaker
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -27,6 +28,7 @@ import androidx.core.graphics.PathParser
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.core.WheelAim
+import io.github.beesan.lfg.core.WheelMiddle
 import io.github.beesan.lfg.core.WheelSize
 import io.github.beesan.lfg.core.WheelSlice
 import io.github.beesan.lfg.widget.WidgetData
@@ -206,6 +208,7 @@ internal class WheelView(
     private val glyph = text(22f).apply { textAlign = Paint.Align.CENTER }
     private val title = text(18f, bold = true)
     private val about = text(12f)
+    private val middleAbout = text(12f)
     private val number = text(11f, bold = true).apply { textAlign = Paint.Align.CENTER }
     private val tagText = text(12f, bold = true).apply { textAlign = Paint.Align.CENTER }
     private val figure = text(12f, bold = true)
@@ -223,6 +226,7 @@ internal class WheelView(
     private val rims = ArrayList<Path>()
     private val iconMatrix = Matrix()
     private val iconPath = Path()
+    private val middleClip = Path()
     private val oval = RectF()
 
     /** A touch that began in the corner is our own tap bringing the controller here ([OverlayHost]), not the player's. */
@@ -232,8 +236,10 @@ internal class WheelView(
         contentDescription = "LFG wheel"
     }
 
+    private fun sp(sizeSp: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sizeSp, resources.displayMetrics)
+
     private fun text(sizeSp: Float, bold: Boolean = false) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sizeSp, resources.displayMetrics)
+        textSize = sp(sizeSp)
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
 
@@ -265,6 +271,11 @@ internal class WheelView(
                     else -> cy
                 }
             }
+        }
+        val clipRadius = (inner - context.dp(7.5f)).coerceAtLeast(0f)
+        middleClip.apply {
+            rewind()
+            addCircle(cx, cy, clipRadius, Path.Direction.CW)
         }
         // A gap of the same few pixels between slices all the way along.
         val gap = context.dp(3f) / 2f
@@ -453,6 +464,115 @@ internal class WheelView(
         canvas.drawText(slot.toString(), left + size / 2, top + size / 2 - (tagText.ascent() + tagText.descent()) / 2, tagText)
     }
 
+    private class MiddleFit(
+        val name: StaticLayout,
+        val nameSizePx: Float,
+        val more: StaticLayout,
+        val moreSizePx: Float,
+        val faceSize: Float,
+        val gap: Float,
+        val smallGap: Float,
+    )
+
+    private fun layoutText(text: String, paint: TextPaint, width: Int, maxLines: Int, balanced: Boolean): Pair<StaticLayout, WheelMiddle.Block> {
+        val w = width.coerceAtLeast(1)
+        val builder = StaticLayout.Builder.obtain(text, 0, text.length, paint, w)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setMaxLines(maxLines)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .setEllipsizedWidth(w)
+            .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
+        if (balanced) builder.setBreakStrategy(LineBreaker.BREAK_STRATEGY_BALANCED)
+        val layout = builder.build()
+        val lines = List(layout.lineCount) { i ->
+            WheelMiddle.Line(layout.getLineTop(i).toFloat(), layout.getLineBottom(i).toFloat(), layout.getLineWidth(i))
+        }
+        val fits = layout.lineCount > 0 &&
+            layout.getEllipsisCount(layout.lineCount - 1) == 0 &&
+            layout.getLineEnd(layout.lineCount - 1) >= text.length
+        return layout to WheelMiddle.Block(layout.height.toFloat(), lines, fits)
+    }
+
+    /**
+     * Route names can be long (character plus ending in brackets): draw them smaller and
+     * multi-line, stepping the type and portrait down until every line sits inside the circle.
+     */
+    private fun fitRouteMiddle(heading: String, line: String, hasFace: Boolean, radius: Float, dial: Float): MiddleFit {
+        val safe = (radius - context.dp(5f)).coerceAtLeast(1f)
+        val gap = context.dp(5f).toFloat()
+        val smallGap = context.dp(2f).toFloat()
+        val candidates = if (hasFace) ROUTE_FACE_FIT else ROUTE_TEXT_FIT
+        for (c in candidates) {
+            val faceSize = if (hasFace) minOf(context.dp(64f).toFloat(), radius * c.faceScale) else 0f
+            val topHeight = if (hasFace) faceSize else 2 * dial
+            val nameSizePx = sp(c.titleSp)
+            val moreSizePx = sp(c.aboutSp)
+            title.textSize = nameSizePx
+            middleAbout.textSize = moreSizePx
+            var nameW = (safe * if (hasFace) 1.66f else 1.72f).toInt().coerceAtLeast(1)
+            var moreW = (safe * if (hasFace) 1.38f else 1.55f).toInt().coerceAtLeast(1)
+            for (pass in 0..1) {
+                val (name, nameBlock) = layoutText(heading, title, nameW, maxLines = 4, balanced = true)
+                val (more, moreBlock) = layoutText(line, middleAbout, moreW, maxLines = 3, balanced = true)
+                if (WheelMiddle.fitsStack(safe, topHeight, gap, nameBlock, smallGap, moreBlock)) {
+                    return MiddleFit(name, nameSizePx, more, moreSizePx, faceSize, gap, smallGap)
+                }
+                if (pass == 1) break
+                val total = topHeight + gap + nameBlock.height + smallGap + moreBlock.height
+                if (total >= safe * 2f || !nameBlock.fits || !moreBlock.fits) break
+                val nameTop = -total / 2f + topHeight + gap
+                val moreTop = nameTop + nameBlock.height + smallGap
+                val nameFits = WheelMiddle.fitsCircle(safe, nameTop, nameBlock)
+                val moreFits = WheelMiddle.fitsCircle(safe, moreTop, moreBlock)
+                val nextNameW = if (nameFits) nameW else minOf(nameW, WheelMiddle.maxChord(safe, nameTop, nameBlock).toInt())
+                val nextMoreW = if (moreFits) moreW else minOf(moreW, WheelMiddle.maxChord(safe, moreTop, moreBlock).toInt())
+                if (nextNameW <= 0 || nextMoreW <= 0 || (nextNameW == nameW && nextMoreW == moreW)) break
+                nameW = nextNameW
+                moreW = nextMoreW
+            }
+        }
+        val last = candidates.last()
+        val faceSize = if (hasFace) minOf(context.dp(48f).toFloat(), radius * last.faceScale) else 0f
+        val topHeight = if (hasFace) faceSize else 2 * dial
+        val nameSizePx = sp(last.titleSp)
+        val moreSizePx = sp(last.aboutSp)
+        title.textSize = nameSizePx
+        middleAbout.textSize = moreSizePx
+        val moreW = (safe * 1.1f).toInt().coerceAtLeast(1)
+        val (more, _) = layoutText(line, middleAbout, moreW, maxLines = 1, balanced = true)
+        val nameW = (safe * 1.48f).toInt().coerceAtLeast(1)
+        val room = (safe * 1.75f - topHeight - gap - smallGap - more.height).coerceAtLeast(1f)
+        var name = layoutText(heading, title, nameW, maxLines = 4, balanced = true).first
+        for (lines in 3 downTo 1) {
+            if (name.height <= room) break
+            name = layoutText(heading, title, nameW, maxLines = lines, balanced = true).first
+        }
+        return MiddleFit(name, nameSizePx, more, moreSizePx, faceSize, gap, smallGap)
+    }
+
+    private fun fitDefaultMiddle(heading: String, line: String, radius: Float): MiddleFit {
+        val textWidth = (radius * 1.55f).toInt().coerceAtLeast(1)
+        val gap = context.dp(6f).toFloat()
+        val smallGap = context.dp(3f).toFloat()
+        val moreSizePx = sp(12f)
+        middleAbout.textSize = moreSizePx
+        val (more, _) = layoutText(line, middleAbout, textWidth, maxLines = 3, balanced = false)
+        val fullSizePx = sp(18f)
+        title.textSize = fullSizePx
+        val (single, singleBlock) = layoutText(heading, title, textWidth, maxLines = 1, balanced = false)
+        if (singleBlock.fits) return MiddleFit(single, fullSizePx, more, moreSizePx, faceSize = 0f, gap, smallGap)
+        for (sizeSp in DEFAULT_WRAP_SP) {
+            val sizePx = sp(sizeSp)
+            title.textSize = sizePx
+            val (wrapped, block) = layoutText(heading, title, textWidth, maxLines = 2, balanced = true)
+            if (block.fits) return MiddleFit(wrapped, sizePx, more, moreSizePx, faceSize = 0f, gap, smallGap)
+        }
+        val minSizePx = sp(DEFAULT_WRAP_SP.last())
+        title.textSize = minSizePx
+        val (fallback, _) = layoutText(heading, title, textWidth, maxLines = 2, balanced = true)
+        return MiddleFit(fallback, minSizePx, more, moreSizePx, faceSize = 0f, gap, smallGap)
+    }
+
     /** The middle: which way is pointed, the slice's name and what it does. */
     private fun drawMiddle(canvas: Canvas) {
         val radius = inner - context.dp(6f)
@@ -464,12 +584,9 @@ internal class WheelView(
         val chosen = hover?.let { actions[it] }
         val undrawn = chosen?.action == WheelAction.BOX && boxes.getOrNull(chosen.box - 1) == null
         val why = chosen?.let(whyNot)
-        val textWidth = (radius * 1.55f).toInt().coerceAtLeast(1)
         title.color = if (chosen == null) Ink.DIM else Ink.TEXT
-        about.color = Ink.DIM
+        middleAbout.color = Ink.DIM
         val heading = chosen?.label ?: heading.ifBlank { "Wheel" }
-        val name = StaticLayout.Builder.obtain(heading, 0, heading.length, title, textWidth)
-            .setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(1).setEllipsize(TextUtils.TruncateAt.END).build()
         val line = when {
             why != null -> why
             undrawn -> "Not drawn yet"
@@ -477,21 +594,27 @@ internal class WheelView(
             actions.isEmpty() -> "No slices yet — add some in Settings › Wheel"
             else -> "Point or tap"
         }
-        val more = StaticLayout.Builder.obtain(line, 0, line.length, about, textWidth)
-            .setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3).setEllipsize(TextUtils.TruncateAt.END).build()
 
         // A ring with a dot towards the slice pointed at, as the stick is; a route's character, large, in its place.
         val dial = context.dp(9f).toFloat()
-        val gap = context.dp(6f).toFloat()
         val face = chosen?.face?.takeIf { it.isNotEmpty() }?.let(::faceOf)
-        val faceSize = minOf(context.dp(72f).toFloat(), radius * 0.7f)
-        val top = if (face != null) faceSize else 2 * dial
-        val total = top + gap + name.height + context.dp(3f) + more.height
+        val fit = if (chosen?.isRoute == true || face != null) {
+            fitRouteMiddle(heading, line, face != null, radius, dial)
+        } else {
+            fitDefaultMiddle(heading, line, radius)
+        }
+        title.textSize = fit.nameSizePx
+        middleAbout.textSize = fit.moreSizePx
+        val top = if (face != null) fit.faceSize else 2 * dial
+        val total = top + fit.gap + fit.name.height + fit.smallGap + fit.more.height
         var y = cy - total / 2
+        canvas.save()
+        canvas.clipPath(middleClip)
         if (face != null) {
-            drawFace(canvas, face, cx, y + faceSize / 2, faceSize, Ink.ACCENT)
-            y += faceSize + gap
-            drawText(canvas, name, more, textWidth, y)
+            drawFace(canvas, face, cx, y + fit.faceSize / 2, fit.faceSize, Ink.ACCENT)
+            y += fit.faceSize + fit.gap
+            drawText(canvas, fit.name, fit.more, fit.smallGap, y)
+            canvas.restore()
             return
         }
         edge.color = Ink.BORDER_STRONG
@@ -503,15 +626,18 @@ internal class WheelView(
             cx + (angle?.let { reach * cos(it).toFloat() } ?: 0f), y + dial + (angle?.let { reach * sin(it).toFloat() } ?: 0f),
             context.dp(3.5f).toFloat(), fill,
         )
-        y += 2 * dial + gap
-        drawText(canvas, name, more, textWidth, y)
+        y += 2 * dial + fit.gap
+        drawText(canvas, fit.name, fit.more, fit.smallGap, y)
+        canvas.restore()
     }
 
-    private fun drawText(canvas: Canvas, name: Layout, more: Layout, textWidth: Int, y: Float) {
+    private fun drawText(canvas: Canvas, name: Layout, more: Layout, smallGap: Float, y: Float) {
         canvas.save()
-        canvas.translate(cx - textWidth / 2f, y)
+        canvas.translate(cx - name.width / 2f, y)
         name.draw(canvas)
-        canvas.translate(0f, name.height + context.dp(3f).toFloat())
+        canvas.restore()
+        canvas.save()
+        canvas.translate(cx - more.width / 2f, y + name.height + smallGap)
         more.draw(canvas)
         canvas.restore()
     }
@@ -546,11 +672,38 @@ internal class WheelView(
         return true
     }
 
+    private data class FitStep(val titleSp: Float, val aboutSp: Float, val faceScale: Float)
+
     companion object {
         /** Where [OverlayHost]'s own tap lands, which the wheel leaves alone. */
         private const val CORNER_PX = 16
 
         /** How many dp one of the design's units is: its wheel of six tiles is this app's of 155 dp. */
         private const val UNIT = 155f / 182f
+
+        private val DEFAULT_WRAP_SP = floatArrayOf(15f, 13.5f, 12f)
+
+        private val ROUTE_FACE_FIT = listOf(
+            FitStep(13.5f, 11f, 0.64f),
+            FitStep(13.5f, 11f, 0.54f),
+            FitStep(12f, 10.5f, 0.64f),
+            FitStep(12f, 10.5f, 0.54f),
+            FitStep(12f, 10.5f, 0.45f),
+            FitStep(11f, 10f, 0.54f),
+            FitStep(11f, 10f, 0.45f),
+            FitStep(10f, 9.5f, 0.45f),
+            FitStep(10f, 9.5f, 0.38f),
+            FitStep(9f, 9f, 0.38f),
+            FitStep(8f, 8f, 0.34f),
+        )
+
+        private val ROUTE_TEXT_FIT = listOf(
+            FitStep(13.5f, 11.5f, 0f),
+            FitStep(12f, 11f, 0f),
+            FitStep(11f, 10f, 0f),
+            FitStep(10f, 9.5f, 0f),
+            FitStep(9f, 9f, 0f),
+            FitStep(8f, 8f, 0f),
+        )
     }
 }
