@@ -75,6 +75,22 @@ class GuideLibraryTest {
     }
 
     @Test
+    fun guidesCopiedOverUsbAreTakenIn() {
+        val from = folder.newFolder("import")
+        java.io.File(from, "catalogue.json").writeText("""[{"slug":"new-one","vndb":"v20","title":"New One","alttitle":""}]""")
+        java.io.File(from, "new-one").mkdirs()
+        java.io.File(from, "new-one/guide.json").writeText("""{"title":"New One","routes":[{"id":"a","title":"A","reviewed":true}]}""")
+        java.io.File(from, "new-one/route_a.json").writeText("""[{"simpleJp":"はじめる"}]""")
+        java.io.File(from, "new-one/route_b.json").writeText("not a route")
+        val fetch = FakeFetch(mutableMapOf()).apply { offline = true }
+        val library = GuideLibrary(folder.newFolder("kept"), fetch)
+        assertEquals(3, library.importFrom(from))
+        assertEquals(listOf("new-one"), library.catalogue().map { it.slug })
+        assertEquals(listOf("はじめる"), library.steps("new-one", "a").map { it.text })
+        assertEquals(false, from.exists())
+    }
+
+    @Test
     fun aFolderNamedInJapaneseIsEscaped() {
         assertEquals(GuideLibrary.RAW + "%E5%87%8D%E4%BA%AC/guide.json", GuideLibrary.raw("凍京", "guide.json"))
         assertEquals(GuideLibrary.RAW + "new-one/guide.json", GuideLibrary.raw("new-one", "guide.json"))

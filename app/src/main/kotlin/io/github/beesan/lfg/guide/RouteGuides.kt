@@ -127,6 +127,15 @@ class RouteGuides(
     @Volatile private var keptAt = 0L
 
     init {
+        // Guides copied over USB to Android/data/<app>/files/vn-guide-import, for a device with no internet.
+        scope.launch(Dispatchers.IO) {
+            val from = context.getExternalFilesDir(null)?.let { File(it, "vn-guide-import") } ?: return@launch
+            val taken = runCatching { library.importFrom(from) }.onFailure { Log.i(TAG, "guides not imported: ${it.message}") }.getOrDefault(0)
+            if (taken > 0) {
+                Log.i(TAG, "guides imported: $taken files")
+                reload()
+            }
+        }
         // Every guide is kept on the device, so one works offline even if it was never opened online:
         // as the app starts, and again whenever the internet comes back if that failed.
         keepGuides()

@@ -155,6 +155,43 @@ class GuideLibrary(
         return fetched
     }
 
+    /**
+     * Takes in guides copied to [from] over USB, for a device with no internet:
+     * a catalogue.json in the form kept here (its games added to the list) and
+     * folders of guide.json and route_*.json. Only what reads as VN-Guide's is
+     * taken; [from] is emptied after. Returns how many files were taken.
+     */
+    fun importFrom(from: File): Int {
+        if (!from.isDirectory) return 0
+        var taken = 0
+        File(from, "catalogue.json").takeIf { it.isFile }?.let { file ->
+            val added = runCatching { readCatalogue(file.readText()) }.getOrNull().orEmpty()
+            if (added.isNotEmpty()) {
+                val all = LinkedHashMap<String, GuideGame>()
+                (catalogue(online = false) + added).forEach { all[it.vndbId] = it }
+                write(catalogueFile, buildJsonArray {
+                    for (g in all.values.sortedBy { it.title.lowercase() }) add(buildJsonObject { put("slug", g.slug); put("vndb", g.vndbId); put("title", g.title); put("alttitle", g.alttitle) })
+                }.toString())
+                taken++
+            }
+        }
+        for (folder in from.listFiles().orEmpty()) {
+            if (!folder.isDirectory || !GuideFormat.safeId(folder.name)) continue
+            for (file in folder.listFiles().orEmpty()) {
+                val name = file.name
+                val isGuide = name == "guide.json"
+                val isRoute = name.startsWith("route_") && name.endsWith(".json") && GuideFormat.safeId(name.removeSurrounding("route_", ".json"))
+                if (!file.isFile || !(isGuide || isRoute) || file.length() > HttpGuideFetch.MAX_BYTES) continue
+                val text = file.readText()
+                if (runCatching { if (isGuide) GuideFormat.guide(text) else GuideFormat.route(text) }.isFailure) continue
+                write(File(gameDir(folder.name), name), text)
+                taken++
+            }
+        }
+        from.deleteRecursively()
+        return taken
+    }
+
     private fun file(slug: String, name: String, refresh: Boolean): String {
         val file = File(gameDir(slug), name)
         if (!refresh && file.isFile) return file.readText()
