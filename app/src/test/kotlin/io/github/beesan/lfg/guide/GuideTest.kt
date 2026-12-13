@@ -215,6 +215,17 @@ class GuideTest {
         assertEquals(1, r.index)
         assertTrue(r.detected)
         assertNotNull(r.seen)
+
+        // A lone short line (e.g. dialogue "はい。" sitting in an overlapping choice box) never triggers a jump,
+        // while a 2-option boxed menu still syncs right away.
+        val boxed = { lines: List<TextLine> -> Choices.rows(lines, size, size, boxed = true) }
+        val overlap = GuideTracker(repeated)
+        overlap.observe(boxed(listOf(piece("はい。", 780, width = 80, left = 200))), 0)
+        assertEquals(0, overlap.index)
+        assertFalse(overlap.detected)
+        overlap.observe(boxed(listOf(piece("はい", 300, width = 80, left = 200), piece("見送る", 300, width = 120, left = 600))), 100)
+        assertEquals(1, overlap.index)
+        assertTrue(overlap.detected)
     }
 
     @Test

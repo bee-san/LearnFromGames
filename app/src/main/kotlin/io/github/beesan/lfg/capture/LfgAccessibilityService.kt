@@ -848,6 +848,7 @@ class LfgAccessibilityService : AccessibilityService() {
                         pipeline.watch(
                             frame.hash, frame, 0, 0, if (areas.isEmpty()) areas else areas + choiceBox,
                             drawn + listOfNotNull(overlays.noticeOn(now.displayId), overlays.guideOn(now.displayId)),
+                            choices = choiceBox,
                         )
                     }
                     if (changed && overlays.onlyTextMarks) {

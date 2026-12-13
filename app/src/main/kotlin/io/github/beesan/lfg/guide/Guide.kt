@@ -285,6 +285,9 @@ object Choices {
             val similarity = similarity(match.text, target)
             if (similarity < 0.85) return null
             val others = lines.filter { it.boxed && it !== match && it.text.isNotEmpty() && !isSaveControl(it.text) }.map { it.text }
+            // When scanning across the whole route for mid-game recovery, a single short row (like a
+            // character saying "はい。" inside an overlapping dialogue box) is not enough to jump on.
+            if (requireMenu && others.isEmpty() && target.codePointCount(0, target.length) < 8) return null
             return ChoiceMatch(target, match.text, similarity == 1.0, true, (listOf(target, match.text) + others).distinct(), match)
         }
         val short = target.codePointCount(0, target.length) <= 4

@@ -144,4 +144,15 @@ class WatchTest {
         assertEquals(listOf("花を見に行く", "どうしようかな、と俺は考えた。", "まだ時間がある。"), wholeStory.map { it.text })
         assertEquals(listOf("花を見に行く", "どうしようかな、と俺は考えた。"), wholeChoices.map { it.text })
     }
+
+    @Test
+    fun shortChoicesInTheChoiceBoxStillCountAsAChangeWhileWatching() {
+        val choiceBox = Box(400, 300, 1500, 700)
+        val yes = Seen("はい", Box(600, 380, 720, 430))
+        val no = Seen("いいえ", Box(600, 480, 760, 530))
+        // Without choiceAreas, short rows outside the dialogue box are ignored as labels.
+        assertEquals("ニビジムはいつでも\nおまえを待っている!", telling(look(yes, no, first, second), story, 0, 0))
+        // With choiceAreas, short choice rows inside it count so watch() lets onFrame() read the menu.
+        assertEquals("はい\nいいえ\nニビジムはいつでも\nおまえを待っている!", telling(look(yes, no, first, second), story, 0, 0, listOf(choiceBox)))
+    }
 }

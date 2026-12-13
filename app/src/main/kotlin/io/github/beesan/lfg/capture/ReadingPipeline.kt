@@ -273,6 +273,7 @@ class ReadingPipeline(
      */
     suspend fun watch(
         hash: Long, picture: Picture, offsetX: Int = 0, offsetY: Int = 0, areas: List<Box> = emptyList(), ours: List<Box>,
+        choices: List<Box> = emptyList(),
     ): Boolean {
         val engine = reader() ?: return false
         forgetNow()
@@ -313,7 +314,7 @@ class ReadingPipeline(
             suspend fun text(): String {
                 // Furigana is no text here either, and the entry's edge may run through it.
                 val rows = cleaned(readRows(engine, withoutOurs(), found)).let { all -> all.filter { row -> all.none { Blocks.isFuriganaOf(row, it) } } }
-                return telling(Look(rows.joinToString("\n") { it.text }, null, rows.map { Seen(it.text, it.box) }), story, dx, dy)
+                return telling(Look(rows.joinToString("\n") { it.text }, null, rows.map { Seen(it.text, it.box) }), story, dx, dy, choices)
             }
             return Perf.measure("watch.read") {
                 // No pixels to read: taken as the same text, so ours stay where they are.
@@ -342,12 +343,12 @@ class ReadingPipeline(
                 System.arraycopy(clean, 0, pixels, 0, size)
                 val look = Perf.measure("watch") { probe().look(withoutOurs()) }
                 watchFirstFound = look.found
-                telling(look, story, dx, dy)
+                telling(look, story, dx, dy, choices)
             }
         }
         if (!picture.pixelsInto(pixels)) return false
         val look = Perf.measure("watch") { probe().look(withoutOurs()) }
-        val now = telling(look, story, dx, dy)
+        val now = telling(look, story, dx, dy, choices)
         watchLastFound = look.found
         watchHash = hash
         val changed = watchChanged(now)
@@ -828,13 +829,13 @@ internal fun splitChoiceRows(rows: List<TextLine>, areas: List<Box>, choiceAreas
  * else is a label, or what the probe makes of the picture, and is read when the entry is put away.
  * Everything counts when there is no story to go by, or the probe cannot say where its rows are.
  */
-internal fun telling(look: Look, story: List<TextLine>, dx: Int, dy: Int): String {
+internal fun telling(look: Look, story: List<TextLine>, dx: Int, dy: Int, choices: List<Box> = emptyList()): String {
     val rows = look.rows ?: return look.signature
     if (story.isEmpty()) return look.signature
     val places = story.map { line ->
         val room = line.rows.minOf { if (line.vertical) it.width else it.height }.coerceAtLeast(0)
         Box(line.box.left - room, line.box.top - room, line.box.right + room, line.box.bottom + room)
-    }
+    } + choices
     return rows.filter { row ->
         row.text.codePointCount(0, row.text.length) >= LineSorter.LONG || row.box.moved(dx, dy).let { box -> places.any(box::intersects) }
     }.joinToString("\n") { it.text }

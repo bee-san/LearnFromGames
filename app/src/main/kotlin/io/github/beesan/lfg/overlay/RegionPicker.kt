@@ -195,23 +195,23 @@ internal class RegionPicker(
         game == null -> listOf(Option("Read once") { Picked.Once(it) }, Option("Keep reading") { Picked.Keep(it) }, Option("Cancel") { Picked.Cancelled })
         game.offered && game.slot == 1 -> listOf(Option("Keep") { Picked.ForGame(game, it) }, Option("No") { Picked.Cancelled })
         game.slot == 1 -> listOf(
-            Option("Keep this box") { Picked.Cancelled },
+            Option("Keep") { Picked.Cancelled },
             Option("Redraw", redraw = true) { Picked.Cancelled },
-            Option("Read the whole screen") { Picked.WholeScreen(game) },
+            Option("Whole screen") { Picked.WholeScreen(game) },
         )
         game.slot == PickFor.CHOICE -> listOf(
-            Option("Keep this box") { Picked.Cancelled },
+            Option("Keep") { Picked.Cancelled },
             Option("Redraw", redraw = true) { Picked.Cancelled },
-            Option("Remove box") { Picked.WholeScreen(game) },
+            Option("Remove") { Picked.WholeScreen(game) },
         )
         // As it was read before first, so that a box drawn again stays as it was with one press.
         drawing.changed -> listOf(Option("Read when picked") { Picked.ForGame(game, it) }, Option("Always read") { Picked.ForGame(game, it, always = true) })
             .let { if (game.always) it.reversed() else it }
         else -> listOf(
-            Option("Keep this box") { Picked.Cancelled },
+            Option("Keep") { Picked.Cancelled },
             Option("Redraw", redraw = true) { Picked.Cancelled },
             if (game.always) Option("Read when picked") { Picked.ForGame(game, it) } else Option("Always read") { Picked.ForGame(game, it, always = true) },
-            Option("Remove box") { Picked.WholeScreen(game) },
+            Option("Remove") { Picked.WholeScreen(game) },
         )
     }
 
