@@ -63,6 +63,17 @@ class GuideLibraryTest {
     }
 
     @Test
+    fun everyGuideIsKeptForOffline() {
+        val fetch = FakeFetch(files())
+        val library = GuideLibrary(folder.root, fetch)
+        // new-one's guide and its route; old-one has no guide to fetch.
+        assertEquals(2, library.keepAll())
+        assertEquals(0, library.keepAll())
+        fetch.offline = true
+        assertEquals(listOf("はじめる"), library.steps("new-one", "a").map { it.text })
+    }
+
+    @Test
     fun aRouteChangedUpstreamHasAnotherFingerprint() {
         val one = listOf(GuideStep("はじめる", StepKind.CHOICE))
         assertEquals(GuideLibrary.fingerprint(one), GuideLibrary.fingerprint(one.toList()))

@@ -114,6 +114,36 @@ class GuideLibrary(
     fun stale(slug: String, routeId: String): Boolean =
         !fresh(File(gameDir(slug), "guide.json")) || !fresh(File(gameDir(slug), "route_$routeId.json"))
 
+    /**
+     * Fetches every game's guide and all its routes, so any of them works
+     * offline later. A copy kept less than a day ago is left as it is, and a
+     * file that cannot be fetched is skipped. Returns how many files were fetched.
+     */
+    fun keepAll(): Int {
+        val games = catalogue()
+        val pool = Executors.newFixedThreadPool(4)
+        try {
+            val jobs = games.map { game ->
+                pool.submit<Int> {
+                    val guideFile = File(gameDir(game.slug), "guide.json")
+                    val wasFresh = fresh(guideFile)
+                    val guide = runCatching { guide(game.slug, refresh = !wasFresh) }.getOrNull() ?: return@submit 0
+                    var fetched = if (!wasFresh && fresh(guideFile)) 1 else 0
+                    for (route in guide.routes) {
+                        if (!GuideFormat.safeId(route.id)) continue
+                        val routeFile = File(gameDir(game.slug), "route_${route.id}.json")
+                        if (fresh(routeFile)) continue
+                        if (runCatching { steps(game.slug, route.id, refresh = true) }.isSuccess && fresh(routeFile)) fetched++
+                    }
+                    fetched
+                }
+            }
+            return jobs.sumOf { runCatching { it.get() }.getOrDefault(0) }
+        } finally {
+            pool.shutdown()
+        }
+    }
+
     private fun file(slug: String, name: String, refresh: Boolean): String {
         val file = File(gameDir(slug), name)
         if (!refresh && file.isFile) return file.readText()
@@ -140,8 +170,10 @@ class GuideLibrary(
 
     companion object {
         const val SITE = "https://kanjieater.github.io/VN-Guide/"
-        const val RAW = "https://raw.githubusercontent.com/kanjieater/VN-Guide/main/"
-        const val TREE = "https://api.github.com/repos/kanjieater/VN-Guide/git/trees/main?recursive=1"
+
+        /** The owner's fork of kanjieater's VN-Guide: upstream's guides and the owner's own (Clannad). */
+        const val RAW = "https://raw.githubusercontent.com/bee-san/VN-Guide/main/"
+        const val TREE = "https://api.github.com/repos/bee-san/VN-Guide/git/trees/main?recursive=1"
 
         /** How long a copy kept is used before it is fetched again. */
         const val REFRESH_MS = 24 * 60 * 60 * 1000L

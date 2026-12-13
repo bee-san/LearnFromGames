@@ -123,6 +123,16 @@ class RouteGuides(
     /** Changes whenever a game's guide, route or place does, for the settings to show it again. */
     val changed: StateFlow<Int> = _changed
 
+    init {
+        // Every guide is kept on the device, so one works offline even if it was never opened online.
+        scope.launch(Dispatchers.IO) {
+            if (!networkAllowed()) return@launch
+            runCatching { library.keepAll() }
+                .onSuccess { Log.i(TAG, "guides kept: $it fetched") }
+                .onFailure { Log.i(TAG, "guides not kept: ${it.message}") }
+        }
+    }
+
     // ── what each game follows ──────────────────────────────────────────
 
     /** The guide's folder and route a game follows; null for none. */
