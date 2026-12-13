@@ -65,6 +65,7 @@ class GuideTest {
         assertEquals("花を見に行く", Choices.normalize("▶ 花を見に行く。"))
         assertEquals("花を見に行く", Choices.normalize("1. 花を見に行く"))
         assertEquals("ラーメン", Choices.normalize("ラーメン！"))
+        assertEquals(Choices.normalize("いたずらする LV1"), Choices.normalize("いたずらする　Lv1"))
         assertEquals(1.0, Choices.similarity("あいうえおかきくけこ", "あいうえおかきくけこ"), 0.0)
         assertTrue(Choices.similarity("あいうえおかきくけこ", "あいうえおかさくけこ") > 0)
         // Short choices must be read exactly.

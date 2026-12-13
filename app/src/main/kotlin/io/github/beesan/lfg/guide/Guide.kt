@@ -169,10 +169,11 @@ object Choices {
     /**
      * Words to compare: marks, symbols and spaces are left out (a reader's
      * dash-like glyphs among them), and a list's ▶ or "1." before them. The
-     * long vowel mark ー is a letter and stays.
+     * long vowel mark ー is a letter and stays. Case is left out too: guides
+     * write a menu's "LV1" as "Lv1".
      */
     fun normalize(value: String): String =
-        Normalizer.normalize(value, Normalizer.Form.NFKC).trim().replace(lead, "").replace(marks, "")
+        Normalizer.normalize(value, Normalizer.Form.NFKC).trim().replace(lead, "").replace(marks, "").lowercase()
 
     fun isSaveControl(text: String): Boolean = saveControl.containsMatchIn(text)
 
