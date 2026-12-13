@@ -318,13 +318,27 @@ class RouteGuides(
         return Loaded(gameId, guide, chosen, steps, fingerprint, GuideTracker(steps, savedIndex(slug, chosen.id, steps)), slug)
     }
 
-    /** The faces of the routes named for one character, kept the first time they are needed. */
+    /**
+     * The routes' faces, kept the first time they are needed: VN-Guide's portrait for a route
+     * (kept with the guides, so offline too), else the face of the one character it is named for.
+     */
     private suspend fun facesFor(gameId: String) {
-        val routes = synchronized(lock) { (loaded?.guide ?: offered)?.routes.orEmpty() }
+        val (routes, slug) = synchronized(lock) { (loaded?.guide ?: offered)?.routes.orEmpty() to (loaded?.slug ?: offer?.slug) }
         if (routes.isEmpty()) return
-        val (vn, cast) = castOf(gameId) ?: return
+        val online = networkAllowed()
         val found = HashMap<String, String>()
+        if (slug != null) {
+            for (route in routes) {
+                if (route.portrait.isEmpty()) continue
+                val file = faces.kept(slug, route.portrait) ?: runCatching {
+                    library.portrait(slug, route.portrait, online)?.let { faces.keep(slug, route.portrait, it) }
+                }.getOrNull()
+                file?.let { found[route.id] = it.path }
+            }
+        }
+        val (vn, cast) = castOf(gameId) ?: (null to emptyList())
         for (route in routes) {
+            if (route.id in found || vn == null) continue
             val member = RouteFaces.whose(route.title, cast) ?: continue
             val file = faces.kept(vn, member) ?: member.image.takeIf { it.isNotEmpty() && networkAllowed() }?.let { url ->
                 runCatching { Portraits.fetch(url)?.let { faces.keep(vn, member, it.bytes) } }.getOrNull()

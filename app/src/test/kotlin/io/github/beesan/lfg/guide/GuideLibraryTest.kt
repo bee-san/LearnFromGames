@@ -17,6 +17,14 @@ class GuideLibraryTest {
         val asked = mutableListOf<String>()
         var offline = false
 
+        override fun bytes(url: String): ByteArray {
+            asked += url
+            if (offline) throw IOException("offline")
+            return pictures[url] ?: throw GuideMissing(url)
+        }
+
+        val pictures = mutableMapOf<String, ByteArray>()
+
         override fun get(url: String): String {
             asked += url
             if (offline) throw IOException("offline")
@@ -72,6 +80,23 @@ class GuideLibraryTest {
         fetch.asked.clear()
         fetch.offline = true
         assertEquals(listOf("はじめる"), library.steps("new-one", "a").map { it.text })
+    }
+
+    @Test
+    fun aRoutesPortraitIsKeptWithTheGuide() {
+        val face = "https://t.vndb.org/ch/29/27929.jpg"
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte()) + ByteArray(100)
+        val fetch = FakeFetch(files().apply {
+            put(raw + "new-one/guide.json", """{"title":"New One","routes":[{"id":"a","title":"A","portrait":"$face"},{"id":"b","title":"B","portrait":"http://elsewhere/x.jpg"}]}""")
+            put(raw + "new-one/route_b.json", """[{"simpleJp":"おわる"}]""")
+        })
+        fetch.pictures[face] = jpeg
+        val library = GuideLibrary(folder.root, fetch)
+        library.keepAll()
+        assertEquals(listOf(face, ""), library.guide("new-one").routes.map { it.portrait })
+        fetch.offline = true
+        assertEquals(jpeg.toList(), library.portrait("new-one", face, online = false)?.toList())
+        assertEquals(true, java.io.File(folder.root, "new-one/portrait_29_27929.jpg").isFile)
     }
 
     @Test

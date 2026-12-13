@@ -19,6 +19,9 @@ import java.util.concurrent.Future
 /** Gets a file's text from the web; throws IOException when it cannot, with HTTP 404 as [GuideMissing]. */
 fun interface GuideFetch {
     fun get(url: String): String
+
+    /** A picture's bytes. */
+    fun bytes(url: String): ByteArray = get(url).toByteArray()
 }
 
 /** The file is not there. */
@@ -110,6 +113,27 @@ class GuideLibrary(
         return GuideFormat.route(file(slug, "route_$routeId.json", refresh))
     }
 
+    /** A route's [portrait] (a picture on VNDB), kept beside its guide; null when it cannot be had, or [online] is false and none is kept. */
+    fun portrait(slug: String, portrait: String, online: Boolean = true): ByteArray? {
+        if (!GuideFormat.portraitUrl.matches(portrait)) return null
+        val file = File(gameDir(slug), GuideFormat.portraitFile(portrait))
+        if (file.isFile) return file.readBytes()
+        if (!online) return null
+        val bytes = fetch.bytes(portrait)
+        if (!isPicture(bytes)) throw IOException("Not a picture: $portrait")
+        file.parentFile?.mkdirs()
+        val part = File(file.path + ".part")
+        part.writeBytes(bytes)
+        if (!part.renameTo(file)) { file.delete(); part.renameTo(file) }
+        return bytes
+    }
+
+    private fun isPicture(bytes: ByteArray): Boolean = bytes.size in 64..HttpGuideFetch.MAX_BYTES && (
+        bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() ||
+            bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte() ||
+            String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF"
+        )
+
     /** Whether the copies kept of a guide are more than a day old, and worth fetching again. */
     fun stale(slug: String, routeId: String): Boolean =
         !fresh(File(gameDir(slug), "guide.json")) || !fresh(File(gameDir(slug), "route_$routeId.json"))
@@ -143,6 +167,10 @@ class GuideLibrary(
                     for (route in guide.routes) {
                         if (!GuideFormat.safeId(route.id)) continue
                         keep(File(gameDir(game.slug), "route_${route.id}.json")) { steps(game.slug, route.id, refresh = it) }
+                        // A portrait never changes: fetched once.
+                        if (route.portrait.isNotEmpty() && !File(gameDir(game.slug), GuideFormat.portraitFile(route.portrait)).isFile) {
+                            keep(File(gameDir(game.slug), GuideFormat.portraitFile(route.portrait))) { portrait(game.slug, route.portrait) }
+                        }
                     }
                     n
                 }
@@ -179,6 +207,16 @@ class GuideLibrary(
             if (!folder.isDirectory || !GuideFormat.safeId(folder.name)) continue
             for (file in folder.listFiles().orEmpty()) {
                 val name = file.name
+                if (name.startsWith("portrait_") && Regex("^portrait_\\d{1,4}_\\d{1,9}\\.(?:jpg|webp|png)$").matches(name)) {
+                    val kept = File(gameDir(folder.name), name)
+                    if (kept.isFile || file.length() > HttpGuideFetch.MAX_BYTES) continue
+                    val bytes = file.readBytes()
+                    if (!isPicture(bytes)) continue
+                    kept.parentFile?.mkdirs()
+                    kept.writeBytes(bytes)
+                    taken++
+                    continue
+                }
                 val isGuide = name == "guide.json"
                 val isRoute = name.startsWith("route_") && name.endsWith(".json") && GuideFormat.safeId(name.removeSurrounding("route_", ".json"))
                 if (!file.isFile || !(isGuide || isRoute) || file.length() > HttpGuideFetch.MAX_BYTES) continue
@@ -244,7 +282,11 @@ class GuideLibrary(
 
 /** Fetches over HTTPS from GitHub, at most [MAX_BYTES], with no redirects. */
 class HttpGuideFetch : GuideFetch {
-    override fun get(url: String): String {
+    override fun get(url: String): String = bytes(url, "application/json").toString(Charsets.UTF_8)
+
+    override fun bytes(url: String): ByteArray = bytes(url, "*/*")
+
+    private fun bytes(url: String, accept: String): ByteArray {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.apply {
@@ -253,7 +295,7 @@ class HttpGuideFetch : GuideFetch {
                 readTimeout = 12_000
                 useCaches = false
                 setRequestProperty("User-Agent", "LearnFromGames")
-                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Accept", accept)
             }
             val status = connection.responseCode
             if (status == 404) throw GuideMissing(url)
@@ -269,7 +311,7 @@ class HttpGuideFetch : GuideFetch {
                 }
                 out.toByteArray()
             }
-            return bytes.toString(Charsets.UTF_8)
+            return bytes
         } finally {
             connection.disconnect()
         }

@@ -26,8 +26,8 @@ enum class StepKind { CHOICE, SAVE, LOAD }
 /** One step of a route: [text] the Japanese instruction, the choice's words for a choice; [english] VN-Guide's own note, or empty. */
 data class GuideStep(val text: String, val kind: StepKind, val english: String = "")
 
-/** A route of a guide; [reviewed] once VN-Guide's reviewers have checked it. */
-data class GuideRoute(val id: String, val title: String, val reviewed: Boolean)
+/** A route of a guide; [reviewed] once VN-Guide's reviewers have checked it; [portrait] the picture VN-Guide shows for it on VNDB, or empty. */
+data class GuideRoute(val id: String, val title: String, val reviewed: Boolean, val portrait: String = "")
 
 /** A game's guide: its routes in the order VN-Guide gives them, and the edition it was written for ([target]). */
 data class Guide(val title: String, val target: String, val routes: List<GuideRoute>)
@@ -42,6 +42,12 @@ object GuideFormat {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** A folder or route name VN-Guide may use: letters, digits, _ and -. */
+    /** Only a picture of VNDB's characters is taken as a route's portrait. */
+    val portraitUrl = Regex("^https://t\\.vndb\\.org/ch/\\d{1,4}/\\d{1,9}\\.(?:jpg|webp|png)$")
+
+    /** The name a route's [portrait] is kept under beside its guide: portrait_29_27929.jpg. */
+    fun portraitFile(portrait: String): String = "portrait_" + portrait.substringAfter("/ch/").replace('/', '_')
+
     fun safeId(value: String?): Boolean = value != null && Regex("^[\\p{L}\\p{N}_-]{1,160}$").matches(value)
 
     private fun parse(text: String): JsonElement = try {
@@ -64,7 +70,8 @@ object GuideFormat {
             val id = route?.get("id").string()
             val name = route?.get("title").string()
             if (route == null || id == null || !safeId(id) || name == null || !seen.add(id)) throw GuideException("The guide has a route it can't use.")
-            GuideRoute(id, name.take(300), (route["reviewed"] as? JsonPrimitive)?.booleanOrNull == true)
+            val portrait = route["portrait"].string()?.takeIf { portraitUrl.matches(it) }.orEmpty()
+            GuideRoute(id, name.take(300), (route["reviewed"] as? JsonPrimitive)?.booleanOrNull == true, portrait)
         }
         val target = ((data["guide_target"] as? JsonObject)?.get("label")).string().orEmpty().take(300)
         return Guide(title.take(300), target, list)

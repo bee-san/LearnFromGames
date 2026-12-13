@@ -480,11 +480,20 @@ internal class WheelView(
         val more = StaticLayout.Builder.obtain(line, 0, line.length, about, textWidth)
             .setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3).setEllipsize(TextUtils.TruncateAt.END).build()
 
-        // A ring with a dot towards the slice pointed at, as the stick is.
+        // A ring with a dot towards the slice pointed at, as the stick is; a route's character, large, in its place.
         val dial = context.dp(9f).toFloat()
         val gap = context.dp(6f).toFloat()
-        val total = 2 * dial + gap + name.height + context.dp(3f) + more.height
+        val face = chosen?.face?.takeIf { it.isNotEmpty() }?.let(::faceOf)
+        val faceSize = minOf(context.dp(72f).toFloat(), radius * 0.7f)
+        val top = if (face != null) faceSize else 2 * dial
+        val total = top + gap + name.height + context.dp(3f) + more.height
         var y = cy - total / 2
+        if (face != null) {
+            drawFace(canvas, face, cx, y + faceSize / 2, faceSize, Ink.ACCENT)
+            y += faceSize + gap
+            drawText(canvas, name, more, textWidth, y)
+            return
+        }
         edge.color = Ink.BORDER_STRONG
         canvas.drawCircle(cx, y + dial, dial, edge)
         fill.color = Ink.ACCENT
@@ -495,6 +504,10 @@ internal class WheelView(
             context.dp(3.5f).toFloat(), fill,
         )
         y += 2 * dial + gap
+        drawText(canvas, name, more, textWidth, y)
+    }
+
+    private fun drawText(canvas: Canvas, name: Layout, more: Layout, textWidth: Int, y: Float) {
         canvas.save()
         canvas.translate(cx - textWidth / 2f, y)
         name.draw(canvas)

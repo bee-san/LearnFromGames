@@ -21,6 +21,14 @@ class RouteFacesTest {
     }
 
     @Test
+    fun aRouteSaysWhichEndingBesideTheName() {
+        assertEquals(mio, RouteFaces.whose("秋山 澪（トゥルーエンド）", cast))
+        assertEquals(hana, RouteFaces.whose("【任意】春野花バッドエンド", cast))
+        assertEquals(yuki, RouteFaces.whose("AFTER STORY（春野 雪）", cast))
+        assertNull(RouteFaces.whose("春野姉妹（花・雪）", cast))
+    }
+
+    @Test
     fun aRouteOfNoOneOrOfTwoHasNoFace() {
         assertNull(RouteFaces.whose("共通ルート", cast))
         assertNull(RouteFaces.whose("TRUE END", cast))
