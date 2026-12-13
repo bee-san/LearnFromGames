@@ -69,8 +69,18 @@ class GuideLibraryTest {
         // new-one's guide and its route; old-one has no guide to fetch.
         assertEquals(2, library.keepAll())
         assertEquals(0, library.keepAll())
+        fetch.asked.clear()
         fetch.offline = true
         assertEquals(listOf("はじめる"), library.steps("new-one", "a").map { it.text })
+    }
+
+    @Test
+    fun keepingEveryGuideOfflineSaysSoToTryAgain() {
+        val fetch = FakeFetch(files())
+        val library = GuideLibrary(folder.root, fetch)
+        library.catalogue()
+        fetch.offline = true
+        assertThrows(IOException::class.java) { library.keepAll() }
     }
 
     @Test

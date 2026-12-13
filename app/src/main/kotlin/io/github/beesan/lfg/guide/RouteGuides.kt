@@ -123,13 +123,34 @@ class RouteGuides(
     /** Changes whenever a game's guide, route or place does, for the settings to show it again. */
     val changed: StateFlow<Int> = _changed
 
+    private val keeping = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var keptAt = 0L
+
     init {
-        // Every guide is kept on the device, so one works offline even if it was never opened online.
+        // Every guide is kept on the device, so one works offline even if it was never opened online:
+        // as the app starts, and again whenever the internet comes back if that failed.
+        keepGuides()
+        runCatching {
+            context.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                    if (caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) keepGuides()
+                }
+            })
+        }
+    }
+
+    private fun keepGuides() {
+        if (System.currentTimeMillis() - keptAt < GuideLibrary.REFRESH_MS) return
+        if (!keeping.compareAndSet(false, true)) return
         scope.launch(Dispatchers.IO) {
-            if (!networkAllowed()) return@launch
-            runCatching { library.keepAll() }
-                .onSuccess { Log.i(TAG, "guides kept: $it fetched") }
-                .onFailure { Log.i(TAG, "guides not kept: ${it.message}") }
+            try {
+                if (!networkAllowed()) return@launch
+                runCatching { library.keepAll() }
+                    .onSuccess { keptAt = System.currentTimeMillis(); Log.i(TAG, "guides kept: $it fetched") }
+                    .onFailure { Log.i(TAG, "guides not kept: ${it.message}") }
+            } finally {
+                keeping.set(false)
+            }
         }
     }
 

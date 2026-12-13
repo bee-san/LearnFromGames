@@ -116,32 +116,43 @@ class GuideLibrary(
 
     /**
      * Fetches every game's guide and all its routes, so any of them works
-     * offline later. A copy kept less than a day ago is left as it is, and a
-     * file that cannot be fetched is skipped. Returns how many files were fetched.
+     * offline later. A copy kept less than a day ago is left as it is. Returns
+     * how many files were fetched; throws, after fetching all it could, when
+     * any could not be, so it is tried again (one that is not there does not count).
      */
     fun keepAll(): Int {
         val games = catalogue()
+        val failed = java.util.concurrent.atomic.AtomicInteger()
         val pool = Executors.newFixedThreadPool(4)
-        try {
+        val fetched = try {
             val jobs = games.map { game ->
                 pool.submit<Int> {
-                    val guideFile = File(gameDir(game.slug), "guide.json")
-                    val wasFresh = fresh(guideFile)
-                    val guide = runCatching { guide(game.slug, refresh = !wasFresh) }.getOrNull() ?: return@submit 0
-                    var fetched = if (!wasFresh && fresh(guideFile)) 1 else 0
+                    var n = 0
+                    fun keep(file: File, get: (Boolean) -> Unit) {
+                        if (fresh(file)) return
+                        val got = runCatching { get(true) }
+                        when {
+                            got.isSuccess && fresh(file) -> n++
+                            // Listed with no such file: nothing to try again.
+                            got.exceptionOrNull() is GuideMissing -> {}
+                            else -> failed.incrementAndGet()
+                        }
+                    }
+                    keep(File(gameDir(game.slug), "guide.json")) { guide(game.slug, refresh = it) }
+                    val guide = runCatching { guide(game.slug) }.getOrNull() ?: return@submit n
                     for (route in guide.routes) {
                         if (!GuideFormat.safeId(route.id)) continue
-                        val routeFile = File(gameDir(game.slug), "route_${route.id}.json")
-                        if (fresh(routeFile)) continue
-                        if (runCatching { steps(game.slug, route.id, refresh = true) }.isSuccess && fresh(routeFile)) fetched++
+                        keep(File(gameDir(game.slug), "route_${route.id}.json")) { steps(game.slug, route.id, refresh = it) }
                     }
-                    fetched
+                    n
                 }
             }
-            return jobs.sumOf { runCatching { it.get() }.getOrDefault(0) }
+            jobs.sumOf { runCatching { it.get() }.getOrDefault(0) }
         } finally {
             pool.shutdown()
         }
+        if (failed.get() > 0) throw IOException("${failed.get()} of VN-Guide's files couldn't be fetched.")
+        return fetched
     }
 
     private fun file(slug: String, name: String, refresh: Boolean): String {
