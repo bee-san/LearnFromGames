@@ -687,6 +687,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Each game's boxes after the dialogue box, by its id: box 2 onwards. */
     val extraBoxes = app.extraBoxes.boxes
 
+    /** Each game's choice box, by its id: where the route guide looks for menu answers. */
+    val choiceBoxes = app.choiceBoxes.boxes
+
     /** A box being drawn in Settings: the game, which of its boxes, and the picture it is drawn on. */
     data class BoxDraw(val game: Game, val slot: Int, val path: String?)
 

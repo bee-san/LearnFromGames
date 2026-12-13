@@ -84,7 +84,7 @@ internal class RegionPicker(
     private val once: Boolean = false,
     private val onDone: (Picked) -> Unit,
 ) : FrameLayout(context) {
-    private class Option(val label: String, val pick: (Box) -> Picked)
+    private class Option(val label: String, val redraw: Boolean = false, val pick: (Box) -> Picked)
 
     private var drawing = BoxDrawing(1, 1)
     private var options: List<Option> = emptyList()
@@ -190,17 +190,26 @@ internal class RegionPicker(
         }
     }
 
-    /** What can be done with a finished box: over an ordinary app, how to read it; for a game's own box, keep it or not. */
+    /** What can be done with a finished box: over an ordinary app, how to read it; for a game's own box, keep it, redraw it or remove it. */
     private fun optionsNow(): List<Option> = when {
         game == null -> listOf(Option("Read once") { Picked.Once(it) }, Option("Keep reading") { Picked.Keep(it) }, Option("Cancel") { Picked.Cancelled })
         game.offered && game.slot == 1 -> listOf(Option("Keep") { Picked.ForGame(game, it) }, Option("No") { Picked.Cancelled })
-        game.slot == 1 -> listOf(Option("Keep this box") { Picked.Cancelled }, Option("Read the whole screen") { Picked.WholeScreen(game) })
-        game.slot == PickFor.CHOICE -> listOf(Option("Keep this box") { Picked.Cancelled }, Option("Remove box") { Picked.WholeScreen(game) })
+        game.slot == 1 -> listOf(
+            Option("Keep this box") { Picked.Cancelled },
+            Option("Redraw", redraw = true) { Picked.Cancelled },
+            Option("Read the whole screen") { Picked.WholeScreen(game) },
+        )
+        game.slot == PickFor.CHOICE -> listOf(
+            Option("Keep this box") { Picked.Cancelled },
+            Option("Redraw", redraw = true) { Picked.Cancelled },
+            Option("Remove box") { Picked.WholeScreen(game) },
+        )
         // As it was read before first, so that a box drawn again stays as it was with one press.
         drawing.changed -> listOf(Option("Read when picked") { Picked.ForGame(game, it) }, Option("Always read") { Picked.ForGame(game, it, always = true) })
             .let { if (game.always) it.reversed() else it }
         else -> listOf(
             Option("Keep this box") { Picked.Cancelled },
+            Option("Redraw", redraw = true) { Picked.Cancelled },
             if (game.always) Option("Read when picked") { Picked.ForGame(game, it) } else Option("Always read") { Picked.ForGame(game, it, always = true) },
             Option("Remove box") { Picked.WholeScreen(game) },
         )
@@ -248,6 +257,11 @@ internal class RegionPicker(
     }
 
     private fun take(option: Option) {
+        if (option.redraw) {
+            drawing = BoxDrawing(width, height)
+            refresh()
+            return
+        }
         val chosen = drawing.box ?: return
         val at = IntArray(2).also(::getLocationOnScreen)
         onDone(option.pick(chosen.moved(at[0], at[1])))

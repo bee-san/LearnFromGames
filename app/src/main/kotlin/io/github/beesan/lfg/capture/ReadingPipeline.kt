@@ -89,9 +89,8 @@ class ReadingPipeline(
     /** The boxes the last picture was read in, or none for the whole of it. */
     private var lastAreas: List<Box> = emptyList()
 
-    /** The game's choice box, as last given to [onFrame], and what was last read in it. */
+    /** The game's choice box, as last given to [onFrame]. */
     private var choiceAreas: List<Box> = emptyList()
-    private var choiceRows: List<TextLine> = emptyList()
 
     /** Reused between frames, as [buffer] is: the part of the picture a dialogue box has read. */
     private var cutBuffer: IntArray? = null
@@ -507,7 +506,6 @@ class ReadingPipeline(
                 detector.offer(signature, nowMs)
                 readMissed(engine, game, displayId, width, height, offsetX, offsetY, covered, cut, areas, ours)
                 interfaceText.onReading(emptyList())
-                choiceRows = emptyList()
                 if (!forgetting && (_latest.value?.lines?.isNotEmpty() == true || _latest.value?.choices?.isNotEmpty() == true)) {
                     _latest.value = Reading(game, displayId, emptyList(), emptyList(), null, nowMs)
                 }
@@ -584,26 +582,22 @@ class ReadingPipeline(
         engine: TextReader, frame: Frame, found: List<Box>?, bitmap: Bitmap, game: Game, displayId: Int, nowMs: Long, appearedNow: Long,
         offsetX: Int, offsetY: Int, covered: List<Box>, cut: Cut?, areas: List<Box>, ours: List<Box>, recheck: Boolean, publish: Boolean,
     ) {
-        val rows = cleaned(Perf.measure("read") { readRows(engine, frame, found) })
+        val allRows = cleaned(Perf.measure("read") { readRows(engine, frame, found) })
             // A kana read as its lookalike put right by the dictionary (KanaRepair).
             .let { rows -> if (japanese()) Perf.measure("repair") { rows.map { KanaRepair.line(it, matchLength) } } else rows }
             .map { it.moved(offsetX + (cut?.box?.left ?: 0), offsetY + (cut?.box?.top ?: 0)) }
             // Text under another window (a system dialog on a whole-screen picture) is not the game's.
             .filter { line -> covered.none { it.intersects(line.box) } && ours.none { across(line, it) } }
-            // What is in the choice box is the route guide's alone: a menu's answers, never the story's lines.
-            .let { rows ->
-                choiceRows = if (choiceAreas.isEmpty()) emptyList() else TreeText.within(rows, choiceAreas)
-                if (choiceRows.isEmpty()) rows else rows.filter { row -> choiceRows.none { it === row } }
-            }
-            // The room read around a box is for reading its edges well, not for what lies in it.
-            .let { rows -> if (cut != null && areas.isNotEmpty()) TreeText.within(rows, areas) else rows }
+        // Box 1 (and any always-read boxes) keep everything read inside them even when the choice box overlaps;
+        // rows in the choice box are passed to the route guide as well, without interfering with Box 1.
+        val (rows, choices) = splitChoiceRows(allRows, if (cut != null) areas else emptyList(), choiceAreas)
         // A reader returns rows; the game shows sentences. From here on a piece is a whole piece of text.
         val pieces = Perf.measure("group") { Blocks.group(rows, spaced()) }
         if (pieces.isEmpty()) {
             interfaceText.onReading(emptyList())
             // Nothing of the game's text is on screen now: the lines before are not there to tap.
-            if (publish && !forgetting && (_latest.value?.lines?.isNotEmpty() == true || _latest.value?.choices != choiceRows)) {
-                _latest.value = Reading(game, displayId, emptyList(), emptyList(), null, nowMs, choices = choiceRows)
+            if (publish && !forgetting && (_latest.value?.lines?.isNotEmpty() == true || _latest.value?.choices != choices)) {
+                _latest.value = Reading(game, displayId, emptyList(), emptyList(), null, nowMs, choices = choices)
             }
             return
         }
@@ -736,7 +730,7 @@ class ReadingPipeline(
         memory.rows.keys.retainAll(named)
         memory.appeared.keys.retainAll(named)
         Perf.measure("save.crops") { saveCrops(bitmap, fresh, offsetX, offsetY) }
-        if (publish && !forgetting) _latest.value = Reading(game, displayId, lines, saved, framePath, nowMs, appeared, choiceRows)
+        if (publish && !forgetting) _latest.value = Reading(game, displayId, lines, saved, framePath, nowMs, appeared, choices)
     }
 
     /**
@@ -813,6 +807,18 @@ class ReadingPipeline(
 }
 
 private const val TAG = "LfgLines"
+
+/**
+ * Splits OCR [rows] into `(storyRows, choiceRows)` for [areas] (Box 1 and always-read boxes) and
+ * [choiceAreas] (the route guide's choice box). When [areas] is non-empty, everything inside [areas]
+ * stays in `storyRows` even where [choiceAreas] overlaps it, while everything in [choiceAreas] is
+ * also delivered in `choiceRows` so the two boxes never interfere with each other.
+ */
+internal fun splitChoiceRows(rows: List<TextLine>, areas: List<Box>, choiceAreas: List<Box>): Pair<List<TextLine>, List<TextLine>> {
+    val choices = if (choiceAreas.isEmpty()) emptyList() else TreeText.within(rows, choiceAreas)
+    val story = if (areas.isNotEmpty()) TreeText.within(rows, areas) else rows
+    return story to choices
+}
 
 /**
  * What of [look] says whether the story's text has changed, while the lines in [story] (display pixels) are

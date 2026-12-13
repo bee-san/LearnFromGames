@@ -112,13 +112,13 @@ data class WheelSlice(
     /** For a wheel slice looked up in its set: the names of the first tiles in its wheel, said in the middle. */
     val inside: String = "",
     /**
-     * In the routes wheel ([WheelLevels.guide]): what the slice does there, one of [GUIDE_BACK],
-     * [GUIDE_OFF], [GUIDE_CHOICE_BOX], or [GUIDE_ROUTE] and the route's id. Empty everywhere else.
+     * In the routes or boxes wheels ([WheelLevels.guide], [WheelLevels.boxes]): what the slice does there,
+     * one of [GUIDE_OFF], [GUIDE_CHOICE_BOX], [BOX_DELETE_MENU], [BOX_DELETE] + slot, or [GUIDE_ROUTE] + route id.
      */
     val guide: String = "",
     /** A picture drawn in place of the icon, round: a route's character's face, a file's path. */
     val face: String = "",
-    /** In the routes wheel: what the slice says in the wheel's middle. */
+    /** In the routes or boxes wheels: what the slice says in the wheel's middle. */
     val said: String = "",
 ) {
     val label: String
@@ -130,11 +130,11 @@ data class WheelSlice(
         }
     val about: String
         get() = when {
+            said.isNotEmpty() -> said
             action == WheelAction.BOX && box == 1 -> "Read the dialogue box"
             action == WheelAction.BOX -> "Read box $box"
             action == WheelAction.PROMPT && prompt.isNotBlank() -> prompt
             action == WheelAction.WHEEL -> inside.ifBlank { "An empty wheel" }
-            said.isNotEmpty() -> said
             else -> action.about
         }
 
@@ -146,9 +146,9 @@ data class WheelSlice(
         get() = WheelIcons.ALL[icon] ?: when (action) {
             WheelAction.WHEEL -> if (wheel == WheelSet.AI) WheelIcons.ALL.getValue("ai") else WheelIcons.ALL.getValue("wheel")
             WheelAction.GUIDE -> when {
-                guide == GUIDE_BACK -> WheelIcons.GUIDE_BACK
                 guide == GUIDE_OFF -> WheelIcons.GUIDE_OFF
-                guide == GUIDE_CHOICE_BOX -> WheelIcons.GUIDE_CHOICE_BOX
+                guide == GUIDE_CHOICE_BOX || guide == BOX_DELETE + "0" -> WheelIcons.GUIDE_CHOICE_BOX
+                guide == BOX_DELETE_MENU -> WheelIcons.BOX_DELETE
                 guide.startsWith(GUIDE_ROUTE) -> WheelIcons.GUIDE_ROUTE
                 else -> WheelIcons.ALL.getValue(action.id)
             }
@@ -162,11 +162,18 @@ data class WheelSlice(
     /** Whether this slice picks one of a route guide's routes in the routes wheel. */
     val isRoute: Boolean get() = action == WheelAction.GUIDE && guide.startsWith(GUIDE_ROUTE)
 
+    /** Whether this slice is for the game's choice box (in Boxes or Delete box). */
+    val isChoiceBox: Boolean get() = action == WheelAction.GUIDE && (guide == GUIDE_CHOICE_BOX || guide == BOX_DELETE + "0")
+
+    /** When this slice deletes a box in the Delete box wheel, its box slot (0 for Choice box, 1+ for Box N); null otherwise. */
+    val deleteBoxSlot: Int? get() = if (guide.startsWith(BOX_DELETE)) guide.removePrefix(BOX_DELETE).toIntOrNull() else null
+
     companion object {
         const val GUIDE_ROUTE = "route:"
-        const val GUIDE_BACK = "back"
         const val GUIDE_OFF = "off"
         const val GUIDE_CHOICE_BOX = "choicebox"
+        const val BOX_DELETE_MENU = "deleteboxes"
+        const val BOX_DELETE = "deletebox:"
     }
 }
 
@@ -339,29 +346,49 @@ data class WheelSet(val wheels: Map<String, Wheel> = DEFAULT.wheels) {
 
 /** The wheel's levels that fill themselves: the game's boxes, and its guide's routes. */
 object WheelLevels {
-    /** A game's [count] boxes, box 1 always among them, drawn or not, and one more to draw. */
-    fun boxes(count: Int): List<WheelSlice> = (1..maxOf(count, 1)).map { WheelSlice(WheelAction.BOX, it) } + WheelSlice(WheelAction.NEW_BOX)
+    /**
+     * A game's [count] boxes (Box 1 always among them, drawn or not), the route guide's Choice box,
+     * New box to add another, and Delete box while any box is drawn.
+     */
+    fun boxes(count: Int, choiceDrawn: Boolean = false, hasDrawn: Boolean = false): List<WheelSlice> =
+        (1..maxOf(count, 1)).map { WheelSlice(WheelAction.BOX, it) } + listOfNotNull(
+            WheelSlice(
+                WheelAction.GUIDE, guide = WheelSlice.GUIDE_CHOICE_BOX, name = "Choice box",
+                said = if (choiceDrawn) "Route choices · X redraw · Y delete" else "Draw where route choices show",
+            ),
+            WheelSlice(WheelAction.NEW_BOX),
+            WheelSlice(
+                WheelAction.GUIDE, guide = WheelSlice.BOX_DELETE_MENU, name = "Delete box",
+                said = "Remove a box to recreate it",
+            ).takeIf { hasDrawn },
+        )
+
+    /** The boxes currently drawn on screen, to delete one from the wheel. */
+    fun deleteBoxes(drawnSlots: List<Int>, choiceDrawn: Boolean): List<WheelSlice> =
+        drawnSlots.map { slot ->
+            WheelSlice(
+                WheelAction.BOX, box = slot, guide = WheelSlice.BOX_DELETE + slot,
+                said = if (slot == 1) "Delete Box 1 · read whole screen" else "Delete Box $slot",
+            )
+        } + listOfNotNull(
+            WheelSlice(
+                WheelAction.GUIDE, guide = WheelSlice.BOX_DELETE + "0", name = "Choice box",
+                said = "Delete Choice box",
+            ).takeIf { choiceDrawn },
+        )
 
     /** One route of a guide, as the routes wheel shows it: [at] says how far it is when it is the one followed. */
     data class Route(val id: String, val title: String, val face: String = "", val followed: Boolean = false, val at: String = "")
 
-    /**
-     * The routes wheel: each route of the game's guide, then, while one is followed, Back a step and
-     * Off; and the choice box, [drawn] or not yet.
-     */
-    fun guide(routes: List<Route>, following: Boolean, drawn: Boolean): List<WheelSlice> =
+    /** The routes wheel: each route of the game's guide, plus Off while one is followed. */
+    fun guide(routes: List<Route>, following: Boolean): List<WheelSlice> =
         routes.map { r ->
             WheelSlice(
                 WheelAction.GUIDE, guide = WheelSlice.GUIDE_ROUTE + r.id, name = r.title, face = r.face,
                 said = if (r.followed) "Following · ${r.at}" else "Follow this route",
             )
         } + listOfNotNull(
-            WheelSlice(WheelAction.GUIDE, guide = WheelSlice.GUIDE_BACK, name = "Back a step", said = "The choice before, again").takeIf { following },
             WheelSlice(WheelAction.GUIDE, guide = WheelSlice.GUIDE_OFF, name = "Off", said = "Stop following the guide").takeIf { following },
-            WheelSlice(
-                WheelAction.GUIDE, guide = WheelSlice.GUIDE_CHOICE_BOX, name = "Choice box",
-                said = if (drawn) "Keep, draw again or remove it" else "Draw a box where the answers show",
-            ),
         )
 }
 

@@ -25,7 +25,6 @@ import io.github.beesan.lfg.guide.RouteView
 /** What the routes wheel asks of [io.github.beesan.lfg.guide.RouteGuides]. */
 sealed interface GuideCommand {
     data class Route(val id: String) : GuideCommand
-    data object Back : GuideCommand
     data object Off : GuideCommand
 }
 
@@ -64,24 +63,17 @@ internal fun OverlayHost.guideLevel(): List<WheelSlice> {
     val v = guide ?: return emptyList()
     val at = if (v.complete) "done" else "step ${minOf(v.index + 1, v.total)} of ${v.total}"
     val routes = v.routes.map { WheelLevels.Route(it.id, it.title, it.face, v.following && it.id == v.routeId, at) }
-    return WheelLevels.guide(routes, v.following, choiceBoxDrawn())
+    return WheelLevels.guide(routes, v.following)
 }
 
-/** A slice of the routes wheel picked. */
+/** A slice of the routes wheel (or the choice box in Boxes) picked. */
 internal fun OverlayHost.pickGuide(slice: WheelSlice) {
     when {
         slice.guide.startsWith(WheelSlice.GUIDE_ROUTE) -> guideCommand(GuideCommand.Route(slice.guide.removePrefix(WheelSlice.GUIDE_ROUTE)))
-        slice.guide == WheelSlice.GUIDE_BACK -> guideCommand(GuideCommand.Back)
         slice.guide == WheelSlice.GUIDE_OFF -> guideCommand(GuideCommand.Off)
-        slice.guide == WheelSlice.GUIDE_CHOICE_BOX -> return drawBox(PickFor.CHOICE, fresh = !choiceBoxDrawn())
+        slice.guide == WheelSlice.GUIDE_CHOICE_BOX -> return drawBox(PickFor.CHOICE, fresh = choiceBox() == null)
     }
     render()
-}
-
-/** Why a slice of the routes wheel cannot act now; null when it can. */
-internal fun OverlayHost.guideSliceWhyNot(slice: WheelSlice): String? = when {
-    slice.guide == WheelSlice.GUIDE_BACK && guide?.let { it.index == 0 && !it.complete } == true -> "This is the route's first step"
-    else -> null
 }
 
 /** Draws the outline and the note, or takes them away. Called at the end of every drawing. */

@@ -111,6 +111,7 @@ class MainActivity : ComponentActivity() {
             val vnSearch by model.vnSearch.collectAsStateWithLifecycle()
             val dialogueBoxes by model.dialogueBoxes.collectAsStateWithLifecycle()
             val extraBoxes by model.extraBoxes.collectAsStateWithLifecycle()
+            val choiceBoxes by model.choiceBoxes.collectAsStateWithLifecycle()
             val boxDraw by model.boxDraw.collectAsStateWithLifecycle()
             val recording by SoundCapture.running.collectAsStateWithLifecycle()
             val update by Updates.state.collectAsStateWithLifecycle()
@@ -649,7 +650,7 @@ class MainActivity : ComponentActivity() {
                             val recentGames by model.recentGames.collectAsStateWithLifecycle()
                             GamesScreen(
                                 recentGames, packageName, { model.updateGame(it) }, ::back,
-                                boxes = dialogueBoxes, extraBoxes = extraBoxes, picture = model::lastPicture,
+                                boxes = dialogueBoxes, extraBoxes = extraBoxes, choiceBoxes = choiceBoxes, picture = model::lastPicture,
                                 onDrawBox = { game, slot ->
                                     model.startBoxDraw(game, slot)
                                     page = Page.BOX_DRAW
@@ -679,9 +680,13 @@ class MainActivity : ComponentActivity() {
                         }
                         page == Page.BOX_DRAW -> boxDraw?.let { draw ->
                             val all = listOf(dialogueBoxes[draw.game.id]) + extraBoxes[draw.game.id].orEmpty()
+                            val others = buildList {
+                                all.forEachIndexed { i, b -> if (b != null && i != draw.slot - 1) add(b) }
+                                if (draw.slot != io.github.beesan.lfg.overlay.PickFor.CHOICE) choiceBoxes[draw.game.id]?.let(::add)
+                            }
                             BoxDrawScreen(
                                 draw.game, draw.slot, draw.path,
-                                others = all.filterIndexed { i, _ -> i != draw.slot - 1 }.filterNotNull(),
+                                others = others,
                                 swapConfirm = prefs.swapConfirm,
                                 onSave = { box ->
                                     model.saveBox(draw.game, draw.slot, box)

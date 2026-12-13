@@ -264,6 +264,7 @@ class LfgAccessibilityService : AccessibilityService() {
             onPicked = { onPicked(it) },
             onPickBox = { pad, once, slot, fresh -> pickRegion(pad = pad || controller.state.value.controllerMode, once = once, slot = slot, fresh = fresh) },
             onReadBox = { readBox(it) },
+            onDeleteBox = { deleteBox(it) },
             gameBoxes = { front?.let { f -> (1..1 + app.extraBoxes[f.game.id].size).map { gameBox(f.game, f.displayId, it) } }.orEmpty() },
             alwaysBoxes = { front?.let { f -> app.extraBoxes[f.game.id].mapIndexedNotNull { i, b -> (i + 2).takeIf { b.always } }.toSet() }.orEmpty() },
             onAskGame = { askAboutGame(it) },
@@ -347,11 +348,10 @@ class LfgAccessibilityService : AccessibilityService() {
             guideCommand = { command ->
                 when (command) {
                     is GuideCommand.Route -> app.routeGuides.pickRoute(command.id)
-                    GuideCommand.Back -> app.routeGuides.back()
                     GuideCommand.Off -> app.routeGuides.off()
                 }
             },
-            choiceBoxDrawn = { front?.game?.id?.let { app.choiceBoxes[it] } != null },
+            choiceBox = { front?.let { gameBox(it.game, it.displayId, io.github.beesan.lfg.overlay.PickFor.CHOICE) } },
         )
         // A game just given a profile takes it up as it is next in front, though it was the last game played.
         scope.launch { app.profiles.games.drop(1).collect { arrivals.forget() } }
@@ -414,7 +414,7 @@ class LfgAccessibilityService : AccessibilityService() {
                     // The entry of the text that has gone is not put back for the moment before the new text's.
                     overlays.onState(controller.state.value)
                     // The clean picture the mark and the entry stood aside for has been read: for nothing, if it says the same.
-                    endAside(read = !reading.sameStory(asideFrom))
+                    endAside(read = !reading.sameStory(asideFrom) || reading.choices != asideFrom?.choices)
                 }
                 overlays.onScreen(reading.displayId, true, front != null)
                 // The route guide watches for its choice in what was read, and for the menu to go.
@@ -895,7 +895,11 @@ class LfgAccessibilityService : AccessibilityService() {
                 if (overlays.textMarksAside && !pipeline.settling) {
                     // Nothing new was read after all: the picture differs for another reason, and is left alone a while.
                     val latest = pipeline.latest.value
-                    asideForNothing = if (latest === marksAsideFrom || latest?.sameStory(marksAsideFrom) == true) SystemClock.uptimeMillis() else 0L
+                    asideForNothing = if (latest === marksAsideFrom || (latest?.sameStory(marksAsideFrom) == true && latest.choices == marksAsideFrom?.choices)) {
+                        SystemClock.uptimeMillis()
+                    } else {
+                        0L
+                    }
                     marksAsideFrom = null
                     overlays.textMarksAside = false
                 }

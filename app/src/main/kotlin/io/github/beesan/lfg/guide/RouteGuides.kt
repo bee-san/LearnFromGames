@@ -103,12 +103,15 @@ class RouteGuides(
         val slug: String,
     )
 
+    private class ScreenReading(val gameId: String, val lines: List<TextLine>, val choices: List<TextLine>?, val width: Int, val height: Int)
+
     private val lock = Any()
     private var frontId: String? = null
     private var loaded: Loaded? = null
     private var offer: GuideGame? = null
     private var offered: Guide? = null
     private var routeFaces: Map<String, String> = emptyMap()
+    private var lastReading: ScreenReading? = null
     private var loading = false
     private var error: String? = null
     private var loadJob: Job? = null
@@ -259,6 +262,7 @@ class RouteGuides(
         synchronized(lock) {
             if (game?.id == frontId) return
             frontId = game?.id
+            lastReading = null
             loaded?.tracker?.forget()
         }
         reload()
@@ -284,7 +288,12 @@ class RouteGuides(
             synchronized(lock) {
                 if (frontId != gameId) return@launch
                 loading = false
-                result.onSuccess { loaded = it }.onFailure { error = downloadProblem(it as? Exception ?: Exception(it), "The route guide couldn't be fetched.") }
+                result.onSuccess { l ->
+                    loaded = l
+                    // A choice menu already on screen when the player picks a route is matched at once.
+                    val screen = lastReading?.takeIf { l != null && it.gameId == gameId }
+                    if (l != null && screen != null) applyReading(l, screen.lines, screen.choices, screen.width, screen.height, System.currentTimeMillis())
+                }.onFailure { error = downloadProblem(it as? Exception ?: Exception(it), "The route guide couldn't be fetched.") }
             }
             if (result.getOrNull() == null && result.isSuccess && game != null) {
                 // Not followed: the routes of VN-Guide's guide for it, to pick one of on the wheel.
@@ -356,17 +365,22 @@ class RouteGuides(
      */
     fun onReading(gameId: String, lines: List<TextLine>, choices: List<TextLine>?, width: Int, height: Int, nowMs: Long = System.currentTimeMillis()) {
         val changed = synchronized(lock) {
+            if (frontId == gameId) lastReading = ScreenReading(gameId, lines, choices, width, height)
             val l = loaded?.takeIf { it.gameId == gameId && frontId == gameId } ?: return
-            val before = l.tracker.index
-            val wasSeen = l.tracker.seen
-            val rows = if (choices == null) Choices.rows(lines, width, height) else Choices.rows(choices, width, height, boxed = true)
-            // With a choice box, an empty box is a menu gone; only a screen with nothing on it says nothing.
-            if (rows.isEmpty() && (choices == null || lines.isEmpty())) return
-            l.tracker.observe(rows, nowMs, autoAdvance = true, blank = false)
-            if (l.tracker.index != before) save(l)
-            l.tracker.index != before || l.tracker.seen != wasSeen
+            applyReading(l, lines, choices, width, height, nowMs)
         }
         if (changed) publish()
+    }
+
+    private fun applyReading(l: Loaded, lines: List<TextLine>, choices: List<TextLine>?, width: Int, height: Int, nowMs: Long): Boolean {
+        val before = l.tracker.index
+        val wasSeen = l.tracker.seen
+        val rows = if (choices == null) Choices.rows(lines, width, height) else Choices.rows(choices, width, height, boxed = true)
+        // With a choice box, an empty box is a menu gone; only a screen with nothing on it says nothing.
+        if (rows.isEmpty() && (choices == null || lines.isEmpty())) return false
+        l.tracker.observe(rows, nowMs, autoAdvance = true, blank = false)
+        if (l.tracker.index != before) save(l)
+        return l.tracker.index != before || l.tracker.seen != wasSeen
     }
 
     private fun step(move: (GuideTracker) -> Unit) {

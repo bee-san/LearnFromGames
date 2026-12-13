@@ -48,11 +48,37 @@ internal fun OverlayHost.hovered(): WheelSlice? = focusView()?.wheel?.hover?.let
 /** What the wheel does is heard, while Settings › Appearance has its sounds on. */
 internal fun OverlayHost.sound(sound: GameSounds.Sound) = GameSounds.play(sound)
 
+/** The Boxes wheel of the game in front: its boxes, Choice box, New box, and Delete box while any box is drawn. */
+internal fun OverlayHost.boxesLevel(): List<WheelSlice> {
+    val boxes = gameBoxes()
+    val hasChoice = choiceBox() != null
+    return WheelLevels.boxes(boxes.size, choiceDrawn = hasChoice, hasDrawn = hasChoice || boxes.any { it != null })
+}
+
+/** The Delete box sub-wheel: every box currently drawn on screen. */
+internal fun OverlayHost.deleteBoxesLevel(): List<WheelSlice> {
+    val drawn = gameBoxes().mapIndexedNotNull { i, b -> (i + 1).takeIf { b != null } }
+    return WheelLevels.deleteBoxes(drawn, choiceDrawn = choiceBox() != null)
+}
+
+/** The box slot a slice acts on (0 for Choice box, 1+ for Box N), or null for other slices. */
+internal fun OverlayHost.boxSlotOf(slice: WheelSlice): Int? = when {
+    slice.deleteBoxSlot != null -> slice.deleteBoxSlot
+    slice.isChoiceBox -> PickFor.CHOICE
+    slice.action == WheelAction.BOX -> slice.box
+    else -> null
+}
+
+/** Whether box [slot] (0 for Choice box, 1+ for Box N) is currently drawn for the game in front. */
+internal fun OverlayHost.boxDrawn(slot: Int): Boolean =
+    if (slot == PickFor.CHOICE) choiceBox() != null else gameBoxes().getOrNull(slot - 1) != null
+
 /** The wheel shows the wheel [id], gone into from the one showing, or with [back] come back to: nothing is pointed at. */
 internal fun OverlayHost.showLevel(id: String, back: Boolean = false) {
     if (!back) wheelPath += id
     wheelLevel = when (id) {
-        OverlayHost.BOXES_LEVEL -> WheelLevels.boxes(gameBoxes().size)
+        OverlayHost.BOXES_LEVEL -> boxesLevel()
+        OverlayHost.DELETE_BOX_LEVEL -> deleteBoxesLevel()
         OverlayHost.GUIDE_LEVEL -> guideLevel()
         // A game with a route guide has its tile on the wheel, put there by itself when the player has not.
         WheelSet.TOP -> wheelSet.level(id).let { top -> if (guideOffered() && top.none { it.action == WheelAction.GUIDE }) top + WheelSlice(WheelAction.GUIDE) else top }
@@ -65,6 +91,7 @@ internal fun OverlayHost.showLevel(id: String, back: Boolean = false) {
     wheel.heading = when {
         wheelPath.size <= 1 -> ""
         id == OverlayHost.BOXES_LEVEL -> "Boxes"
+        id == OverlayHost.DELETE_BOX_LEVEL -> "Delete box"
         id == OverlayHost.GUIDE_LEVEL -> "Routes"
         else -> wheelSet[id]?.name.orEmpty()
     }
@@ -86,13 +113,22 @@ internal fun OverlayHost.putAwayWheelImpl() {
 internal fun OverlayHost.levelOf(slice: WheelSlice): String? = when (slice.action) {
     WheelAction.WHEEL -> slice.wheel.takeIf { wheelSet[it] != null }
     WheelAction.BOXES -> OverlayHost.BOXES_LEVEL
-    WheelAction.GUIDE -> OverlayHost.GUIDE_LEVEL.takeIf { slice.guide.isEmpty() }
+    WheelAction.GUIDE -> when {
+        slice.guide.isEmpty() -> OverlayHost.GUIDE_LEVEL
+        slice.guide == WheelSlice.BOX_DELETE_MENU -> OverlayHost.DELETE_BOX_LEVEL
+        else -> null
+    }
     else -> null
 }
 
-/** What a switch says in the wheel's middle: whether it is on. */
+/** What a switch or box says in the wheel's middle. */
 internal fun OverlayHost.wheelNote(slice: WheelSlice): String? = when (slice.action) {
     WheelAction.OTHER_SCREEN -> if (prefs().secondScreenPanel) "On · pick to turn off" else "Off · pick to turn on"
+    WheelAction.BOX -> if (slice.deleteBoxSlot != null) null else when {
+        gameBoxes().getOrNull(slice.box - 1) == null -> "Not drawn yet · pick to draw"
+        slice.box > 1 && slice.box in alwaysBoxes() -> "Always read · X redraw · Y delete"
+        else -> "Read · X redraw · Y delete"
+    }
     else -> tileNote(slice)
 }
 
@@ -113,7 +149,7 @@ internal fun OverlayHost.wheelWhyNot(slice: WheelSlice): String? {
     }
     return when (slice.action) {
         // A Box tile is for a box the game has; only box 1 is drawn from here when it is not there yet.
-        WheelAction.BOX -> "This game has no Box ${slice.box}".takeIf { slice.box > maxOf(gameBoxes().size, 1) }
+        WheelAction.BOX -> if (slice.deleteBoxSlot != null) null else "This game has no Box ${slice.box}".takeIf { slice.box > maxOf(gameBoxes().size, 1) }
         WheelAction.BACK -> null
         WheelAction.RECENT -> "Nothing read in this game yet".takeIf { recentLines().isEmpty() }
         WheelAction.TRANSLATE, WheelAction.EXPLAIN -> when {
@@ -132,7 +168,7 @@ internal fun OverlayHost.wheelWhyNot(slice: WheelSlice): String? {
             !p.ask -> "Turn on Ask in Settings › Translation"
             else -> null
         }
-        WheelAction.GUIDE -> if (slice.guide.isEmpty()) guideWhyNot() else guideSliceWhyNot(slice)
+        WheelAction.GUIDE -> if (slice.guide.isEmpty()) guideWhyNot() else null
         WheelAction.WHEEL, WheelAction.BOXES, WheelAction.READ_ONCE, WheelAction.NEW_BOX,
         WheelAction.LINES, WheelAction.OTHER_SCREEN, WheelAction.HIDE,
         -> null
@@ -170,6 +206,7 @@ internal fun OverlayHost.pickWheel(slice: WheelSlice) {
         return render()
     }
     if (slice.action == WheelAction.BACK) return backWheel()
+    slice.deleteBoxSlot?.let { slot -> return deleteBoxFromWheel(slot) }
     if (slice.action == WheelAction.GUIDE) {
         sound(GameSounds.Sound.PICK)
         wheelOpen = false
@@ -214,6 +251,27 @@ internal fun OverlayHost.pickWheel(slice: WheelSlice) {
             onTile(slice, line)
         }
     }
+}
+
+/** Deletes box [slot] (0 for Choice box, 1+ for Box N) and refreshes the wheel in place so it can be recreated at once. */
+internal fun OverlayHost.deleteBoxFromWheel(slot: Int) {
+    val wheel = focusView()?.wheel
+    val wasHover = wheel?.hover
+    sound(GameSounds.Sound.PICK)
+    onDeleteBox(slot)
+    val at = wheelPath.lastOrNull() ?: return
+    if (at == OverlayHost.DELETE_BOX_LEVEL) {
+        wheelPath.removeAt(wheelPath.size - 1)
+        showLevel(wheelPath.lastOrNull() ?: WheelSet.TOP, back = true)
+    } else {
+        showLevel(at, back = true)
+        // Keep hover on Box 1 or Choice box so Y then A immediately deletes and recreates it.
+        if (wasHover != null && wheelLevel.getOrNull(wasHover)?.let(::boxSlotOf) == slot) {
+            wheel.hover = wasHover
+            aimAfresh = false
+        }
+    }
+    render()
 }
 
 /**
@@ -322,10 +380,18 @@ internal fun OverlayHost.wheelOpenKey(event: KeyEvent): Boolean {
         // On release, as lookup's own close is: the button's up must not be left for what shows next.
         // In AI's or the boxes' level, back to the top one.
         close, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> if (!down) backWheel()
-        // Pointed at a box that is drawn: it is drawn again.
+        // Pointed at a box that is drawn: X redraws it, Y deletes it.
         KeyEvent.KEYCODE_BUTTON_X -> if (down && event.repeatCount == 0) {
-            val slice = hovered()
-            if (slice?.action == WheelAction.BOX && gameBoxes().getOrNull(slice.box - 1) != null) drawBox(slice.box)
+            hovered()?.let { slice ->
+                val slot = boxSlotOf(slice)
+                if (slot != null && slice.deleteBoxSlot == null && boxDrawn(slot)) drawBox(slot)
+            }
+        }
+        KeyEvent.KEYCODE_BUTTON_Y -> if (down && event.repeatCount == 0) {
+            hovered()?.let { slice ->
+                val slot = boxSlotOf(slice)
+                if (slot != null && boxDrawn(slot)) deleteBoxFromWheel(slot)
+            }
         }
         else -> return KeyEvent.isGamepadButton(event.keyCode)
     }

@@ -227,16 +227,26 @@ fun MainViewModel.gatherDiagnostics() = viewModelScope.launch(Dispatchers.IO) {
     _diagnostics.value = Diagnostics.report(app)
 }
 
-/** The game's box [slot] is taken away; for box 1 the reading notices at its next look, and reads the whole screen. */
+/** The game's box [slot] is taken away (0 for Choice box, 1 for Box 1, 2+ for extra boxes). */
 fun MainViewModel.removeBox(game: Game, slot: Int) {
-    if (slot == 1) app.dialogueBoxes[game.id] = null else app.extraBoxes.set(game.id, slot, null)
+    when (slot) {
+        io.github.beesan.lfg.overlay.PickFor.CHOICE -> app.choiceBoxes[game.id] = null
+        1 -> app.dialogueBoxes[game.id] = null
+        else -> app.extraBoxes.set(game.id, slot, null)
+    }
 }
 
 /** The game's box [slot] is drawn in Settings, or added past the last: the reading notices at its next look. */
 fun MainViewModel.saveBox(game: Game, slot: Int, box: DialogueBox) {
     // A box drawn again is read as it was: all the time, or when picked.
-    val always = app.extraBoxes[game.id].getOrNull(slot - 2)?.always == true
-    if (slot == 1) app.dialogueBoxes[game.id] = box else app.extraBoxes.set(game.id, slot, box.copy(always = always))
+    when (slot) {
+        io.github.beesan.lfg.overlay.PickFor.CHOICE -> app.choiceBoxes[game.id] = box
+        1 -> app.dialogueBoxes[game.id] = box
+        else -> {
+            val always = app.extraBoxes[game.id].getOrNull(slot - 2)?.always == true
+            app.extraBoxes.set(game.id, slot, box.copy(always = always))
+        }
+    }
 }
 
 /** The game's box [slot] (2 onwards) is read all the time beside box 1, or only when picked on the wheel. */

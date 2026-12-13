@@ -403,6 +403,30 @@ internal fun LfgAccessibilityService.readBox(slot: Int) {
     ask(box, thenController = true)
 }
 
+/** Removes the game's box [slot] (0 for Choice box, 1+ for Box N) directly from the wheel. */
+internal fun LfgAccessibilityService.deleteBox(slot: Int) {
+    val game = front?.game ?: return
+    when {
+        slot == PickFor.CHOICE -> {
+            app.choiceBoxes[game.id] = null
+            pipeline.readNext()
+            toast("Removed Choice box for ${game.title}.")
+        }
+        slot > 1 -> {
+            app.extraBoxes.set(game.id, slot, null)
+            pipeline.readNext()
+            toast("Removed Box $slot for ${game.title}.")
+        }
+        else -> {
+            app.dialogueBoxes[game.id] = null
+            controller.setLines(emptyList())
+            pipeline.forget()
+            pipeline.readNext()
+            toast("Removed Box 1 · now reading the whole screen for ${game.title}.")
+        }
+    }
+}
+
 /** A box was drawn on the app in front, and this chosen for it. */
 internal fun LfgAccessibilityService.onPicked(picked: Picked) {
     val lookup = controller.state.value.controllerMode
@@ -417,6 +441,7 @@ internal fun LfgAccessibilityService.onPicked(picked: Picked) {
         is Picked.ForGame -> if (picked.game.slot == PickFor.CHOICE) {
             val screen = overlays.screen(pickingOn) ?: return
             app.choiceBoxes[picked.game.gameId] = DialogueBox(picked.box, screen.width, screen.height)
+            pipeline.readNext()
             toast("The route guide now looks for answers in this box.")
             if (lookup) controller.exitControllerMode()
         } else if (picked.game.slot > 1) {
@@ -434,9 +459,11 @@ internal fun LfgAccessibilityService.onPicked(picked: Picked) {
         }
         is Picked.WholeScreen -> if (picked.game.slot == PickFor.CHOICE) {
             app.choiceBoxes[picked.game.gameId] = null
+            pipeline.readNext()
             toast("Removed the choice box for ${picked.game.title}.")
         } else if (picked.game.slot > 1) {
             app.extraBoxes.set(picked.game.gameId, picked.game.slot, null)
+            pipeline.readNext()
             toast("Removed Box ${picked.game.slot} for ${picked.game.title}.")
         } else {
             app.dialogueBoxes[picked.game.gameId] = null

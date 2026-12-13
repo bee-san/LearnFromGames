@@ -106,6 +106,7 @@ fun GameBoxes(
     game: Game,
     first: DialogueBox?,
     others: List<DialogueBox>,
+    choice: DialogueBox? = null,
     picture: suspend (gameId: String) -> String?,
     onDraw: (Game, slot: Int) -> Unit,
     onRemove: (Game, slot: Int) -> Unit,
@@ -133,11 +134,18 @@ fun GameBoxes(
                 }
             }
         }
+        BoxTile(
+            game, io.github.beesan.lfg.overlay.PickFor.CHOICE, choice, shown,
+            if (choice != null) "Route guide choices · watched alongside Box 1" else "Not drawn · where route choices show",
+            onDraw, onRemove,
+        )
         Buttons { LfgButton("Add box…", { onDraw(game, others.size + 2) }) }
         // The wheel's Box tiles go by number: one removed in the middle moves the ones after it.
         if (others.size > 1) Text("Removing a box renumbers the ones after it", color = Lfg.Dim, fontSize = 13.sp)
     }
 }
+
+private fun boxLabel(slot: Int): String = if (slot == io.github.beesan.lfg.overlay.PickFor.CHOICE) "Choice box" else "Box $slot"
 
 /**
  * One of a game's boxes, as a tile: the game's last picture with the box on
@@ -166,14 +174,14 @@ private fun BoxTile(
                 val shape = RoundedCornerShape(6.dp)
                 Box(
                     Modifier.width(112.dp).aspectRatio(picture.width.toFloat() / picture.height).clip(shape).border(1.dp, Lfg.Border, shape)
-                        .semantics { contentDescription = if (box != null) "Box $slot on ${game.title}'s last screenshot" else "${game.title}'s last screenshot" },
+                        .semantics { contentDescription = if (box != null) "${boxLabel(slot)} on ${game.title}'s last screenshot" else "${game.title}'s last screenshot" },
                 ) {
                     Image(picture.image, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
                     if (box != null) Canvas(Modifier.fillMaxSize()) { drawBox(box.on(picture.width, picture.height), picture, solid = true) }
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Box $slot", color = Lfg.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(boxLabel(slot), color = Lfg.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text(detail, color = Lfg.Dim, fontSize = 13.sp, lineHeight = 18.sp)
             }
         }
@@ -223,10 +231,10 @@ fun BoxDrawScreen(
         d.box?.let { onSave(DialogueBox(it, p.width, p.height)) }
     }
 
-    Page("Draw Box $slot", onBack) {
+    Page("Draw ${boxLabel(slot)}", onBack) {
         when {
             path == null -> Text(
-                "No screenshot of ${game.title} is saved yet. Pick Box $slot on the wheel over the game to draw it there.",
+                "No screenshot of ${game.title} is saved yet. Pick ${boxLabel(slot)} on the wheel over the game to draw it there.",
                 color = Lfg.Dim, fontSize = 15.sp,
             )
             picture == null || drawing == null -> Text("Loading…", color = Lfg.Dim, fontSize = 15.sp)
@@ -239,7 +247,7 @@ fun BoxDrawScreen(
                 )
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(picture.width.toFloat() / picture.height).clip(RoundedCornerShape(4.dp))
-                        .semantics { contentDescription = "${game.title}'s last screenshot, to draw Box $slot on" }
+                        .semantics { contentDescription = "${game.title}'s last screenshot, to draw ${boxLabel(slot)} on" }
                         .focusRequester(focus)
                         .onKeyEvent { event ->
                             val down = event.type == KeyEventType.KeyDown

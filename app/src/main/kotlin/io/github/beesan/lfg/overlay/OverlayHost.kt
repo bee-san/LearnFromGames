@@ -76,10 +76,12 @@ class OverlayHost(
     internal val onPickBox: (pad: Boolean, once: Boolean, slot: Int, fresh: Boolean) -> Unit,
     /** The game's box [slot] picked on the wheel: it is read once, now. */
     internal val onReadBox: (slot: Int) -> Unit,
+    /** The game's box [slot] (0 for Choice box, 1+ for Box N) deleted from the wheel. */
+    internal val onDeleteBox: (slot: Int) -> Unit = {},
     /** The game in front's boxes on its screen, from box 1, which is null while it is not drawn. */
     internal val gameBoxes: () -> List<Box?>,
     /** Which of [gameBoxes] (box 1 is 1) are read all the time beside the dialogue box. */
-    private val alwaysBoxes: () -> Set<Int> = { emptySet() },
+    internal val alwaysBoxes: () -> Set<Int> = { emptySet() },
     /** Translate or Explain pressed on the lines' screen for this saved line; the answer comes back through [onAnswer]. */
     internal val onAsk: (lineId: String, what: Ask) -> Unit,
     /** A line's explanation and what was asked about it since, as kept with the line; null for a line not explained. */
@@ -112,10 +114,10 @@ class OverlayHost(
     internal val onAskLine: (lineId: String, slice: WheelSlice) -> Unit,
     /** The question over a new game answered: yes, it is this visual novel, or no. */
     private val onVnAnswer: (VnQuestion, Boolean) -> Unit,
-    /** The routes wheel asked for a route, a step back, or the guide off. */
+    /** The routes wheel asked for a route, or the guide off. */
     internal val guideCommand: (GuideCommand) -> Unit = {},
-    /** Whether the game in front has a choice box drawn. */
-    internal val choiceBoxDrawn: () -> Boolean = { false },
+    /** The game in front's choice box on its screen, or null while it is not drawn. */
+    internal val choiceBox: () -> Box? = { null },
     /** The wheel has opened: today's figures for its corner are counted afresh, and come back through [onToday]. */
     internal val onWheelOpened: () -> Unit = {},
 ) {
@@ -792,6 +794,7 @@ class OverlayHost(
                 wheel.holes = wheelLine?.geometry?.rows.orEmpty()
                 wheel.caption = wheelLine?.takeIf { it.geometry == null }?.text?.replace('\n', ' ').orEmpty()
                 wheel.boxes = gameBoxes()
+                wheel.choiceBox = choiceBox()
                 wheel.always = alwaysBoxes()
                 wheel.whyNot = { wheelWhyNot(it) }
                 wheel.note = { wheelNote(it) }
@@ -824,7 +827,7 @@ class OverlayHost(
         }
 
     /** Whether the readings and strokes are all of ours that a picture of the game's screen would show. */
-    val onlyTextMarks: Boolean get() = textLayer?.shown == true && marks.none { it.shown } && popup?.shown != true
+    val onlyTextMarks: Boolean get() = textLayer?.shown == true && marks.none { it.shown } && popup?.shown != true && guideOutlineWin?.shown != true
 
     /** The marks for the lines now on screen, by each line's text: readings over kanji, and a stroke under a word for its Anki card. */
     fun onTextMarks(marks: List<LineMarks>) {
@@ -1176,6 +1179,9 @@ class OverlayHost(
 
         /** The boxes' wheel among the wheels gone into: it fills itself, and is none of the player's. */
         const val BOXES_LEVEL = "\u0000boxes"
+
+        /** Sub-wheel inside [BOXES_LEVEL] listing every drawn box to delete from the wheel. */
+        const val DELETE_BOX_LEVEL = "\u0000deletebox"
 
         /** The routes wheel's id in the path of wheels gone into: it fills itself with the guide's routes. */
         const val GUIDE_LEVEL = "\u0000guide"

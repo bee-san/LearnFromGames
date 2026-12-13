@@ -387,25 +387,59 @@ class GuideTracker(val steps: List<GuideStep>, start: Int = 0) {
         blocked = null
     }
 
-    /** One of the next few choices on the screen as a menu, with nothing of the current one: the player went on without the guide. */
-    private fun ahead(rows: List<ChoiceRow>): Pair<Int, ChoiceMatch>? {
-        val now = current ?: return null
-        if (rows.any { it.text == Choices.normalize(now.text) || Choices.isSaveControl(it.text) && it.y3 <= 0.74 }) return null
-        val found = ArrayList<Pair<Int, ChoiceMatch>>()
-        // A save to make first may be shown with its choice, but is never skipped past it.
-        val limit = if (saveInstructions.isNotEmpty()) 1 else LOOK_AHEAD
+    /**
+     * One of the next few choices on the screen as a menu, or — when dropped into the middle of a game
+     * or after loading an earlier save — a matching choice anywhere in the route.
+     */
+    private fun recover(rows: List<ChoiceRow>): Pair<Int, ChoiceMatch>? {
+        val now = current
+        if (rows.any { Choices.isSaveControl(it.text) && it.y3 <= 0.74 }) return null
+        if (now?.kind == StepKind.CHOICE && rows.any { it.text == Choices.normalize(now.text) }) return null
+        fun excluded(match: ChoiceMatch) = Choices.containsOption(armed?.options, match.observed)
+
+        // First: the next few choices immediately ahead (exact menu match), so repeated generic choices
+        // like "はい" prefer the upcoming step over a later duplicate.
+        val near = ArrayList<Pair<Int, ChoiceMatch>>()
         var at = index + 1
-        var count = 0
-        while (count < limit && at < steps.size) {
-            val carriesSave = steps[at].kind == StepKind.SAVE
-            if (carriesSave) at = choiceAfterSave(at)
-            if (steps.getOrNull(at)?.kind != StepKind.CHOICE) break
-            Choices.find(rows, steps[at].text, allowFuzzy = false, requireMenu = true)?.let { found += at to it }
-            if (carriesSave) break
+        var seen = 0
+        while (seen < LOOK_AHEAD && at < steps.size) {
+            if (steps[at].kind == StepKind.CHOICE) {
+                Choices.find(rows, steps[at].text, allowFuzzy = false, requireMenu = true)
+                    ?.takeUnless(::excluded)?.let { near += at to it }
+                seen++
+            }
             at++
-            count++
         }
-        return found.singleOrNull()
+        near.singleOrNull()?.let { return it }
+
+        // Next: scan forward across the whole remaining route (past any saves or loads) for mid-game drop-in.
+        fun scan(range: IntProgression, allowFuzzy: Boolean): List<Pair<Int, ChoiceMatch>> = buildList {
+            for (i in range) {
+                if (steps[i].kind != StepKind.CHOICE) continue
+                Choices.find(rows, steps[i].text, allowFuzzy = allowFuzzy, requireMenu = true)
+                    ?.takeUnless(::excluded)?.let { add(i to it) }
+            }
+        }
+        fun uniqueOrAgreed(matches: List<Pair<Int, ChoiceMatch>>): Pair<Int, ChoiceMatch>? {
+            if (matches.isEmpty()) return null
+            // If several steps match the exact same choice text (e.g. a repeated "はい"), the answer on
+            // screen is unambiguous; pick the earliest one and let the next distinct choice refine it.
+            // If different options on this screen match different steps, wait for a clearer menu.
+            return if (matches.map { it.second.text }.distinct().size == 1) matches.first() else null
+        }
+
+        if (index + 1 < steps.size) {
+            val forward = (index + 1)..steps.lastIndex
+            uniqueOrAgreed(scan(forward, allowFuzzy = false))?.let { return it }
+            uniqueOrAgreed(scan(forward, allowFuzzy = true))?.let { return it }
+        }
+        // Finally: an earlier step in the route (e.g. after reloading a save), strictly unique to avoid bouncing back.
+        if (index > 0) {
+            val earlier = 0 until index
+            scan(earlier, allowFuzzy = false).singleOrNull()?.let { return it }
+            scan(earlier, allowFuzzy = true).singleOrNull()?.let { return it }
+        }
+        return null
     }
 
     /**
@@ -414,12 +448,18 @@ class GuideTracker(val steps: List<GuideStep>, start: Int = 0) {
      * at all is on the screen, which says nothing of the menu.
      */
     fun observe(rows: List<ChoiceRow>, nowMs: Long, autoAdvance: Boolean = true, blank: Boolean = rows.isEmpty()) {
-        val step = current ?: return
         // A blank screen, as a fade between scenes, says nothing about the menu. An empty choice box does: it has gone.
         if (blank) return
+        val step = current
+        if (step == null) {
+            // Even after reaching the end, revisiting a unique choice menu earlier in the route re-syncs to it.
+            if (autoAdvance) syncTo(recover(rows), rows, nowMs)
+            return
+        }
         if (step.kind != StepKind.CHOICE) {
-            // A save or load needs no press: the next choice on the screen says it was done.
-            if (autoAdvance) afterSaveOrLoad(rows, nowMs)
+            // A save or load needs no press: the next choice on the screen (or any choice in the route if
+            // dropped in mid-game) says it was done.
+            if (autoAdvance && !afterSaveOrLoad(rows, nowMs)) syncTo(recover(rows), rows, nowMs)
             return
         }
         blocked?.let { left ->
@@ -430,7 +470,7 @@ class GuideTracker(val steps: List<GuideStep>, start: Int = 0) {
         // A slip that reads as another choice of the route is that choice, not this one.
         if (match != null && !match.exact && steps.any { it.kind == StepKind.CHOICE && Choices.normalize(it.text) == match!!.observed }) match = null
         if (match == null && autoAdvance) {
-            ahead(rows)?.takeIf { !Choices.containsOption(armed?.options, it.second.observed) }?.let { (at, found) ->
+            recover(rows)?.let { (at, found) ->
                 val from = index
                 jump(at)
                 blocked = null
@@ -460,17 +500,24 @@ class GuideTracker(val steps: List<GuideStep>, start: Int = 0) {
         observe(rows, nowMs, autoAdvance = false)
     }
 
-    /** At a save or load: the choice after it, shown as a menu, is where the player is now. */
-    private fun afterSaveOrLoad(rows: List<ChoiceRow>, nowMs: Long) {
-        var at = index
-        while (steps.getOrNull(at)?.kind.let { it == StepKind.SAVE || it == StepKind.LOAD } && at - index < LOOK_AHEAD) at++
-        if (steps.getOrNull(at)?.kind != StepKind.CHOICE) return
-        val found = Choices.find(rows, steps[at].text, allowFuzzy = false, requireMenu = true) ?: return
+    private fun syncTo(hit: Pair<Int, ChoiceMatch>?, rows: List<ChoiceRow>, nowMs: Long): Boolean {
+        val (at, found) = hit ?: return false
         val from = index
         jump(at)
+        blocked = null
         tentative = true
         recoveredFrom = from
         armed = Armed(found.options, nowMs, rows.filter { Choices.isSaveControl(it.text) }, found.row)
+        return true
+    }
+
+    /** At a save or load: the choice after it, shown as a menu, is where the player is now. */
+    private fun afterSaveOrLoad(rows: List<ChoiceRow>, nowMs: Long): Boolean {
+        var at = index
+        while (steps.getOrNull(at)?.kind.let { it == StepKind.SAVE || it == StepKind.LOAD } && at - index < LOOK_AHEAD) at++
+        if (steps.getOrNull(at)?.kind != StepKind.CHOICE) return false
+        val found = Choices.find(rows, steps[at].text, allowFuzzy = false, requireMenu = true) ?: return false
+        return syncTo(at to found, rows, nowMs)
     }
 
     companion object {

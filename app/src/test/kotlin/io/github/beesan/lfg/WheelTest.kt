@@ -167,10 +167,23 @@ class WheelTest {
     }
 
     @Test
-    fun `the boxes' level has every box, box 1 even when not drawn, and one more to draw`() {
-        assertEquals(listOf("Box 1", "New box"), WheelLevels.boxes(0).map { it.label })
-        assertEquals(listOf("Box 1", "Box 2", "Box 3", "New box"), WheelLevels.boxes(3).map { it.label })
+    fun `the boxes' level has every box, box 1 even when not drawn, choice box, new box, and delete box when any is drawn`() {
+        assertEquals(listOf("Box 1", "Choice box", "New box"), WheelLevels.boxes(0).map { it.label })
+        assertEquals(listOf("Box 1", "Box 2", "Box 3", "Choice box", "New box"), WheelLevels.boxes(3).map { it.label })
         assertEquals(listOf(1, 2, 3), WheelLevels.boxes(3).filter { it.action == WheelAction.BOX }.map { it.box })
+        val withDrawn = WheelLevels.boxes(2, choiceDrawn = true, hasDrawn = true)
+        assertEquals(listOf("Box 1", "Box 2", "Choice box", "New box", "Delete box"), withDrawn.map { it.label })
+        assertTrue(withDrawn[2].isChoiceBox)
+        assertNull(withDrawn[2].deleteBoxSlot)
+    }
+
+    @Test
+    fun `deleteBoxes lists every drawn box and choice box with its slot`() {
+        val slices = WheelLevels.deleteBoxes(listOf(1, 3), choiceDrawn = true)
+        assertEquals(listOf("Box 1", "Box 3", "Choice box"), slices.map { it.label })
+        assertEquals(listOf(1, 3, 0), slices.map { it.deleteBoxSlot })
+        assertTrue(slices[2].isChoiceBox)
+        assertEquals(listOf("Box 2"), WheelLevels.deleteBoxes(listOf(2), choiceDrawn = false).map { it.label })
     }
 
     @Test
@@ -245,14 +258,13 @@ class WheelTest {
     }
 
     @Test
-    fun `only route entries in the routes wheel count as routes`() {
-        val slices = WheelLevels.guide(
-            listOf(WheelLevels.Route("fuuko", "伊吹 風子（トゥルーエンド）", followed = true, at = "step 1 of 10")),
-            following = true,
-            drawn = false,
-        )
+    fun `only route entries in the routes wheel count as routes, with no back a step or choice box`() {
+        val routes = listOf(WheelLevels.Route("fuuko", "伊吹 風子（トゥルーエンド）", followed = true, at = "step 1 of 10"))
+        val slices = WheelLevels.guide(routes, following = true)
+        assertEquals(listOf("伊吹 風子（トゥルーエンド）", "Off"), slices.map { it.label })
         assertTrue(slices[0].isRoute)
         assertTrue(slices.drop(1).none { it.isRoute })
+        assertEquals(listOf("伊吹 風子（トゥルーエンド）"), WheelLevels.guide(routes, following = false).map { it.label })
         assertFalse(WheelSlice(WheelAction.GUIDE).isRoute)
     }
 

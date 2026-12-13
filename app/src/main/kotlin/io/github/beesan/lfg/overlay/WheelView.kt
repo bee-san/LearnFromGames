@@ -91,6 +91,14 @@ internal class WheelView(
             invalidate()
         }
 
+    /** The game's choice box, in this view's pixels, or null while it is not drawn. */
+    var choiceBox: Box? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     /** The wheel showing, clockwise from the top. A new one points at nothing. */
     var slices: List<WheelSlice> = emptyList()
         set(value) {
@@ -317,15 +325,22 @@ internal class WheelView(
         // The game dimmed round the line, which is outlined; or, with a box pointed at, round that box.
         val pad = context.dp(5f).toFloat()
         val corner = context.dp(6f).toFloat()
-        val pointed = hover?.let { actions[it] }?.takeIf { it.action == WheelAction.BOX }?.box
-        val lit = pointed?.let { boxes.getOrNull(it - 1) }?.let { listOf(it) } ?: holes
+        val hoveredSlice = hover?.let { actions[it] }
+        val pointed = hoveredSlice?.takeIf { it.action == WheelAction.BOX }?.box
+        val pointedChoice = hoveredSlice?.isChoiceBox == true
+        val lit = when {
+            pointedChoice && choiceBox != null -> listOf(choiceBox!!)
+            pointed != null -> boxes.getOrNull(pointed - 1)?.let { listOf(it) } ?: holes
+            else -> holes
+        }
         canvas.save()
         for (b in lit) canvas.clipOutRect(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad)
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dim)
         canvas.restore()
         hole.color = Ink.ACCENT
         for (b in lit) canvas.drawRoundRect(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad, corner, corner, hole)
-        boxes.forEachIndexed { i, b -> if (b != null) drawBoxTag(canvas, b, i + 1, on = pointed == i + 1, pad, corner) }
+        boxes.forEachIndexed { i, b -> if (b != null) drawBoxTag(canvas, b, (i + 1).toString(), on = pointed == i + 1, solid = (i + 1) in always, pad, corner) }
+        choiceBox?.let { drawBoxTag(canvas, it, "Choices", on = pointedChoice, solid = true, pad, corner) }
         drawToday(canvas, lit, pad)
 
         if (actions.isEmpty()) {
@@ -349,7 +364,7 @@ internal class WheelView(
             canvas.drawPath(shapes[i], edge)
             // A rim on a slice that opens a wheel, and on the one pointed at.
             val opens = actions[i].action == WheelAction.WHEEL || actions[i].action == WheelAction.BOXES ||
-                actions[i].action == WheelAction.GUIDE && actions[i].guide.isEmpty()
+                actions[i].action == WheelAction.GUIDE && (actions[i].guide.isEmpty() || actions[i].guide == WheelSlice.BOX_DELETE_MENU)
             if (on || opens) {
                 rim.color = if (on) Ink.ACCENT else Ink.DIM
                 canvas.drawPath(rims[i], rim)
@@ -442,26 +457,27 @@ internal class WheelView(
         }
     }
 
-    /** A box's number at its top left corner, and a dashed outline round a box not pointed at. */
-    private fun drawBoxTag(canvas: Canvas, b: Box, slot: Int, on: Boolean, pad: Float, corner: Float) {
-        if (!on && slot in always) {
+    /** A box's tag at its top left corner, and a solid or dashed outline round a box not pointed at. */
+    private fun drawBoxTag(canvas: Canvas, b: Box, tag: String, on: Boolean, solid: Boolean, pad: Float, corner: Float) {
+        if (!on && solid) {
             hole.color = Ink.DIM
             canvas.drawRoundRect(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad, corner, corner, hole)
         } else if (!on) {
             dashed.color = Ink.DIM
             canvas.drawRoundRect(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad, corner, corner, dashed)
         }
-        val size = context.dp(22f).toFloat()
+        val h = context.dp(22f).toFloat()
+        val w = maxOf(h, tagText.measureText(tag) + context.dp(10f))
         val left = b.left - pad
         // Above the box, or inside it when it is at the top of the screen.
-        val top = if (b.top - pad - size - context.dp(3f) >= 0) b.top - pad - size - context.dp(3f) else b.top - pad + context.dp(3f)
+        val top = if (b.top - pad - h - context.dp(3f) >= 0) b.top - pad - h - context.dp(3f) else b.top - pad + context.dp(3f)
         fill.color = if (on) Ink.FILL else Ink.SURFACE
         edge.color = if (on) Ink.FILL else Ink.BORDER_STRONG
         val r = context.dp(4f).toFloat()
-        canvas.drawRoundRect(left, top, left + size, top + size, r, r, fill)
-        canvas.drawRoundRect(left, top, left + size, top + size, r, r, edge)
+        canvas.drawRoundRect(left, top, left + w, top + h, r, r, fill)
+        canvas.drawRoundRect(left, top, left + w, top + h, r, r, edge)
         tagText.color = if (on) Ink.ON_FILL else Ink.DIM
-        canvas.drawText(slot.toString(), left + size / 2, top + size / 2 - (tagText.ascent() + tagText.descent()) / 2, tagText)
+        canvas.drawText(tag, left + w / 2, top + h / 2 - (tagText.ascent() + tagText.descent()) / 2, tagText)
     }
 
     private class MiddleFit(
@@ -582,14 +598,12 @@ internal class WheelView(
         canvas.drawCircle(cx, cy, radius, edge)
 
         val chosen = hover?.let { actions[it] }
-        val undrawn = chosen?.action == WheelAction.BOX && boxes.getOrNull(chosen.box - 1) == null
         val why = chosen?.let(whyNot)
         title.color = if (chosen == null) Ink.DIM else Ink.TEXT
         middleAbout.color = Ink.DIM
         val heading = chosen?.label ?: heading.ifBlank { "Wheel" }
         val line = when {
             why != null -> why
-            undrawn -> "Not drawn yet"
             chosen != null -> note(chosen) ?: chosen.about
             actions.isEmpty() -> "No slices yet — add some in Settings › Wheel"
             else -> "Point or tap"

@@ -3,6 +3,7 @@ package io.github.beesan.lfg
 import io.github.beesan.lfg.capture.Look
 import io.github.beesan.lfg.capture.Seen
 import io.github.beesan.lfg.capture.sameLetters
+import io.github.beesan.lfg.capture.splitChoiceRows
 import io.github.beesan.lfg.capture.telling
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.SettleDetector
@@ -114,5 +115,33 @@ class WatchTest {
         for (type in listOf(1, 2, 9, 24, 27)) assertFalse("type $type", Headphones.worn(type))
         // None until Android has said there are some.
         assertEquals(1f, Headphones.volume)
+    }
+
+    @Test
+    fun choiceBoxOverlappingBox1DoesNotHideDialogueRows() {
+        val box1 = Box(100, 750, 1800, 1040)
+        // Choice box covers the middle choices and overlaps the top of Box 1.
+        val choiceBox = Box(400, 300, 1500, 860)
+        val choiceAbove = TextLine("花を見に行く", Box(600, 420, 1100, 470), emptyList())
+        val inOverlap = TextLine("どうしようかな、と俺は考えた。", Box(450, 780, 1300, 830), emptyList())
+        val lowerDialogue = TextLine("まだ時間がある。", Box(450, 920, 1000, 970), emptyList())
+        val outside = TextLine("AUTO", Box(1700, 40, 1840, 80), emptyList())
+
+        val (storyRows, choiceRows) = splitChoiceRows(
+            listOf(choiceAbove, inOverlap, lowerDialogue, outside),
+            areas = listOf(box1),
+            choiceAreas = listOf(choiceBox),
+        )
+        assertEquals(listOf("どうしようかな、と俺は考えた。", "まだ時間がある。"), storyRows.map { it.text })
+        assertEquals(listOf("花を見に行く", "どうしようかな、と俺は考えた。"), choiceRows.map { it.text })
+
+        // Without Box 1 drawn, whole-screen rows stay intact while choice box rows still reach the guide.
+        val (wholeStory, wholeChoices) = splitChoiceRows(
+            listOf(choiceAbove, inOverlap, lowerDialogue),
+            areas = emptyList(),
+            choiceAreas = listOf(choiceBox),
+        )
+        assertEquals(listOf("花を見に行く", "どうしようかな、と俺は考えた。", "まだ時間がある。"), wholeStory.map { it.text })
+        assertEquals(listOf("花を見に行く", "どうしようかな、と俺は考えた。"), wholeChoices.map { it.text })
     }
 }

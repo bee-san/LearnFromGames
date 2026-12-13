@@ -140,13 +140,81 @@ class GuideTest {
     }
 
     @Test
-    fun aSaveStillToMakeIsNeverSkippedPast() {
-        // At a choice with a save before it, only the next choice is looked for.
-        val tracker = GuideTracker(route())
-        tracker.observe(menu("学校に残る", "帰る"), 0)
+    fun dropsIntoTheMiddleOfARoutePastSavesAndLoads() {
+        val longRoute = listOf(
+            GuideStep("ここでセーブ", StepKind.SAVE),
+            GuideStep("花を見に行く", StepKind.CHOICE),
+            GuideStep("家に帰る", StepKind.CHOICE),
+            GuideStep("セーブ1にセーブ", StepKind.SAVE),
+            GuideStep("セーブ1をロード", StepKind.LOAD),
+            GuideStep("部室へ寄る", StepKind.CHOICE),
+            GuideStep("屋上へ向かう", StepKind.CHOICE),
+            GuideStep("ここでセーブ2", StepKind.SAVE),
+            GuideStep("図書館で調べる", StepKind.CHOICE),
+            GuideStep("公園を歩く", StepKind.CHOICE),
+        )
+        // Starting from step 0, a choice far ahead (past saves and loads) syncs right away.
+        val tracker = GuideTracker(longRoute)
         assertEquals(1, tracker.index)
-        tracker.observe(menu("家に帰る", "帰らない"), 100)
-        assertEquals(2, tracker.index)
+        tracker.observe(menu("図書館で調べる", "放っておく"), 0)
+        assertEquals(8, tracker.index)
+        assertTrue(tracker.detected)
+        assertNotNull(tracker.seen)
+        assertEquals(listOf("ここでセーブ2"), tracker.saveInstructions)
+        // Leaving the menu moves on to the next choice.
+        tracker.observe(rows(dialogue("静かな図書館だ。")), 1000)
+        assertEquals(9, tracker.index)
+    }
+
+    @Test
+    fun dropsInFromALoadStepAndReloadsEarlierSaves() {
+        val steps = listOf(
+            GuideStep("セーブ1をロード", StepKind.LOAD),
+            GuideStep("花を見に行く", StepKind.CHOICE),
+            GuideStep("家に帰る", StepKind.CHOICE),
+            GuideStep("学校に残る", StepKind.CHOICE),
+            GuideStep("屋上へ向かう", StepKind.CHOICE),
+        )
+        val tracker = GuideTracker(steps)
+        assertEquals(0, tracker.index)
+        // Dropped in past the first choice while waiting on a load step: syncs straight to step 4.
+        tracker.observe(menu("屋上へ向かう", "教室に戻る"), 0)
+        assertEquals(4, tracker.index)
+        assertTrue(tracker.detected)
+        // Finishing the route, then loading an earlier save: a unique earlier choice re-syncs back to it.
+        tracker.observe(rows(dialogue("風が強い。")), 1000)
+        assertTrue(tracker.complete)
+        tracker.observe(menu("花を見に行く", "通り過ぎる"), 2000)
+        assertEquals(1, tracker.index)
+        assertTrue(tracker.detected)
+    }
+
+    @Test
+    fun ignoresAmbiguousMenusAndPicksEarliestRepeatedChoice() {
+        val ambiguous = listOf(
+            GuideStep("花を見に行く", StepKind.CHOICE),
+            GuideStep("はい", StepKind.CHOICE),
+            GuideStep("家に帰る", StepKind.CHOICE),
+            GuideStep("いいえ", StepKind.CHOICE),
+        )
+        val a = GuideTracker(ambiguous)
+        // Both options on screen match different future steps: wait rather than guessing.
+        a.observe(menu("はい", "いいえ"), 0)
+        assertEquals(0, a.index)
+        assertFalse(a.detected)
+
+        val repeated = listOf(
+            GuideStep("花を見に行く", StepKind.CHOICE),
+            GuideStep("はい", StepKind.CHOICE),
+            GuideStep("家に帰る", StepKind.CHOICE),
+            GuideStep("はい", StepKind.CHOICE),
+        )
+        val r = GuideTracker(repeated)
+        // Multiple future steps expect the exact same text ("はい"): pick the earliest and outline it.
+        r.observe(menu("はい", "見送る"), 0)
+        assertEquals(1, r.index)
+        assertTrue(r.detected)
+        assertNotNull(r.seen)
     }
 
     @Test
