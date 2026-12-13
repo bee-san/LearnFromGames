@@ -159,12 +159,12 @@ class GuideLibrary(
      * Takes in guides copied to [from] over USB, for a device with no internet:
      * a catalogue.json in the form kept here (its games added to the list) and
      * folders of guide.json and route_*.json. Only what reads as VN-Guide's is
-     * taken; [from] is emptied after. Returns how many files were taken.
+     * taken; [from] is emptied after, and a file older than the copy kept is passed over. Returns how many files were taken.
      */
     fun importFrom(from: File): Int {
         if (!from.isDirectory) return 0
         var taken = 0
-        File(from, "catalogue.json").takeIf { it.isFile }?.let { file ->
+        File(from, "catalogue.json").takeIf { it.isFile && !(catalogueFile.isFile && catalogueFile.lastModified() >= it.lastModified()) }?.let { file ->
             val added = runCatching { readCatalogue(file.readText()) }.getOrNull().orEmpty()
             if (added.isNotEmpty()) {
                 val all = LinkedHashMap<String, GuideGame>()
@@ -182,9 +182,12 @@ class GuideLibrary(
                 val isGuide = name == "guide.json"
                 val isRoute = name.startsWith("route_") && name.endsWith(".json") && GuideFormat.safeId(name.removeSurrounding("route_", ".json"))
                 if (!file.isFile || !(isGuide || isRoute) || file.length() > HttpGuideFetch.MAX_BYTES) continue
+                // A copy kept since is newer: a folder pushed by adb can't be emptied by the app, and is seen again.
+                val kept = File(gameDir(folder.name), name)
+                if (kept.isFile && kept.lastModified() >= file.lastModified()) continue
                 val text = file.readText()
                 if (runCatching { if (isGuide) GuideFormat.guide(text) else GuideFormat.route(text) }.isFailure) continue
-                write(File(gameDir(folder.name), name), text)
+                write(kept, text)
                 taken++
             }
         }

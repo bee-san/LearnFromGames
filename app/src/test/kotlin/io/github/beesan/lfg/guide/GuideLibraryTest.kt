@@ -84,7 +84,13 @@ class GuideLibraryTest {
         java.io.File(from, "new-one/route_b.json").writeText("not a route")
         val fetch = FakeFetch(mutableMapOf()).apply { offline = true }
         val library = GuideLibrary(folder.newFolder("kept"), fetch)
+        // Made before the copies kept below: passed over when it can't be emptied.
+        from.walk().forEach { it.setLastModified(System.currentTimeMillis() - 60_000) }
+        val again = folder.newFolder("again")
+        from.copyRecursively(again, overwrite = true)
+        again.walk().forEach { it.setLastModified(System.currentTimeMillis() - 60_000) }
         assertEquals(3, library.importFrom(from))
+        assertEquals(0, library.importFrom(again))
         assertEquals(listOf("new-one"), library.catalogue().map { it.slug })
         assertEquals(listOf("はじめる"), library.steps("new-one", "a").map { it.text })
         assertEquals(false, from.exists())
