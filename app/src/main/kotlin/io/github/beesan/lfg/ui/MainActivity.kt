@@ -12,6 +12,7 @@ import io.github.beesan.lfg.core.SetupStep
 import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.core.Palette
 import io.github.beesan.lfg.core.StatsPeriod
+import io.github.beesan.lfg.core.ShizukuGrants
 import io.github.beesan.lfg.core.Updates
 import io.github.beesan.lfg.backup.Backup
 import android.content.Intent
@@ -279,6 +280,8 @@ class MainActivity : ComponentActivity() {
                                             model.updatePrefs { it.copy(language = picked.tag, setupStep = SetupFlow.next(step, steps).name) }
                                         },
                                         onTurnOn = ::openAccessibilitySettings,
+                                        // Given, Turn on needs no page; not given, it opens Android's as ever.
+                                        onShizuku = { model.grantWithShizuku(then = ::openAccessibilitySettings) },
                                         onOpenAppInfo = ::openAppInfo,
                                         onController = { yes ->
                                             // Without a controller a tap always looks a word up, even on a handheld that has one built in.
@@ -641,6 +644,11 @@ class MainActivity : ComponentActivity() {
                                 onGetUpdates = { on -> model.updatePrefs { it.copy(updateApp = on) } },
                                 onCheck = checkForUpdate,
                                 onUpdate = takeUpdate,
+                                shizuku = model.shizuku.collectAsStateWithLifecycle().value,
+                                shizukuBusy = model.shizukuBusy.collectAsStateWithLifecycle().value,
+                                shizukuError = model.shizukuError.collectAsStateWithLifecycle().value,
+                                onShizuku = { model.grantWithShizuku() },
+                                onOpenShizuku = ShizukuGrants.launchIntent(this@MainActivity)?.let { intent -> { open(intent) } },
                             )
                         }
                         page == Page.GAMES -> {

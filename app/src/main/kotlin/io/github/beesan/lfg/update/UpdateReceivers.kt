@@ -12,7 +12,9 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.util.Log
+import io.github.beesan.lfg.core.Grants
 import io.github.beesan.lfg.core.Updates
+import kotlin.concurrent.thread
 
 /**
  * Hears from Android how an install [Updates.install] began is going. The first time, Android
@@ -45,6 +47,18 @@ class InstallReceiver : BroadcastReceiver() {
 class UpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        // With the grant, a reading service the install left off goes back on (Grants.afterInstall): by any install.
+        if (Grants.mayWriteSecure(context)) {
+            val pending = goAsync()
+            val app = context.applicationContext
+            thread(name = "lfg-after-install") {
+                try {
+                    Grants.afterInstall(app)
+                } finally {
+                    pending.finish()
+                }
+            }
+        }
         if (!Updates.updated(context)) return
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = context.getSystemService(NotificationManager::class.java)

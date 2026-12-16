@@ -93,8 +93,12 @@ internal fun MainActivity.take(intent: Intent?) {
     }
 }
 
-/** Android's own page, opened at this app's entry so the path is switch, then Allow. */
+/** Android's own page, opened at this app's entry so the path is switch, then Allow; with the grant, no page at all. */
 internal fun MainActivity.openAccessibilitySettings() {
+    if (io.github.beesan.lfg.core.Grants.switchServiceOn(this)) {
+        model.refresh()
+        return
+    }
     model.awaitService()
     val component = ComponentName(this, LfgAccessibilityService::class.java).flattenToString()
     val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)

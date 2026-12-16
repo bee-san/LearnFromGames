@@ -136,6 +136,9 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // A reading service a force-stop took off goes back on, where LFG has the grant for it; Shizuku is looked for.
+        io.github.beesan.lfg.core.Grants.onAppStart(this)
+        io.github.beesan.lfg.core.ShizukuGrants.init(this)
         // The dictionaries are already downloading when the set-up screen first shows; any that failed are tried again.
         val readerMissing = !models.screenAiReads(Language.of(settings.prefs.value.language)) && ScreenAi.available()
         if (dictionaries.state.value is DictState.Missing || dictionaries.defaultsPending() || readerMissing) DictionaryWorker.start(this, wifiOnly = settings.prefs.value.wifiOnly)

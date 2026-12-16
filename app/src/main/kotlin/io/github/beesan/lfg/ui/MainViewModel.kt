@@ -62,6 +62,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.beesan.lfg.capture.DialogueSamples
+import io.github.beesan.lfg.core.ShizukuGrants
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
@@ -76,6 +77,8 @@ data class SetupState(
     val ankiError: String? = null,
     /** AnkiDroid has never synced: a first sync later keeps only one side, so it should happen before the first card. */
     val ankiNeverSynced: Boolean = false,
+    /** Shizuku is running and can switch reading on with one tap. */
+    val shizukuReady: Boolean = false,
 ) {
     fun complete(dictionary: DictState, reader: ModelState) =
         serviceOn && dictionary is DictState.Ready && reader is ModelState.Ready &&
@@ -101,6 +104,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _setup = MutableStateFlow(SetupState())
     val setup: StateFlow<SetupState> = _setup
+
+    /** Shizuku, for the two grants it can give once (Settings › Help and diagnostics, and set-up's reading step). */
+    val shizuku: StateFlow<ShizukuGrants.State> = ShizukuGrants.state
+    private val _shizukuBusy = MutableStateFlow(false)
+    val shizukuBusy: StateFlow<Boolean> = _shizukuBusy
+
+    /** What went wrong the last time Shizuku was asked, or null. */
+    private val _shizukuError = MutableStateFlow<String?>(null)
+    val shizukuError: StateFlow<String?> = _shizukuError
+
+    /** Asks Shizuku for both grants; [then] runs afterwards, given or not. */
+    fun grantWithShizuku(then: () -> Unit = {}) {
+        if (_shizukuBusy.value) return
+        _shizukuBusy.value = true
+        _shizukuError.value = null
+        viewModelScope.launch {
+            val failed = runCatching { ShizukuGrants.grant() }.getOrElse { it.message ?: "It didn't work" }
+            _shizukuBusy.value = false
+            _shizukuError.value = failed
+            refresh()
+            then()
+        }
+    }
 
     val dictionary: StateFlow<DictState> = app.dictionaries.state
     val fetchingDictionary: StateFlow<DictState?> = app.dictionaries.fetching
@@ -193,6 +219,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val sources: StateFlow<List<DictionarySource>> = _sources
 
     init {
+        viewModelScope.launch { ShizukuGrants.state.collect { state -> _setup.update { it.copy(shizukuReady = state == ShizukuGrants.State.READY) } } }
         viewModelScope.launch { LfgAccessibilityService.running.collect { refresh() } }
         viewModelScope.launch { app.wordAudio.refreshInfo() }
         // Another profile, from here, a tile or the wheel: where its cards go in Anki is its own.
@@ -207,6 +234,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Re-reads everything Android or AnkiDroid may have changed while the app was away. */
     fun refresh() {
+        ShizukuGrants.refresh()
         val status = app.anki.status()
         _setup.update {
             it.copy(

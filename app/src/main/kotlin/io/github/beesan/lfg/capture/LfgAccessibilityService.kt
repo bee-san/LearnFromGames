@@ -373,6 +373,8 @@ class LfgAccessibilityService : AccessibilityService() {
         ignored = ignoredPackages()
         instance = this
         _running.value = true
+        // On: after an install or a force-stop, LFG may switch it on again by itself (Grants).
+        io.github.beesan.lfg.core.Grants.setWanted(this, true)
         _pipeline.value = pipeline
 
         // Set-up is waiting on Android's page: come back by ourselves.
@@ -545,6 +547,8 @@ class LfgAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        // Switched off: by the person, so it stays off. An install or a force-stop ends the process without this.
+        io.github.beesan.lfg.core.Grants.setWanted(this, false)
         stop()
         return super.onUnbind(intent)
     }

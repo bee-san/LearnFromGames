@@ -14,6 +14,7 @@ mlkit-translate = "17.0.3"
 mlkit-language-id = "17.0.6"
 junit = "4.13.2"
 onnxruntime = "1.32.0"
+shizuku = "13.1.5"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
@@ -33,6 +34,8 @@ ankidroid-api = { module = "com.github.ankidroid:Anki-Android", version.ref = "a
 mlkit-translate = { module = "com.google.mlkit:translate", version.ref = "mlkit-translate" }
 mlkit-language-id = { module = "com.google.mlkit:language-id", version.ref = "mlkit-language-id" }
 onnxruntime-jvm = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
+shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
+shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

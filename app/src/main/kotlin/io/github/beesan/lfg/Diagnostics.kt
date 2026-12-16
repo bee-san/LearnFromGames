@@ -36,6 +36,7 @@ object Diagnostics {
 
         val enabled = AndroidSettings.Secure.getString(app.contentResolver, AndroidSettings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
         line("Screen reading", if (app.packageName in enabled) "on" else "off")
+        line("Grants", io.github.beesan.lfg.core.Grants.describe(app) + ", Shizuku " + io.github.beesan.lfg.core.ShizukuGrants.state.value.name.lowercase())
         line("Text recognition", "ScreenAI " + when {
             !ScreenAi.available() -> "not in this build"
             else -> when (val s = app.models.screenAi.value) {

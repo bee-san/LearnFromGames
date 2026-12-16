@@ -56,6 +56,8 @@ import kotlinx.coroutines.delay
 class SetupActions(
     val onLanguage: (Language) -> Unit,
     val onTurnOn: () -> Unit,
+    /** Shizuku gives LFG the grant, and reading goes on with no trip to Android's page. */
+    val onShizuku: () -> Unit,
     val onOpenAppInfo: () -> Unit,
     val onController: (Boolean) -> Unit,
     val onBluetooth: () -> Unit,
@@ -227,9 +229,10 @@ private fun ReadingStep(setup: SetupState, actions: SetupActions) {
     }
     Question("Let LFG read your screen", "LFG needs this to see the words in your games. Everything stays on your device unless you ask for a translation.") {
         LfgButton("Turn on", actions.onTurnOn, primary = true, modifier = Modifier.firstFocus())
+        if (setup.shizukuReady) LfgButton("Use Shizuku", actions.onShizuku)
     }
     Body("On the next screen, find LFG (often under Downloaded apps) and turn it on.")
-    if (setup.installedFromFile) RestrictedSettingsHelp(actions.onOpenAppInfo)
+    if (setup.installedFromFile && !setup.shizukuReady) RestrictedSettingsHelp(actions.onOpenAppInfo)
 }
 
 /** Which buttons open LFG: whatever is pressed now, shown at once, and kept on "Use". */

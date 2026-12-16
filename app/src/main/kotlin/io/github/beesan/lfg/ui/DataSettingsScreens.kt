@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.backup.Backup
+import io.github.beesan.lfg.core.ShizukuGrants
 import io.github.beesan.lfg.core.Updates
 import io.github.beesan.lfg.data.PictureKeeper
 import java.text.SimpleDateFormat
@@ -270,6 +271,12 @@ fun HelpScreen(
     onCheck: () -> Unit,
     /** The button beside a newer LFG: fetch it, install it, or open it in the browser. */
     onUpdate: () -> Unit,
+    /** Shizuku, for the two grants it gives once ([ShizukuGrants]). */
+    shizuku: ShizukuGrants.State = ShizukuGrants.State.ABSENT,
+    shizukuBusy: Boolean = false,
+    shizukuError: String? = null,
+    onShizuku: () -> Unit = {},
+    onOpenShizuku: (() -> Unit)? = null,
 ) = Page("Help and diagnostics", onBack) {
     Group("Updates") {
         Card("Get updates", "Downloads new versions automatically") { OnOff(getUpdates, onChange = onGetUpdates) }
@@ -286,6 +293,19 @@ fun HelpScreen(
             }
         }
     }
+    // Only where it can do something, or has: given by adb too, it says so.
+    if (shizuku != ShizukuGrants.State.ABSENT) {
+        Group("Access") {
+            Card("Shizuku", shizukuError ?: shizukuNote(shizuku, shizukuBusy)) {
+                when (shizuku) {
+                    ShizukuGrants.State.READY -> LfgButton("Allow", onShizuku, primary = true, enabled = !shizukuBusy)
+                    ShizukuGrants.State.STOPPED -> onOpenShizuku?.let { LfgButton("Open Shizuku", it) }
+                    else -> {}
+                }
+            }
+        }
+        Hint("Allowed once, kept until LFG is uninstalled.")
+    }
     Group("Report") {
         Card("Diagnostics", "No keys, none of the text LFG read") {
             LfgButton("Copy", onCopy, primary = true, enabled = report != null)
@@ -298,4 +318,11 @@ fun HelpScreen(
         color = Lfg.Dim, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = FontFamily.Monospace,
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Lfg.Surface).border(1.dp, Lfg.Border, RoundedCornerShape(14.dp)).padding(12.dp),
     )
+}
+
+private fun shizukuNote(state: ShizukuGrants.State, busy: Boolean) = when {
+    busy -> "Asking…"
+    state == ShizukuGrants.State.DONE -> "Done: reading stays on, no recording question"
+    state == ShizukuGrants.State.READY -> "Keeps reading on, skips the recording question"
+    else -> "Start Shizuku, then come back"
 }

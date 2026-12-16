@@ -182,6 +182,18 @@ On 2026-11-22 the Thor was running a build of a local branch with 49 commits tha
 - **To try it on the emulator:** two release builds (`LFG_VERSION_NAME=v0.1.90`, then `v0.1.91`; with no keystore both are signed with the debug key) made with `LATEST` pointed at `http://127.0.0.1:<port>/latest` and `android:usesCleartextTraffic="true"` on `<application>`, both put back straight after building. Serve a folder holding the newer APK and a `latest` file in GitHub's form (`tag_name`, `html_url`, `assets` with `name`, `browser_download_url`, `size`, `digest`) with `python3 -m http.server`, `adb reverse tcp:<port> tcp:<port>`, install the older one. Home's banner is under any other notice (sentence audio's "Start"): Settings › search "version" always shows it. Afterwards a debug build is a lower version: `adb install -r -d`.
 - An update goes in only with a version code above the one installed, which is why the code comes from the version name (see Releases). "Get updates" is `Prefs.updateApp`, the device's and not a profile's.
 
+## Grants from adb or Shizuku
+
+- **Two grants LFG can only be given, never ask for** (`core/Grants.kt`), each kept until LFG is uninstalled, updates and restarts included:
+  ```sh
+  adb shell pm grant io.github.beesan.lfg android.permission.WRITE_SECURE_SETTINGS
+  adb shell appops set io.github.beesan.lfg PROJECT_MEDIA allow
+  ```
+  With the first, "Turn on" switches the reading service on with no trip to Android's page (no "Allow restricted settings" either), a force-stop is undone as LFG's process next starts (`Grants.onAppStart`), and after any install a service not bound again within 3 s is switched off and on (`Grants.afterInstall`, from `UpdatedReceiver`). Every other service in the list stays, AYN's Game Assistant included (`Grants.withService`, `GrantsTest`). It stays off once the person switches it off: `onUnbind` clears `Grants.wanted`. With the second, Android's screen recording question answers itself, so sound and video capture start with no question; nothing else changes in `SoundCapture`.
+- **Shizuku gives them both, once** (`core/ShizukuGrants.kt`, the only file that knows of it; Sui answers the same calls): Settings › Help and diagnostics › Access, and set-up's "Use Shizuku" beside "Turn on" while Shizuku is running. It starts `GrantService` (`IGrantService.aidl`) in a process of Shizuku's, as the shell user, runs the two commands there and ends it. After that LFG never needs Shizuku: it is not a runtime dependency, and nothing reads the screen through it.
+- **Screenshots through Shizuku were left out on purpose** (2026-12-16): Android's hidden capture calls change between versions and Shizuku must be started after every boot. To read faster than `takeScreenshot`'s 333 ms, take the pictures from screen capture, which the second grant now starts without asking.
+- Not yet tried on the emulator or the Thor. On Android 14 and later the recording question may still show despite the grant: check it there.
+
 ## Profiles
 
 - The profile in use **is** the ordinary settings (`Settings`, the `settings` file); one not in use is the same keys in a file of its own (`profile-<id>`), with its Anki target beside it in `profiles`. Changing profile (`Profiles.use`) puts one away and takes the other out, so nothing else in the app knows of profiles.

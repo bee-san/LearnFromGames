@@ -118,6 +118,8 @@ android {
 
     buildFeatures {
         compose = true
+        // IGrantService: what LFG asks of the process Shizuku starts for it.
+        aidl = true
     }
 
     sourceSets.configureEach {
@@ -164,6 +166,9 @@ dependencies {
     // Translation on the device, for when there is no internet. Its models are fetched, not packed in.
     implementation(libs.mlkit.translate)
     implementation(libs.mlkit.language.id)
+    // Used once, if it is there, to give LFG two grants that otherwise take adb (core/ShizukuGrants.kt).
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 
     testImplementation(libs.junit)
     // The same reader runs on the build machine against the real models.
