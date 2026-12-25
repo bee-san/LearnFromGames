@@ -280,6 +280,7 @@ class ReadingPipeline(
         val moved = ours != watchOurs
         val again = !moved && hash != 0L && hash == watchHash
         if (again) {
+            ReadingSpeed.recorder?.saw(watchLast.orEmpty())
             // The same picture again: the text on it has held still. After the look ours moved at, the first such
             // picture only shows that look was not taken as they moved, and the next one is waited for.
             if (watchMoved) {
@@ -652,6 +653,7 @@ class ReadingPipeline(
             ?.let { dir -> Dialogue(dir, DialogueSamples.labels(game.title, engine.name, pieces, offsetX, offsetY, nowMs)) }
         // The frame is taken before any mark is drawn on the game, so it is the card's picture as is.
         val framePath = Perf.measure("save.picture") { saveFrame(bitmap, dialogue) }
+        if (framePath != null && ReadingSpeed.tests(game)) ReadingSpeed.recorder?.picture(framePath)
         val fresh = ArrayList<Pair<GameLine, Box>>()
         // Interface text found on this reading: a label that stayed, or one come back again.
         val newly = if (telling) found.filterTo(LinkedHashSet()) { it !in interfaceKnown } else LinkedHashSet()

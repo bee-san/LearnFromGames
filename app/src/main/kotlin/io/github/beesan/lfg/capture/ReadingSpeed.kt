@@ -166,6 +166,17 @@ class SpeedRecorder(val packageName: String, private val clock: () -> Long = Sys
         if (look.placedNs != 0L && look.marksNs == 0L) look.marksNs = clock()
     }
 
+    private val pictures = ArrayList<String>()
+
+    /** A picture of the page was saved: one no line points to any more must go as well. */
+    @Synchronized
+    fun picture(path: String) {
+        pictures += path
+    }
+
+    @Synchronized
+    fun pictures(): List<String> = pictures.toList()
+
     // ── afterwards ───────────────────────────────────────────────────────────
 
     /** The looks from line [i] beginning to come until the next one does. */
@@ -186,8 +197,8 @@ class SpeedRecorder(val packageName: String, private val clock: () -> Long = Sys
     fun times(): List<LineTime> = (1..lines.lastIndex).mapNotNull { i ->
         val read = readingOf(i) ?: return@mapNotNull null
         val whole = lines[i].wholeNs
-        // The probe slips a little from look to look, so alike is enough.
-        val first = during(i).firstOrNull { it.gotNs >= whole && sameLetters(it.signature, read.signature) } ?: read
+        // A picture asked for a moment before the line was drawn comes after it, and still shows the line before.
+        val first = during(i).first { it === read || (it.gotNs >= whole && it.signature.isNotBlank() && !sameLetters(it.signature, lines[i - 1].line.text)) }
         LineTime(
             lines[i].line.kind, ms(whole, first.gotNs), ms(first.gotNs, read.settledNs), ms(read.settledNs, read.readFromNs), ms(read.readFromNs, read.readToNs),
             ms(read.readToNs, read.publishedNs), ms(read.publishedNs, read.placedNs), if (read.marksNs == 0L) null else ms(read.placedNs, read.marksNs),
@@ -303,6 +314,7 @@ object ReadingSpeed {
         clearing = app.scope.launch(Dispatchers.IO) {
             try {
                 delay(LAST_LOOK_MS)
+                recorder?.pictures()?.forEach { File(it).delete() }
                 clear(app)
             } finally {
                 recorder = null

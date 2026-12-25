@@ -76,9 +76,9 @@ class ReadingSpeedTest {
         readAt(first, 0, 10, 100)
         at(1000) { showing(open) }
         recorder.whole(1010L * 1_000_000)
-        // Taken before the line was drawn, and shows the line before.
-        at(1005) { look() }
-        at(1015) { saw(first.text) }
+        // Taken as the line was drawn, and shows the line before.
+        at(1012) { look() }
+        at(1030) { saw("これから読む速さを計ります") }
         // The first look at it: new, and waited on to hold still. The probe slips by a character.
         at(1300) { look() }
         at(1320) { saw("窓を開けると冷たい凪が部屋に入ってきた") }
