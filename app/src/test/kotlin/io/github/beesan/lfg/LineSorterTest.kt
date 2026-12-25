@@ -622,4 +622,15 @@ class LineSorterTest {
         assertTrue(sorted.parts.flatten().none { (it as? Part.New)?.interfaceText == true })
         assertTrue(!sorted.menu)
     }
+
+    @Test
+    fun theEndOfAPageCaughtHalfTypedIsCorrected() {
+        val first = "でも、近づいたら消えてしまった。"
+        val game = Game()
+        game.read(first)
+        game.read(first + "あれは一体何だったんだろ")
+        // One letter more is a line read a little differently, unless this is known to be the same text read again.
+        game.readAt(listOf(first + "あれは一体何だったんだろう"), recheck = true)
+        assertEquals(listOf(first, "あれは一体何だったんだろう"), game.lines)
+    }
 }

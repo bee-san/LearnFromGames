@@ -56,12 +56,23 @@ class SettleDetector(private val stillMs: Long = 300, private val restlessMs: Lo
         private set
 
     /** Whether text that is not the text last settled is on screen, waiting to hold still. */
-    val pending: Boolean get() = candidate.isNotEmpty() && !same(candidate, lastSettled)
+    val pending: Boolean get() = candidate.isNotEmpty() && !read(candidate)
+
+    /** The text on the last picture, and the text last settled. */
+    val showingNow: String get() = candidate
+    val settledLast: String get() = lastSettled
 
     /** Whether the last settled text was taken on its first picture and has not been seen the same again. */
     private var provisional = false
 
-    /** Whether the text last settled is the text taken on its first picture, read again now that it holds still. */
+    /**
+     * Whether the text last settled was taken for [settleNext] with characters perhaps still to come. The last of a
+     * line is within what [same] allows for noise, so until the next text settles a row that grew at all is new text.
+     */
+    var caught = false
+        private set
+
+    /** Whether the text last settled is the text of the one before, taken too early ([caught]) or on its first picture, read again now that it holds still. */
     var confirming = false
         private set
 
@@ -69,12 +80,32 @@ class SettleDetector(private val stillMs: Long = 300, private val restlessMs: Lo
     var missed = false
         private set
 
-    /** Set by [settleNext]: the next new text settles as soon as it is seen. */
+    /** Set by [settleNext]: the next new text settles as soon as it is seen, or as soon as it has a row of [least] characters. */
     private var eager = false
+    private var least = 0
 
-    /** The next new text is taken as settled at once, for text asked for that is already showing. */
-    fun settleNext() {
+    /**
+     * The next new text is taken as settled at once, for text asked for that is already showing. With [least], text
+     * that may be still being typed: until a new row of it has that many characters it must be seen twice, or end a
+     * sentence. A name plate alone is not the line, and a line caught shorter cannot be told from another one later.
+     */
+    fun settleNext(least: Int = 0) {
         eager = true
+        this.least = least
+    }
+
+    /** What [settleNext] asked for is not wanted any more: new text settles as it always does. */
+    fun settleAsEver() {
+        eager = false
+    }
+
+    /** Whether [signature] is the text last settled. */
+    private fun read(signature: String) = same(signature, lastSettled) && !(caught && grew(signature, lastSettled))
+
+    private fun enough(signature: String): Boolean {
+        if (least == 0 || same(signature, candidate) || ended(signature, lastSettled, dotEnds)) return true
+        val old = lastSettled.split('\n')
+        return signature.split('\n').any { row -> row !in old && row.count(Char::isLetterOrDigit) >= least }
     }
 
     /** Returns true once per new, settled signature. */
@@ -95,17 +126,23 @@ class SettleDetector(private val stillMs: Long = 300, private val restlessMs: Lo
                 return settle(signature, confirming = true)
             }
         }
-        if (eager && signature.isNotEmpty() && !same(signature, lastSettled)) {
-            changeStartedMs = nowMs
+        if (eager && signature.isNotEmpty() && !read(signature) && enough(signature)) {
+            val waiting = pending
+            val again = same(signature, candidate)
+            if (!waiting || !(again || signature.startsWith(candidate))) {
+                // Text that ended a sentence was waited on, and this is the text after it.
+                missed = atSentenceEnd && waiting && ended(candidate, lastSettled, dotEnds)
+                changeStartedMs = nowMs
+            }
+            if (!waiting || !again) candidateSince = nowMs
             candidate = signature
-            candidateSince = nowMs
-            return settle(signature)
+            return settle(signature, caught = least > 0)
         }
-        if (!same(signature, candidate)) {
+        if (!same(signature, candidate) || (caught && grew(signature, candidate))) {
             // A line typing itself out grows from the one before it; anything else is a new line.
             val growing = candidate.isNotEmpty() && signature.startsWith(candidate)
             // Seen typing, it waited to hold still even though it had ended a sentence; and now it is gone.
-            if (atSentenceEnd && !growing && candidate.isNotEmpty() && !same(candidate, lastSettled) && ended(candidate, lastSettled, dotEnds)) {
+            if (atSentenceEnd && !growing && candidate.isNotEmpty() && !read(candidate) && ended(candidate, lastSettled, dotEnds)) {
                 missed = true
                 lastSettled = candidate
                 showing = candidate
@@ -113,7 +150,7 @@ class SettleDetector(private val stillMs: Long = 300, private val restlessMs: Lo
             if (!growing || candidate == showing) changeStartedMs = nowMs
             candidate = signature
             candidateSince = nowMs
-            if (signature.isEmpty() || same(signature, lastSettled)) {
+            if (signature.isEmpty() || read(signature)) {
                 restlessSince = 0L
                 return false
             }
@@ -124,7 +161,7 @@ class SettleDetector(private val stillMs: Long = 300, private val restlessMs: Lo
             // Still changing after all this time: it is not typing out, it is a screen that never holds still.
             return nowMs - restlessSince >= restlessMs && settle(signature, restless = true)
         }
-        if (signature.isEmpty() || same(signature, lastSettled)) {
+        if (signature.isEmpty() || read(signature)) {
             restlessSince = 0L
             return false
         }
@@ -132,10 +169,13 @@ class SettleDetector(private val stillMs: Long = 300, private val restlessMs: Lo
         return settle(signature)
     }
 
-    private fun settle(signature: String, restless: Boolean = false, provisional: Boolean = false, confirming: Boolean = false): Boolean {
+    private fun settle(
+        signature: String, restless: Boolean = false, provisional: Boolean = false, confirming: Boolean = false, caught: Boolean = false,
+    ): Boolean {
         this.restless = restless
         this.provisional = provisional
-        this.confirming = confirming
+        this.confirming = confirming || this.caught
+        this.caught = caught
         eager = false
         lastSettled = signature
         showing = signature
@@ -153,12 +193,14 @@ class SettleDetector(private val stillMs: Long = 300, private val restlessMs: Lo
         eager = false
         provisional = false
         confirming = false
+        caught = false
         missed = false
     }
 
     companion object {
         private const val ENDS = "。．！？!?‼⁉⁈⁇"
         private const val CLOSES = "」』）)】\"”»"
+        private const val PAUSES = "…‥、，"
         private const val OPENS = "「『（(【"
 
         /**
@@ -199,6 +241,15 @@ class SettleDetector(private val stillMs: Long = 300, private val restlessMs: Lo
             // The same letters moved about is a new name, not noise.
             if (a.length == b.length && a.toList().sorted() == b.toList().sorted()) return false
             return a.length + b.length - 2 * common(a, b) <= allowed
+        }
+
+        /** Whether a row of [before], or all of it, has more after it in [now]: letters, or what ends a sentence. No other mark, as a cursor that blinks there is one. */
+        fun grew(now: String, before: String): Boolean {
+            fun rows(text: String) = text.split('\n').map { row -> row.filter { it.isLetterOrDigit() || it in ENDS || it in CLOSES || it in PAUSES } }.filter { it.isNotEmpty() }
+            val old = rows(before)
+            val new = rows(now)
+            fun more(a: String, b: String) = b.isNotEmpty() && a.length > b.length && a.startsWith(b)
+            return new.any { row -> row !in old && old.any { more(row, it) } } || more(new.joinToString(""), old.joinToString(""))
         }
 
         private fun digit(c: Char) = c in '0'..'9' || c in '０'..'９'

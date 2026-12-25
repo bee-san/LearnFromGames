@@ -47,6 +47,11 @@ import kotlin.math.sin
  * Started with `--ei auto 8000`, it turns the page by itself every eight
  * seconds, as a game in auto mode does while a word is being looked up.
  *
+ * Started with `--ei speed 60`, a character is typed every 60 ms rather than
+ * every 35, and with 0 a page comes whole; with `--ei blank 700` nothing is on
+ * the screen for that long before each page; and with `--ez open true` no page
+ * ends in 。, so that LFG has to wait for it to hold still.
+ *
  * Started with `--es lang ko` (zh, ko, en, es, de, fr, ru, ar, vi, el), its
  * pages are in that language instead of Japanese, for testing other languages.
  */
@@ -58,6 +63,9 @@ class GameActivity : Activity() {
         super.onCreate(savedInstanceState)
         game = GameView(this)
         intent.getStringExtra("lang")?.let { game.language(it) }
+        game.speed = intent.getIntExtra("speed", 35).toLong()
+        game.blank = intent.getIntExtra("blank", 0).toLong()
+        if (intent.getBooleanExtra("open", false)) game.leaveOpen()
         if (intent.getBooleanExtra("scene", false)) {
             game.scene = assets.open("scene/classroom.jpg").use(BitmapFactory::decodeStream) to
                 assets.open("scene/yui.png").use(BitmapFactory::decodeStream)
@@ -132,6 +140,19 @@ class GameActivity : Activity() {
             shown = 0
             invalidate()
         }
+
+        /** Milliseconds a character takes to be typed; 0 for a page that comes whole. */
+        var speed = 35L
+
+        /** Milliseconds with nothing on the screen before each page. */
+        var blank = 0L
+        private var blanked = false
+
+        /** No page ends in 。. */
+        fun leaveOpen() {
+            pages = pages.map { rows -> rows.dropLast(1) + rows.last().removeSuffix("。") }
+        }
+
         private var page = 0
         private var shown = 0
         private val handler = Handler(Looper.getMainLooper())
@@ -153,10 +174,17 @@ class GameActivity : Activity() {
             }
         private val typing = object : Runnable {
             override fun run() {
-                if (shown < pages[page].sumOf { it.length }) {
-                    shown++
+                val total = pages[page].sumOf { it.length }
+                if (blanked) {
+                    blanked = false
                     invalidate()
-                    handler.postDelayed(this, 35)
+                }
+                if (shown < total) {
+                    shown = if (speed == 0L) total else shown + 1
+                    invalidate()
+                    handler.postDelayed(this, speed)
+                } else {
+                    Log.i(TAG, "whole ${pages[page].joinToString("")}")
                 }
             }
         }
@@ -172,13 +200,15 @@ class GameActivity : Activity() {
 
         fun advance() {
             val total = pages[page].sumOf { it.length }
-            if (shown < total) {
+            if (blanked || shown < total) {
+                blanked = false
                 shown = total
             } else {
                 page = (page + 1) % pages.size
                 shown = 0
                 handler.removeCallbacks(typing)
-                typing.run()
+                blanked = blank > 0
+                if (blanked) handler.postDelayed(typing, blank) else typing.run()
                 speak()
             }
             Log.i(TAG, "page $page")
@@ -250,6 +280,7 @@ class GameActivity : Activity() {
                 }
                 postInvalidateOnAnimation()
             }
+            if (blanked) return
             canvas.drawRect(w * 0.04f, h * 0.70f, w * 0.96f, h * 0.95f, box)
             canvas.drawText(speaker, w * 0.07f, h * 0.745f, name)
             var left = shown

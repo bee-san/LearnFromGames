@@ -210,13 +210,42 @@ class ReadingPipeline(
         null
     }
 
+    /** How the next new text is read: at once; at once, if there is enough of it to know the line by later; or as ever. */
+    private enum class Next { AT_ONCE, HALF_TYPED, AS_EVER }
+
     /** Set by [readNext]; handed to the detector once the first frame's resets are past. */
-    @Volatile private var eager = false
+    @Volatile private var next: Next? = null
 
     /** The next text seen is read at once, without waiting for a second picture of it: text asked for that is already showing. */
     fun readNext() {
-        eager = true
+        next = Next.AT_ONCE
     }
+
+    /**
+     * The same for a press of the shortcut, over text that may be still being typed. What is read of it is kept, and
+     * grows to the whole line later ([Part.Grown]), so it has to be long enough for that ([SettleDetector.settleNext]).
+     */
+    fun readNextHalfTyped() {
+        next = Next.HALF_TYPED
+    }
+
+    /** Neither is wanted any more: new text is waited on to hold still. */
+    fun readAsEver() {
+        next = Next.AS_EVER
+    }
+
+    /**
+     * Whether the last look saw other text than was last read, and it has not been read yet. By its letters, so that a
+     * blinking cursor or the grain of the picture does not count. Asked between looks.
+     */
+    val unread: Boolean
+        get() = watchLast?.let { watchChanged(it) && !alike(it, watchFirst.orEmpty()) } == true ||
+            (detector.pending && !alike(detector.showingNow, detector.settledLast))
+
+    /** Whether [now] is more of the line last read, which was caught half typed: one letter more is not noise then. */
+    private fun caughtMoreOf(now: String, before: String) = detector.caught && SettleDetector.grew(now, before)
+
+    private fun alike(now: String, before: String) = sameLetters(now, before) && !caughtMoreOf(now, before)
 
     /** Whether new text has been seen that is still waited for to hold still. */
     val settling: Boolean get() = detector.pending
@@ -226,7 +255,7 @@ class ReadingPipeline(
      * waited on to hold still (which a second picture of it shows), was asked for, or what was on the
      * screen was forgotten or never seen.
      */
-    val wantsPicture: Boolean get() = eager || forgetting || detector.pending || lastSignature == null
+    val wantsPicture: Boolean get() = (next != null && next != Next.AS_EVER) || forgetting || detector.pending || lastSignature == null
 
     /** What [watch] goes by: the picture last watched, what of ours was on it, and the text around ours as last read and at the last look. */
     private var watchHash = 0L
@@ -322,7 +351,7 @@ class ReadingPipeline(
                 if (!picture.pixelsInto(pixels)) return@measure true
                 val now = text()
                 System.arraycopy(clean, 0, pixels, 0, size)
-                sameLetters(now, text())
+                alike(now, text())
             }
         }
         suspend fun differs(now: String): Boolean {
@@ -355,7 +384,7 @@ class ReadingPipeline(
         watchHash = hash
         val changed = watchChanged(now)
         val last = watchLast
-        val held = last?.let { SettleDetector.same(now, it) } == true
+        val held = last?.let { SettleDetector.same(now, it) && !caughtMoreOf(now, it) } == true
         // Text that came whole and ends where a sentence does is not waited on for a second look, as in
         // [SettleDetector]: Android gives a picture every third of a second at most, and that look is one.
         // Not on the look ours moved at: a picture of them in two places has the entry's own text in it.
@@ -368,7 +397,7 @@ class ReadingPipeline(
 
     /** Whether [now] is neither what the clean picture was seen as nor anything the reader has read as the same. */
     private fun watchChanged(now: String): Boolean =
-        !SettleDetector.same(now, watchFirst ?: "") && watchAlike.none { SettleDetector.same(now, it) }
+        (!SettleDetector.same(now, watchFirst ?: "") || caughtMoreOf(now, watchFirst ?: "")) && watchAlike.none { SettleDetector.same(now, it) && !caughtMoreOf(now, it) }
 
     /** Ours are off the screen: the next watch starts from what it sees. */
     fun endWatch() {
@@ -464,9 +493,11 @@ class ReadingPipeline(
         }
         lastAreas = areas
         choiceAreas = choices
-        if (eager) {
-            detector.settleNext()
-            eager = false
+        when (next.also { next = null }) {
+            Next.AT_ONCE -> detector.settleNext()
+            Next.HALF_TYPED -> detector.settleNext(LineSorter.LONG)
+            Next.AS_EVER -> detector.settleAsEver()
+            null -> Unit
         }
         val fingerprint = if (hash != 0L) hash else picture.bitmap()?.let { Perf.measure("same?") { Pixels.rowsHash(it, 4) } } ?: return false
         val still = unchanged(fingerprint)
