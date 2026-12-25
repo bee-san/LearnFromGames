@@ -192,6 +192,10 @@ class ReadingSpeedActivity : ComponentActivity() {
         LfgAccessibilityService.practiseOn(display?.displayId ?: Display.DEFAULT_DISPLAY)
         while (box == null) delay(POLL_MS)
         LfgAccessibilityService.practiceBox = box
+        // Not before LFG has this page in front: over a game, a look already under way would keep the line as the game's.
+        withTimeoutOrNull(FIRST_MOST_MS) {
+            while (LfgAccessibilityService.instance?.front?.game?.let(ReadingSpeed::tests) != true) delay(POLL_MS)
+        } ?: return null
         show(recorder, ReadingSpeed.FIRST)
         if (!read(recorder, FIRST_MOST_MS)) return null
         delay(BETWEEN_MS)
