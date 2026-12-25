@@ -136,6 +136,13 @@ interface LineDao {
     @Query("DELETE FROM game_lines WHERE game_id = :gameId AND id NOT IN (SELECT line_id FROM cards)")
     suspend fun forgetPractice(gameId: String)
 
+    /** The reading speed test's lines: the ones of [gameId] kept as practice. */
+    @Query("SELECT * FROM game_lines WHERE game_id = :gameId AND source = 'practice' AND id NOT IN (SELECT line_id FROM cards)")
+    suspend fun testLines(gameId: String): List<GameLine>
+
+    @Query("DELETE FROM game_lines WHERE game_id = :gameId AND source = 'practice' AND id NOT IN (SELECT line_id FROM cards)")
+    suspend fun forgetTest(gameId: String)
+
     /** Every line back in the lines list and the stats: telling interface text apart was turned off. */
     @Query("UPDATE game_lines SET interface_text = 0 WHERE interface_text = 1")
     suspend fun forgetInterface()

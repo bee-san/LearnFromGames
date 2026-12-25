@@ -58,6 +58,13 @@
             android:exported="false"
             android:theme="@style/Theme.Lfg" />
 
+        <!-- The reading speed test: read as the tutorial is, with lines that come by themselves. -->
+        <activity
+            android:name=".ui.ReadingSpeedActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation"
+            android:exported="false"
+            android:theme="@style/Theme.Lfg" />
+
         <service
             android:name=".capture.LfgAccessibilityService"
             android:exported="true"

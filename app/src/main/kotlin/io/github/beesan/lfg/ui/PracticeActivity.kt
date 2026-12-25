@@ -155,27 +155,30 @@ class PracticeActivity : ComponentActivity() {
         /** The tutorial is on a screen now: on a two-screen handheld the app's pages, on the other, say to look there. */
         val showing: kotlinx.coroutines.flow.StateFlow<Boolean> = _showing
 
-        /**
-         * Opens the tutorial from one of the app's pages. On a two-screen handheld whose pages are on the
-         * second screen it opens on the first, where games are; the pages stay where they are.
-         */
-        fun start(from: android.app.Activity) {
-            val intent = Intent(from, PracticeActivity::class.java)
-            val here = from.display?.displayId ?: Display.DEFAULT_DISPLAY
-            if (here == Display.DEFAULT_DISPLAY) {
-                from.startActivity(intent)
-                return
-            }
-            try {
-                from.startActivity(
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
-                    android.app.ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle(),
-                )
-            } catch (_: Exception) {
-                // The first screen will not take it: it opens here, over the pages.
-                from.startActivity(Intent(from, PracticeActivity::class.java))
-            }
-        }
+        /** Opens the tutorial from one of the app's pages. */
+        fun start(from: android.app.Activity) = startOnGameScreen(from, PracticeActivity::class.java)
+    }
+}
+
+/**
+ * Opens a [page] that is read as a game is. On a two-screen handheld whose pages are on the second
+ * screen it opens on the first, where games are; the pages stay where they are.
+ */
+internal fun startOnGameScreen(from: android.app.Activity, page: Class<out android.app.Activity>) {
+    val intent = Intent(from, page)
+    val here = from.display?.displayId ?: Display.DEFAULT_DISPLAY
+    if (here == Display.DEFAULT_DISPLAY) {
+        from.startActivity(intent)
+        return
+    }
+    try {
+        from.startActivity(
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
+            android.app.ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle(),
+        )
+    } catch (_: Exception) {
+        // The first screen will not take it: it opens here, over the pages.
+        from.startActivity(Intent(from, page))
     }
 }
 
@@ -296,7 +299,7 @@ private fun Guide(step: Tutorial.Step, number: Int, of: Int, words: Pair<String,
 
 /** The scene behind the line: night, a wood, and the light the practice line once spoke of. Nothing in it reads as text. */
 @Composable
-private fun Sky() {
+internal fun Sky() {
     Canvas(Modifier.fillMaxSize()) {
         drawRect(Brush.verticalGradient(listOf(Color(0xFF0B1030), Color(0xFF1B2452), Color(0xFF0A1A1E))))
         val light = Offset(size.width * 0.72f, size.height * 0.42f)

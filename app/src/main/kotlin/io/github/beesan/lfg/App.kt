@@ -43,6 +43,8 @@ class App : Application() {
     val database by lazy { LfgDatabase.open(this) }
     val lines by lazy {
         LineStore(database, language = { settings.prefs.value.learning.tag }) { line ->
+            // The reading speed test's lines are nobody's reading: not counted, and not sent to be translated.
+            if (line.source == LineStore.SOURCE_PRACTICE) return@LineStore
             StatsWidgets.requestUpdate(this)
             // "Every line": each new line is translated as it is read, behind the reading. A menu label is not a line.
             val prefs = settings.prefs.value

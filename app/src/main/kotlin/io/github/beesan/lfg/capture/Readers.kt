@@ -105,7 +105,10 @@ class ReaderProbe(private val reader: TextReader) : ChangeProbe {
 class ScreenAiReader(private val engine: ScreenAi) : TextReader {
     override val name = "screenai"
     override suspend fun read(frame: Frame, textHeight: Int): List<TextLine> =
-        withContext(Dispatchers.Default) { engine.read(frame, textHeight) }
+        withContext(Dispatchers.Default) {
+            val from = System.nanoTime()
+            engine.read(frame, textHeight).also { if (Readers.firstReadMs == null) Readers.firstReadMs = (System.nanoTime() - from) / 1e6 }
+        }
 }
 
 /** The engines in use. With no reader the service takes no pictures. */
@@ -118,6 +121,15 @@ object Readers {
     var probe: ChangeProbe = PixelProbe()
         private set
 
+    /** How long ScreenAI took to open, its library loaded and all, and its first read since; null before. */
+    @Volatile
+    var openMs: Double? = null
+        private set
+
+    @Volatile
+    var firstReadMs: Double? = null
+        internal set
+
     private var vocr: Vocr? = null
     private var opened = ""
 
@@ -128,6 +140,7 @@ object Readers {
      */
     @Synchronized
     fun refresh(context: Context, models: ModelStore, language: Language = Language.JAPANESE) {
+        val from = System.nanoTime()
         val dir = models.screenAiDir()
         // The folder too: the files for another script arrive in a new one, and ScreenAI then starts afresh.
         val wanted = if (dir != null && ScreenAi.available()) "screenai:${dir.path}:${language.tag}" else ""
@@ -139,6 +152,8 @@ object Readers {
                 null
             }
             opened = if (reader != null) wanted else ""
+            openMs = if (reader != null) (System.nanoTime() - from) / 1e6 else null
+            firstReadMs = null
         }
         if (language.probe == Language.Probe.VOCR && vocr == null) vocr = Vocr.open(context)
         probe = probeFor(language, vocr?.let(::VocrProbe), reader)
