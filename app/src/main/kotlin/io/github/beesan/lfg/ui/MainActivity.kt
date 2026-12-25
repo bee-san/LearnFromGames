@@ -282,13 +282,15 @@ class MainActivity : ComponentActivity() {
 
             ClickSounds(prefs.buttonSounds) { Box(Modifier.fillMaxSize().background(Lfg.Bg).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
                 // The page ends above what was refused, which stays until it is answered: nothing of the page is under it.
-                // It makes room for the keyboard.
+                // Only on Home and Lines, and not beside the keyboard: on a small screen it would leave no room in
+                // Settings, where the note type is put right.
                 val cardsRefused by model.refusedCards.collectAsStateWithLifecycle()
                 val keyboard = WindowInsets.ime
                 val density = LocalDensity.current
                 val typing by remember(keyboard, density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
                 var refusedHeight by remember { mutableIntStateOf(0) }
-                val taken = if (cardsRefused.isEmpty() || typing) 0.dp else with(density) { refusedHeight.toDp() }
+                val showRefused = cardsRefused.isNotEmpty() && !typing && ((page == Page.HOME && !settingUp) || page == Page.LINES)
+                val taken = if (showRefused) with(density) { refusedHeight.toDp() } else 0.dp
                 val frame = Modifier.padding(bottom = taken).widthIn(max = 980.dp).padding(horizontal = 24.dp, vertical = 20.dp)
                 Box(frame) {
                     when {
@@ -785,7 +787,7 @@ class MainActivity : ComponentActivity() {
                         else -> Unit
                     }
                 }
-                if (!typing) {
+                if (showRefused) {
                     CardsRefused(
                         cardsRefused.map { it.term }, { model.retryCards(cardsRefused) }, { model.discardCards(cardsRefused) },
                         Modifier.align(Alignment.BottomCenter).onSizeChanged { refusedHeight = it.height }.padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
