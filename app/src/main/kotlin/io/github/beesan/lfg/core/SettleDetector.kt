@@ -200,6 +200,7 @@ class SettleDetector(private val stillMs: Long = 300, private val restlessMs: Lo
     companion object {
         private const val ENDS = "。．！？!?‼⁉⁈⁇"
         private const val CLOSES = "」』）)】\"”»"
+        private const val PAUSES = "…‥、，"
         private const val OPENS = "「『（(【"
 
         /**
@@ -242,9 +243,9 @@ class SettleDetector(private val stillMs: Long = 300, private val restlessMs: Lo
             return a.length + b.length - 2 * common(a, b) <= allowed
         }
 
-        /** Whether a row of [before], or all of it, has more letters after it in [now]: marks do not count, as a cursor that blinks at its end is one. */
+        /** Whether a row of [before], or all of it, has more after it in [now]: letters, or what ends a sentence. No other mark, as a cursor that blinks there is one. */
         fun grew(now: String, before: String): Boolean {
-            fun rows(text: String) = text.split('\n').map { it.filter(Char::isLetterOrDigit) }.filter { it.isNotEmpty() }
+            fun rows(text: String) = text.split('\n').map { row -> row.filter { it.isLetterOrDigit() || it in ENDS || it in CLOSES || it in PAUSES } }.filter { it.isNotEmpty() }
             val old = rows(before)
             val new = rows(now)
             fun more(a: String, b: String) = b.isNotEmpty() && a.length > b.length && a.startsWith(b)

@@ -160,7 +160,7 @@ class LookupPressTest {
     fun `a line caught half typed becomes the whole line`() {
         // The last letters of a line are within what is allowed for noise, on a long line more of them.
         val long = "夏休みになったら家族みんなで北海道へ旅行に行くつもりだと言っていたのに誰も覚えていなかった"
-        for (line in listOf(new, long)) for (ms in listOf(20L, 35L, 60L, 90L)) for (pressed in 4_700L..4_600 + line.length * ms step 10) {
+        for (line in listOf(new, long, "$new。", "$long……", "「$new」")) for (ms in listOf(20L, 35L, 60L, 90L)) for (pressed in 4_700L..4_600 + line.length * ms step 10) {
             val what = "$ms ms a character, pressed at $pressed"
             val game = Played(typed(4_500, ms, line))
             game.button(4_480)
@@ -283,10 +283,11 @@ class LookupPressTest {
     }
 
     @Test
-    fun `only letters after a row are more of it`() {
+    fun `only letters or an end after a row are more of it`() {
         assertTrue(SettleDetector.grew("ユイ\nそのとき彼女は", "ユイ\nそのとき彼女"))
         assertTrue(SettleDetector.grew("ユイ\nそのとき彼女は\nた", "ユイ\nそのとき彼女は"))
         assertFalse(SettleDetector.grew("ユイ\nそのとき彼女は▼", "ユイ\nそのとき彼女は"))
+        assertTrue(SettleDetector.grew("ユイ\nそのとき彼女は。", "ユイ\nそのとき彼女は"))
         assertFalse(SettleDetector.grew("ユイ\nそのとき彼女", "ユイ\nそのとき彼女は"))
         assertFalse(SettleDetector.grew("ユイ\nでも、近づいたら", "ユイ\nそのとき彼女は"))
         assertFalse(SettleDetector.grew("そのとき", ""))
