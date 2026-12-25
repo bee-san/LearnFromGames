@@ -6,6 +6,7 @@ import android.util.Log
 import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.capture.SoundCapture
 import io.github.beesan.lfg.capture.VoiceFinder
+import io.github.beesan.lfg.core.Loudness
 import io.github.beesan.lfg.core.Wav
 import io.github.beesan.lfg.data.Card
 import io.github.beesan.lfg.data.LfgDatabase
@@ -100,7 +101,7 @@ class MediaAttacher(
             }
             val name = "lfg_${pending.card.createdAt}"
             val file = File(mediaDir(), "$name.m4a")
-            if (SoundCapture.encode(samples, file)) attach(pending.card, pending.target, file, name)
+            if (SoundCapture.encode(Loudness.even(samples, SoundCapture.SAMPLE_RATE), file)) attach(pending.card, pending.target, file, name)
         } catch (e: Exception) {
             Log.w(TAG, "sentence audio failed", e)
         }
