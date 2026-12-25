@@ -271,6 +271,9 @@ fun HelpScreen(
     onCheck: () -> Unit,
     /** The button beside a newer LFG: fetch it, install it, or open it in the browser. */
     onUpdate: () -> Unit,
+    /** Opens the reading speed test ([ReadingSpeedActivity]), which is in Japanese. */
+    onSpeed: () -> Unit,
+    japanese: Boolean,
     /** Shizuku, for the two grants it gives once ([ShizukuGrants]). */
     shizuku: ShizukuGrants.State = ShizukuGrants.State.ABSENT,
     shizukuBusy: Boolean = false,
@@ -310,6 +313,10 @@ fun HelpScreen(
         Card("Diagnostics", "No keys, none of the text LFG read") {
             LfgButton("Copy", onCopy, primary = true, enabled = report != null)
             LfgButton("Share…", onShare, enabled = report != null)
+        }
+        // The lines it puts up are Japanese.
+        Card("Reading speed", if (japanese) "Times how fast LFG reads, in about 2 minutes" else "Only for Japanese so far") {
+            LfgButton("Start test", onSpeed, enabled = japanese)
         }
     }
     Hint("Send it with what happened: github.com/bee-san/LearnFromGames/issues")

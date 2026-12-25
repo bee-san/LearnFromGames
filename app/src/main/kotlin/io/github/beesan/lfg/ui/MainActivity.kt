@@ -657,7 +657,9 @@ class MainActivity : ComponentActivity() {
                         }
                         page == Page.HELP -> {
                             val report by model.diagnostics.collectAsStateWithLifecycle()
-                            LaunchedEffect(Unit) { model.gatherDiagnostics() }
+                            // Gathered again when a reading speed test ends, which may be on the other screen.
+                            val speed by io.github.beesan.lfg.capture.ReadingSpeed.last.collectAsStateWithLifecycle()
+                            LaunchedEffect(speed) { model.gatherDiagnostics() }
                             HelpScreen(
                                 report, onCopy = { report?.let(::copyReport) }, onShare = { report?.let(::shareReport) }, onBack = ::back,
                                 version = remember { Updates.installed(applicationContext) },
@@ -668,6 +670,8 @@ class MainActivity : ComponentActivity() {
                                 onGetUpdates = { on -> model.updatePrefs { it.copy(updateApp = on) } },
                                 onCheck = checkForUpdate,
                                 onUpdate = takeUpdate,
+                                onSpeed = { ReadingSpeedActivity.start(this@MainActivity) },
+                                japanese = prefs.learning.japanese,
                                 shizuku = model.shizuku.collectAsStateWithLifecycle().value,
                                 shizukuBusy = model.shizukuBusy.collectAsStateWithLifecycle().value,
                                 shizukuError = model.shizukuError.collectAsStateWithLifecycle().value,

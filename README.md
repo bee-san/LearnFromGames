@@ -215,8 +215,9 @@ Not yet run on the emulator or the Thor, only checked by unit tests: links in a 
   bottom screen, AYN firmware and quickly changing overlay windows, AnkiDroid
   answering after a cold start there, and what background reading costs in
   battery and heat. The emulator answered the others (see below).
-- No speed figures for ScreenAI on a handheld: the OCR bench below
-  ran on the x86_64 emulator.
+- How long it takes from text appearing to a word that can be looked up has not
+  been measured on a handheld. Settings › Help and diagnostics › Reading speed
+  measures it, step by step; it has run on the emulator.
 - The dialogue box has run on the Android 13 emulator with the stand-in game:
   not on a handheld, and not on a real game. The box LFG offers the first
   time a game is read, where its first lines were, is not yet tried on a real
@@ -252,7 +253,19 @@ screen is looked at half as often; the screenshot is copied off the main
 thread; and the card's picture is written behind the reading instead of in
 front of it. What is left, per look: copying the screenshot out of graphics
 memory (40 ms here), the probe on a changing screen (90 ms), and a full
-reading per new line (320 ms with ScreenAI).
+reading per new line.
+
+A reading is much shorter than it was then:
+
+| One reading by ScreenAI | Time | Measured on |
+| --- | --- | --- |
+| The rows around the text (25 November 2026) | 43 ms | AYN Thor |
+| The same, with text looked for at its own size (27 November 2026) | 36 ms, where it took 107 | x86_64 emulator, median of the 931 screens below |
+
+The second has not been timed on the Thor. Most of the wait for a line is not the
+reading but LFG looking about every 0.4 s and waiting for the text to hold still.
+Settings › Help and diagnostics › Reading speed times all of it on the device it
+runs on.
 
 A second round, on the debug build with its native code now optimised as in a
 release (it was built at -O0, which made VOCR and libwebp several times slower
@@ -311,7 +324,7 @@ x86_64 emulator, 931 screens:
 
 | Reader | Character errors | Lines exactly right | Time per screen (median) |
 | --- | --- | --- | --- |
-| ScreenAI (the reader) | 3.6% | 88% | 240–500 ms |
+| ScreenAI (the reader) | 3.6% | 88% | 36 ms, read as the app does: around the text VOCR found (27 November 2026) |
 | VOCR (the change probe) | 4.4% | 86% | 100 ms |
 
 VOCR6 was fine-tuned on these games; on the two held out from it, it misses

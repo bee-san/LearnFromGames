@@ -280,6 +280,7 @@ class ReadingPipeline(
         val moved = ours != watchOurs
         val again = !moved && hash != 0L && hash == watchHash
         if (again) {
+            ReadingSpeed.recorder?.saw(watchLast.orEmpty())
             // The same picture again: the text on it has held still. After the look ours moved at, the first such
             // picture only shows that look was not taken as they moved, and the next one is waited for.
             if (watchMoved) {
@@ -349,6 +350,7 @@ class ReadingPipeline(
         if (!picture.pixelsInto(pixels)) return false
         val look = Perf.measure("watch") { probe().look(withoutOurs()) }
         val now = telling(look, story, dx, dy, choices)
+        ReadingSpeed.recorder?.saw(now)
         watchLastFound = look.found
         watchHash = hash
         val changed = watchChanged(now)
@@ -383,12 +385,16 @@ class ReadingPipeline(
     /** Set by [forget] on the main thread; what it clears is cleared on the reading's own, at its next look. */
     @Volatile private var forgetting = false
 
+    /** The game whose kept lines are forgotten with it, by id: their rows have been deleted. */
+    @Volatile private var forgetGame: String? = null
+
     /**
      * Forget what was on screen, so the next settled frame is read even if it is the same text. Called on the main
      * thread while a look may be under way on another: the state is only cleared by that thread ([forgetNow]), and a
-     * look under way when it is called publishes nothing.
+     * look under way when it is called publishes nothing. [game]: the id of one to remember nothing of at all.
      */
-    fun forget() {
+    fun forget(game: String? = null) {
+        if (game != null) forgetGame = game
         forgetting = true
         _latest.value = null
     }
@@ -404,6 +410,8 @@ class ReadingPipeline(
         _latest.value = null
         // The lines may have been changed meanwhile, in the app's own screens.
         kept.values.forEach { it.recent = null }
+        forgetGame?.let { kept.remove(it) }
+        forgetGame = null
     }
 
     /**
@@ -463,6 +471,7 @@ class ReadingPipeline(
         val fingerprint = if (hash != 0L) hash else picture.bitmap()?.let { Perf.measure("same?") { Pixels.rowsHash(it, 4) } } ?: return false
         val still = unchanged(fingerprint)
         val known = lastSignature
+        if (still && known != null) ReadingSpeed.recorder?.saw(known)
         // The same picture has the same text: only the clock has moved. Nothing is copied or probed
         // unless that text has now been still long enough to read.
         if (still && known != null && !detector.offer(known, nowMs)) return true
@@ -498,6 +507,7 @@ class ReadingPipeline(
             Perf.measure("ring") { FrameRing.offer(whole, nowMs) }
             val look = Perf.measure("probe") { probe().look(frame) }
             val signature = look.signature
+            ReadingSpeed.recorder?.saw(signature)
             lastSignature = signature
             previousFound = lastFound
             lastFound = look.found
@@ -518,6 +528,7 @@ class ReadingPipeline(
             readMissed(engine, game, displayId, width, height, offsetX, offsetY, covered, cut, areas, ours)
             if (!settled) return false
         }
+        ReadingSpeed.recorder?.settled()
         // How long the settled text waited to be read: since it last changed, or since it began for text that never held still.
         if (detector.restless) Perf.add("settle.restless", (nowMs - detector.changeStartedMs) * 1_000_000)
         else Perf.add("settle.still", (nowMs - detector.stillSinceMs) * 1_000_000)
@@ -583,7 +594,10 @@ class ReadingPipeline(
         engine: TextReader, frame: Frame, found: List<Box>?, bitmap: Bitmap, game: Game, displayId: Int, nowMs: Long, appearedNow: Long,
         offsetX: Int, offsetY: Int, covered: List<Box>, cut: Cut?, areas: List<Box>, ours: List<Box>, recheck: Boolean, publish: Boolean,
     ) {
-        val allRows = cleaned(Perf.measure("read") { readRows(engine, frame, found) })
+        if (publish) ReadingSpeed.recorder?.readFrom()
+        val read = Perf.measure("read") { readRows(engine, frame, found) }
+        if (publish) ReadingSpeed.recorder?.readTo()
+        val allRows = cleaned(read)
             // A kana read as its lookalike put right by the dictionary (KanaRepair).
             .let { rows -> if (japanese()) Perf.measure("repair") { rows.map { KanaRepair.line(it, matchLength) } } else rows }
             .map { it.moved(offsetX + (cut?.box?.left ?: 0), offsetY + (cut?.box?.top ?: 0)) }
@@ -635,10 +649,11 @@ class ReadingPipeline(
             pieces.zip(sorted.parts).map { (piece, parts) -> (parts.singleOrNull() as? Part.Same)?.let { byId[it.id]?.lineText } ?: piece.text },
         )
         // A screen with new text in a game, never an ordinary app's, is kept for the reader's training when asked.
-        val dialogue = dialogueDir()?.takeIf { !game.app && sorted.parts.any { parts -> parts.any { it !is Part.Same } } }
+        val dialogue = dialogueDir()?.takeIf { !game.app && !ReadingSpeed.tests(game) && sorted.parts.any { parts -> parts.any { it !is Part.Same } } }
             ?.let { dir -> Dialogue(dir, DialogueSamples.labels(game.title, engine.name, pieces, offsetX, offsetY, nowMs)) }
         // The frame is taken before any mark is drawn on the game, so it is the card's picture as is.
         val framePath = Perf.measure("save.picture") { saveFrame(bitmap, dialogue) }
+        if (framePath != null && ReadingSpeed.tests(game)) ReadingSpeed.recorder?.picture(framePath)
         val fresh = ArrayList<Pair<GameLine, Box>>()
         // Interface text found on this reading: a label that stayed, or one come back again.
         val newly = if (telling) found.filterTo(LinkedHashSet()) { it !in interfaceKnown } else LinkedHashSet()
@@ -680,7 +695,8 @@ class ReadingPipeline(
                                 .also { if (it) newly += line.text }
                         )
                     (if (isInterface) memory.menus[line.text] else null) ?: store.saveLine(
-                        game = game, text = line.text, source = LineStore.SOURCE_OCR, engine = engine.name,
+                        game = game, text = line.text, engine = engine.name,
+                        source = if (ReadingSpeed.tests(game)) LineStore.SOURCE_PRACTICE else LineStore.SOURCE_OCR,
                         screenshotPath = framePath, displayId = displayId, box = line.box, nowMs = nowMs, interfaceText = isInterface,
                     ).also {
                         fresh += it to line.box
@@ -731,7 +747,11 @@ class ReadingPipeline(
         memory.rows.keys.retainAll(named)
         memory.appeared.keys.retainAll(named)
         Perf.measure("save.crops") { saveCrops(bitmap, fresh, offsetX, offsetY) }
-        if (publish && !forgetting) _latest.value = Reading(game, displayId, lines, saved, framePath, nowMs, appeared, choices)
+        if (publish && !forgetting) {
+            // Told first: the main thread may have put the words in place before this one gets to say so.
+            ReadingSpeed.recorder?.published(lines.joinToString("\n") { it.text })
+            _latest.value = Reading(game, displayId, lines, saved, framePath, nowMs, appeared, choices)
+        }
     }
 
     /**

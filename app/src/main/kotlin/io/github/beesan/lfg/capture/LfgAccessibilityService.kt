@@ -363,7 +363,9 @@ class LfgAccessibilityService : AccessibilityService() {
                 app.settings.prefs.map { Triple(it.furigana, it.knownWords, it.knownAllAnki to it.learning) }.distinctUntilChanged(),
                 combine(app.anki.added, app.knownWords.changed) { card, list -> card to list },
             ) { lines, (furigana, known, _), _ -> Triple(lines, furigana, known) }.collectLatest { (lines, furigana, known) ->
-                overlays.onTextMarks(if (furigana || known) textMarks(lines, furigana, known) else emptyList())
+                val marks = if (furigana || known) textMarks(lines, furigana, known) else emptyList()
+                overlays.onTextMarks(marks)
+                if (marks.isNotEmpty()) ReadingSpeed.recorder?.marked()
             }
         }
         scope.launch { app.dictionaries.state.collect { styles = app.dictionaries.styles() } }
@@ -387,6 +389,8 @@ class LfgAccessibilityService : AccessibilityService() {
         scope.launch(Dispatchers.IO) {
             app.cards.waiting.flush()
             clearOldPictures()
+            // What is left of a reading speed test the app was closed in the middle of.
+            if (ReadingSpeed.recorder == null) ReadingSpeed.clear(app)
         }
         // Whatever the settings ask for and the device has, as soon as it changes.
         scope.launch {
@@ -438,6 +442,7 @@ class LfgAccessibilityService : AccessibilityService() {
             var wasLookup = false
             controller.state.collect { state ->
                 overlays.onState(state)
+                ReadingSpeed.recorder?.placed(state.lines.joinToString("\n") { it.text })
                 // What the tutorial watches for, while its screen is the game in front.
                 if (practiceDisplay != Display.INVALID_DISPLAY) {
                     _practice.update { seen ->
@@ -587,6 +592,8 @@ class LfgAccessibilityService : AccessibilityService() {
     override fun onKeyEvent(event: KeyEvent): Boolean {
         // Set-up is asking which buttons the shortcut should be: every press is its answer, and none is the shortcut.
         if (choosingShortcut || GameWelcomeActivity.showing) return false
+        // Lookup opened in the middle of the reading speed test would be timed with it.
+        if (ReadingSpeed.recorder != null && practiceDisplay != Display.INVALID_DISPLAY) return false
         // A button for the game, over a box or screen of it read once: the game goes on, so what was read is gone.
         if (event.action == KeyEvent.ACTION_DOWN && KeyEvent.isGamepadButton(event.keyCode) && askedOverGame() &&
             !controller.state.value.controllerMode && !overlays.wheelUp && event.keyCode !in shortcutKeys().toList()
@@ -703,6 +710,7 @@ class LfgAccessibilityService : AccessibilityService() {
         while (scope.isActive) {
             // A screen that has not changed for a while, or has gone on with no text in it, is looked at half
             // as often, until it does or has.
+            ReadingSpeed.recorder?.resting = stillLooks >= RESTING_AFTER
             delay(if (stillLooks >= RESTING_AFTER) INTERVAL_MS * 2 else INTERVAL_MS)
             // Whatever became of the clean picture, the mark and the entry are not kept away for long.
             if (asideSince != 0L && SystemClock.uptimeMillis() - asideSince > ASIDE_MS) endAside()
@@ -778,7 +786,7 @@ class LfgAccessibilityService : AccessibilityService() {
                 // The game went behind something else, or came back: the overlays follow at once.
                 val reading = pipeline.latest.value
                 // The tutorial's screen has just opened: whatever was read before, its line is read now.
-                if (now != null && now.game.packageName == packageName) pipeline.forget()
+                if (now != null && now.game.packageName == packageName) pipeline.forget(now.game.id.takeIf { ReadingSpeed.tests(now.game) })
                 if (now == null) controller.clear()
                 // A game has come to the front: its sound or smooth animation needs screen capture consent once a session.
                 // Not the tutorial's screen, which makes none.
@@ -814,6 +822,7 @@ class LfgAccessibilityService : AccessibilityService() {
                 overlays.drawnOn(now.displayId).isEmpty()
             if (quiet) {
                 Perf.add("quiet", 0)
+                ReadingSpeed.recorder?.quiet()
                 stillLooks++
                 continue
             }
@@ -828,8 +837,13 @@ class LfgAccessibilityService : AccessibilityService() {
             val whole = window == null
             // No picture of the whole screen is any use while a box is being drawn on it, or the wheel is over it.
             if (whole && overlays.covering) continue
-            val frame = window ?: uncopiedShot(null, now.displayId) ?: continue
+            val frame = window ?: uncopiedShot(null, now.displayId)
+            if (frame == null) {
+                ReadingSpeed.recorder?.refused()
+                continue
+            }
             Perf.add("shot", System.nanoTime() - shotAt)
+            ReadingSpeed.recorder?.look()
             // Where this game's dialogue is, if the player has drawn it, and any box read beside it: only those are read.
             val areas = readingAreas(now.game, now.displayId)
             val choiceBox = choiceAreas(now.game, now.displayId)

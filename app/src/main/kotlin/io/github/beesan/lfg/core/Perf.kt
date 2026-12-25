@@ -15,6 +15,29 @@ object Perf {
 
     val steps = LinkedHashMap<String, Step>()
 
+    /** Every time a step took, not only its mean and worst: kept while the reading speed test runs. */
+    class Samples {
+        private val times = HashMap<String, ArrayList<Long>>()
+
+        @Synchronized
+        fun add(name: String, ns: Long) {
+            val of = times.getOrPut(name) { ArrayList() }
+            if (of.size < MOST) of += ns
+        }
+
+        /** The step's times in milliseconds, or null when it did not run. */
+        @Synchronized
+        fun spread(name: String): Spread? = Spread.of(times[name].orEmpty().map { it / 1e6 })
+
+        private companion object {
+            const val MOST = 5_000
+        }
+    }
+
+    /** Where every time goes as well, or null, as it is but for the reading speed test. */
+    @Volatile
+    var samples: Samples? = null
+
     inline fun <T> measure(name: String, block: () -> T): T {
         val start = System.nanoTime()
         try {
@@ -24,11 +47,14 @@ object Perf {
         }
     }
 
-    fun add(name: String, ns: Long) = synchronized(steps) {
-        val step = steps.getOrPut(name) { Step() }
-        step.count++
-        step.totalNs += ns
-        if (ns > step.maxNs) step.maxNs = ns
+    fun add(name: String, ns: Long) {
+        synchronized(steps) {
+            val step = steps.getOrPut(name) { Step() }
+            step.count++
+            step.totalNs += ns
+            if (ns > step.maxNs) step.maxNs = ns
+        }
+        samples?.add(name, ns)
     }
 
     /** "probe 120x 24.1ms (max 40.2) | read 6x 118.0ms (max 131.5) | …", and the counts start again. */

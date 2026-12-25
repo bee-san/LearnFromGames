@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Process
 import android.provider.Settings as AndroidSettings
 import io.github.beesan.lfg.capture.Readers
+import io.github.beesan.lfg.capture.ReadingSpeed
 import io.github.beesan.lfg.capture.VocrProbe
 import io.github.beesan.lfg.dict.DictState
 import io.github.beesan.lfg.ocr.ModelState
@@ -46,7 +47,11 @@ object Diagnostics {
                 is ModelState.Failed -> "failed: ${s.reason}"
             }
         })
-        line("Reader open", Readers.reader?.name ?: "none")
+        line(
+            "Reader open",
+            (Readers.reader?.name ?: "none") + Readers.openMs?.let { ", took %.0f ms".format(Locale.ROOT, it) }.orEmpty() +
+                Readers.firstReadMs?.let { ", first read %.0f ms".format(Locale.ROOT, it) }.orEmpty(),
+        )
         line("Language", prefs.language.ifEmpty { "not chosen" })
         line("Change probe", when (Readers.probe) {
             is VocrProbe -> "VOCR"
@@ -75,6 +80,7 @@ object Diagnostics {
                 "text recognition ${mb(usage.reader)}, database ${mb(usage.database)}",
         )
         line("Free space", "${mb(app.filesDir.usableSpace)} MB")
+        ReadingSpeed.lastText(app)?.let { append("\nReading speed test:\n").append(it) }
         append("\nRecent log (this app only):\n")
         append(log())
     }

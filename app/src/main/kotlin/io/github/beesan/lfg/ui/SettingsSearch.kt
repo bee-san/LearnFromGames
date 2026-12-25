@@ -208,6 +208,7 @@ object SettingsIndex {
             setting("Version", "Your installed version of LFG, and a check for newer ones", "update upgrade new version release check now install about")
             setting("Copy", "Copies the report to paste with what happened", "bug log clipboard")
             setting("Share…", "Sends the report with another app", "bug log send")
+            setting("Reading speed", "Times how long LFG takes to read a line, in about 2 minutes", "test benchmark slow lag delay latency ocr performance")
             setting("Shizuku", "Keeps reading on, and skips the screen recording question", "adb root sui permission accessibility restricted settings record")
         },
         page(Page.GOALS, "Reading goals", "How much to read, and how many cards to make, each day", "daily goal target streak") {
