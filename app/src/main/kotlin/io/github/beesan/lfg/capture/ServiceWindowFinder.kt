@@ -13,6 +13,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.Perf
+import io.github.beesan.lfg.core.ScreenshotLimit
 import io.github.beesan.lfg.data.Game
 import io.github.beesan.lfg.games.Covers
 import io.github.beesan.lfg.games.Hosts
@@ -22,30 +23,52 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
-/** The game's own window ([windowId], from Android 14) or a whole screen ([displayId]), not yet copied. */
-internal suspend fun LfgAccessibilityService.uncopiedShot(windowId: Int?, displayId: Int?): LfgAccessibilityService.Uncopied? = suspendCancellableCoroutine { continuation ->
-    val callback = object : AccessibilityService.TakeScreenshotCallback {
-        override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
-            val shot = Uncopied(result, Perf.measure("shot.hash") { thumbnails.hash(result.hardwareBuffer, result.colorSpace) })
-            if (continuation.isActive) continuation.resume(shot) else shot.close()
-        }
+/**
+ * A picture of a window ([windowId], from Android 14) or of a whole screen ([displayId]) as [take] makes it, or null and
+ * the reason Android gave for none. Every picture the service takes is asked for here, so that [ScreenshotLimit] knows
+ * of it. Called on the main thread; [take] runs on the shots thread, and [drop] is given what came too late to be used.
+ */
+private suspend fun <T : Any> LfgAccessibilityService.screenshot(
+    windowId: Int?, displayId: Int?, drop: (T) -> Unit, take: (AccessibilityService.ScreenshotResult) -> T?,
+): Pair<T?, Int?> {
+    val taken = suspendCancellableCoroutine<Pair<T?, Int?>> { continuation ->
+        val callback = object : AccessibilityService.TakeScreenshotCallback {
+            override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                val picture = take(result)
+                if (continuation.isActive) continuation.resume(picture to null) else picture?.let(drop)
+            }
 
-        override fun onFailure(errorCode: Int) {
-            if (continuation.isActive) continuation.resume(null)
+            override fun onFailure(errorCode: Int) {
+                if (continuation.isActive) continuation.resume(null to errorCode)
+            }
+        }
+        try {
+            if (windowId == null) {
+                takeScreenshot(displayId!!, shots, callback)
+                screenshotLimit.asked(SystemClock.uptimeMillis())
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                takeScreenshotOfWindow(windowId, shots, callback)
+                screenshotLimit.asked(SystemClock.uptimeMillis())
+            } else {
+                continuation.resume(null to null)
+            }
+        } catch (e: Exception) {
+            Log.w(LfgAccessibilityService.TAG, "taking a screenshot threw", e)
+            if (continuation.isActive) continuation.resume(null to null)
         }
     }
-    try {
-        if (windowId != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) takeScreenshotOfWindow(windowId, shots, callback)
-            else continuation.resume(null)
-        } else {
-            takeScreenshot(displayId!!, shots, callback)
-        }
-    } catch (e: Exception) {
-        Log.w(LfgAccessibilityService.TAG, "taking a screenshot threw", e)
-        if (continuation.isActive) continuation.resume(null)
+    if (taken.second == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
+        screenshotLimit.refused(SystemClock.uptimeMillis())
+        Perf.add("shot.refused", 0)
     }
+    return taken
 }
+
+/** The game's own window ([windowId], from Android 14) or a whole screen ([displayId]), not yet copied. */
+internal suspend fun LfgAccessibilityService.uncopiedShot(windowId: Int?, displayId: Int?): LfgAccessibilityService.Uncopied? =
+    screenshot(windowId, displayId, drop = { it.close() }) { result ->
+        Uncopied(result, Perf.measure("shot.hash") { thumbnails.hash(result.hardwareBuffer, result.colorSpace) })
+    }.first
 
 /**
  * The game in front: the topmost app window, on any screen, that is not
@@ -289,45 +312,12 @@ internal fun LfgAccessibilityService.copyOut(result: AccessibilityService.Screen
 }
 
 /** A software copy of a screen, or null when Android refuses (it allows about three a second). */
-internal suspend fun LfgAccessibilityService.displayScreenshot(displayId: Int): Bitmap? = suspendCancellableCoroutine { continuation ->
-    try {
-        takeScreenshot(displayId, shots, object : AccessibilityService.TakeScreenshotCallback {
-            override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
-                val bitmap = copy(result)
-                if (continuation.isActive) continuation.resume(bitmap) else bitmap?.recycle()
-            }
-
-            override fun onFailure(errorCode: Int) {
-                if (continuation.isActive) continuation.resume(null)
-            }
-        })
-    } catch (e: Exception) {
-        Log.w(LfgAccessibilityService.TAG, "takeScreenshot threw", e)
-        if (continuation.isActive) continuation.resume(null)
-    }
-}
+internal suspend fun LfgAccessibilityService.displayScreenshot(displayId: Int): Bitmap? =
+    screenshot(null, displayId, drop = { it.recycle() }) { copy(it) }.first
 
 /** Android 14's picture of one window, or the reason it gave for none. */
-internal suspend fun LfgAccessibilityService.windowShot(windowId: Int): Pair<Bitmap?, Int?> {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null to null
-    return suspendCancellableCoroutine { continuation ->
-        try {
-            takeScreenshotOfWindow(windowId, shots, object : AccessibilityService.TakeScreenshotCallback {
-                override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
-                    val bitmap = copy(result)
-                    if (continuation.isActive) continuation.resume(bitmap to null) else bitmap?.recycle()
-                }
-
-                override fun onFailure(errorCode: Int) {
-                    if (continuation.isActive) continuation.resume(null to errorCode)
-                }
-            })
-        } catch (e: Exception) {
-            Log.w(LfgAccessibilityService.TAG, "takeScreenshotOfWindow threw", e)
-            if (continuation.isActive) continuation.resume(null to null)
-        }
-    }
-}
+internal suspend fun LfgAccessibilityService.windowShot(windowId: Int): Pair<Bitmap?, Int?> =
+    screenshot(windowId, null, drop = { it.recycle() }) { copy(it) }
 
 /** Old screens go (data/PictureKeeper.kt); the lines they came from never do. */
 internal suspend fun LfgAccessibilityService.clearOldPictures() {
