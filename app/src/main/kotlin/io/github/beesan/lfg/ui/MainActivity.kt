@@ -771,6 +771,8 @@ class MainActivity : ComponentActivity() {
                         else -> Unit
                     }
                 }
+                val cardsSent by model.app.cards.sent.collectAsStateWithLifecycle()
+                CardsSent(cardsSent, model.app.cards::sentSeen, Modifier.align(Alignment.BottomCenter).padding(24.dp))
             } }
         }
     }
