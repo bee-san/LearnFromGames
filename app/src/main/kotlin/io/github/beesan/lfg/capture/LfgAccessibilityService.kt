@@ -23,6 +23,7 @@ import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.GameArrivals
 import io.github.beesan.lfg.core.GameStats
 import io.github.beesan.lfg.core.GameWelcome
+import io.github.beesan.lfg.core.LookupPress
 import io.github.beesan.lfg.core.Perf
 import io.github.beesan.lfg.core.ReadingStats
 import io.github.beesan.lfg.core.ShortcutHold
@@ -51,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +68,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.ZoneId
@@ -133,6 +136,14 @@ class LfgAccessibilityService : AccessibilityService() {
 
     internal val shortcutHold = ShortcutHold { app.settings.prefs.value.wheelHoldMs.toLong() }
     internal var holdJob: Job? = null
+
+    /** Whether a press of the shortcut opens lookup at once or waits for the screen to be read; the game it was made over, and its time running out. */
+    internal val lookupPress = LookupPress()
+    internal var pressedOver: String? = null
+    internal var pressRunsOut: Job? = null
+
+    /** The next look is wanted now, not when the pause between looks is over. */
+    internal val lookNow = Channel<Unit>(Channel.CONFLATED)
 
     /** Games whose reading is paused from the wheel, until the tile is picked again or the service starts anew. */
     internal val paused = HashSet<String>()
@@ -422,6 +433,8 @@ class LfgAccessibilityService : AccessibilityService() {
                     // The clean picture the mark and the entry stood aside for has been read: for nothing, if it says the same.
                     endAside(read = !reading.sameStory(asideFrom) || reading.choices != asideFrom?.choices)
                 }
+                if (!reading.sameStory(shownReading)) lookupPress.read(pictureAt)
+                shownReading = reading
                 overlays.onScreen(reading.displayId, true, front != null)
                 // The route guide watches for its choice in what was read, and for the menu to go.
                 overlays.screen(reading.displayId)?.let {
@@ -436,6 +449,7 @@ class LfgAccessibilityService : AccessibilityService() {
                     boxSaid?.let { toast(it, avoid = boxSaidOf) }
                     boxSaid = null
                 }
+                openIfRead()
             }
         }
         scope.launch {
@@ -616,6 +630,7 @@ class LfgAccessibilityService : AccessibilityService() {
             } else if (event.keyCode != first && event.keyCode != second && event.repeatCount == 0) {
                 // A button meant for the game: the word looked up by touch is done with. Not one pointing the wheel.
                 val state = controller.state.value
+                if (!state.controllerMode && !overlays.wheelUp) lookupPress.button(SystemClock.uptimeMillis())
                 if (!state.controllerMode && state.selected && !overlays.wheelUp) controller.clear()
             }
         } else if (event.action == KeyEvent.ACTION_UP) {
@@ -681,6 +696,9 @@ class LfgAccessibilityService : AccessibilityService() {
     /** The reading shown when they last stood aside. */
     private var asideFrom: Reading? = null
 
+    /** They stand aside for a press of the shortcut, not because the text was seen to change. */
+    private var asideForPress = false
+
     /** How long after standing aside for nothing they do not again. */
     private var asideWait = ASIDE_AGAIN_MS
 
@@ -690,9 +708,55 @@ class LfgAccessibilityService : AccessibilityService() {
     /** [read]: a clean picture was read and gave new text. */
     private fun endAside(read: Boolean = false) {
         if (asideSince == 0L) return
-        asideForNothing = if (read) 0L else SystemClock.uptimeMillis()
+        // A press that found the same text says nothing of how well changes are seen.
+        if (read) asideForNothing = 0L else if (!asideForPress) asideForNothing = SystemClock.uptimeMillis()
+        asideForPress = false
         asideSince = 0L
         overlays.aside = false
+    }
+
+    /** When the last picture was asked for (uptime). */
+    private var pictureAt = 0L
+
+    /** The reading whose lines [controller] has. */
+    internal var shownReading: Reading? = null
+
+    /**
+     * The pause between two looks: [ms], but no longer than it takes a press of the shortcut to come. The look for one
+     * is as soon as Android gives a picture, and that picture has nothing of ours on it. [turnAt]: when the last look
+     * began, whether or not it came to a picture.
+     */
+    private suspend fun untilNextLook(ms: Long, turnAt: Long) {
+        if (!lookupPress.waiting && withTimeoutOrNull(ms) { lookNow.receive() } == null) return
+        val display = front?.displayId
+        // Before Android 14 a picture is of the whole screen: furigana, marks and the guide's outline go from it first.
+        val whole = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        if (lookupPress.waiting && whole && asideSince == 0L && display != null && overlays.drawnOn(display).isNotEmpty()) {
+            asideSince = SystemClock.uptimeMillis()
+            asideFrom = pipeline.latest.value
+            asideForPress = true
+            overlays.aside = true
+        }
+        val soonest = maxOf(
+            pictureAt + SHOT_GAP_MS,
+            if (turnAt >= lookupPress.sinceMs) turnAt + SHOT_GAP_MS else 0L,
+            if (whole) overlays.oursGoneAt + OURS_GONE_MS else 0L,
+        )
+        delay(soonest - SystemClock.uptimeMillis())
+    }
+
+    /**
+     * A look is over: its picture was taken at [takenAt], shows text not read yet when [unread], and is the [same] as
+     * the one before when nothing had changed.
+     */
+    private fun looked(takenAt: Long, unread: Boolean, same: Boolean) {
+        lookupPress.looked(takenAt, unread, same)
+        openIfRead()
+    }
+
+    /** Ours, off the screen for the picture a press of the shortcut waited for, come back. */
+    internal fun endPressAside() {
+        if (asideForPress) endAside()
     }
 
     private suspend fun captureLoop() {
@@ -704,14 +768,15 @@ class LfgAccessibilityService : AccessibilityService() {
         var stillLooks = 0
         var welcomeAsked: Pair<String, Long>? = null
         var noGameSince = 0L
-        // When the last picture was taken (uptime), and whether it was read as the game's screen as it is.
-        var pictureAt = 0L
+        // Whether the last picture was read as the game's screen as it is.
         var pictureRead = false
+        var turnAt = 0L
         while (scope.isActive) {
             // A screen that has not changed for a while, or has gone on with no text in it, is looked at half
             // as often, until it does or has.
             ReadingSpeed.recorder?.resting = stillLooks >= RESTING_AFTER
-            delay(if (stillLooks >= RESTING_AFTER) INTERVAL_MS * 2 else INTERVAL_MS)
+            untilNextLook(if (stillLooks >= RESTING_AFTER) INTERVAL_MS * 2 else INTERVAL_MS, turnAt)
+            turnAt = SystemClock.uptimeMillis()
             // Whatever became of the clean picture, the mark and the entry are not kept away for long.
             if (asideSince != 0L && SystemClock.uptimeMillis() - asideSince > ASIDE_MS) endAside()
             if (++ticks % PERF_EVERY == 0) Perf.report().takeIf { it.isNotEmpty() }?.let { Log.i("LfgPerf", it) }
@@ -729,6 +794,8 @@ class LfgAccessibilityService : AccessibilityService() {
             // changes hands, must not hand the buttons back to it mid-press: it takes a few in a row.
             if (now == null && front != null && controller.state.value.controllerMode && ++missed < LOST_LOOKS) continue
             missed = 0
+            // The game the shortcut was pressed over has gone.
+            if (lookupPress.waiting && now?.game?.id != pressedOver) endPress()
             val uptime = SystemClock.uptimeMillis()
             if (now == null) {
                 if (!GameWelcomeActivity.showing) {
@@ -824,6 +891,7 @@ class LfgAccessibilityService : AccessibilityService() {
                 Perf.add("quiet", 0)
                 ReadingSpeed.recorder?.quiet()
                 stillLooks++
+                looked(SystemClock.uptimeMillis(), pipeline.unread, same = true)
                 continue
             }
             pictureRead = false
@@ -882,6 +950,7 @@ class LfgAccessibilityService : AccessibilityService() {
                         // It has held still already: read on the first clean picture.
                         pipeline.readNext()
                     }
+                    if (!lately) looked(shotAtMs, changed || pipeline.unread, same = false)
                 } catch (e: Exception) {
                     Log.w(TAG, "watching a frame failed", e)
                 } finally {
@@ -922,6 +991,7 @@ class LfgAccessibilityService : AccessibilityService() {
                     marksAsideFrom = null
                     overlays.textMarksAside = false
                 }
+                looked(shotAtMs, pipeline.unread, still)
             } catch (e: Exception) {
                 Log.w(TAG, "reading a frame failed", e)
             } finally {
@@ -1019,6 +1089,9 @@ class LfgAccessibilityService : AccessibilityService() {
 
         // Android answers a service's screenshot request at most once per 333 ms.
         internal const val INTERVAL_MS = 350L
+
+        /** From one screenshot asked for to the next, when one is wanted as soon as may be: a little over that, or it is refused. */
+        private const val SHOT_GAP_MS = 340L
 
         /** However still screen capture says the screen is, a picture is taken at least this often. */
         private const val QUIET_MOST_MS = 2_000L

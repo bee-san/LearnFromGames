@@ -314,13 +314,15 @@ class LineSorter {
     /**
      * [text] is [shown] read again, more clearly: its row takes the new reading. Null when there is nothing to correct,
      * and for a row the reading before did not make or grow: an old line shown again was read well when it was kept.
+     * Of a page of several lines only the last can be, when it has more after it: it was read half typed.
      */
     private fun corrected(shown: Shown, text: Squeezed): List<Part>? {
         if (shown.text == text.raw || shown.flagged) return null
-        val held = shown.parts.singleOrNull() ?: return null
-        if (held.id !in fresh) return null
+        val held = shown.parts.lastOrNull() ?: return null
+        if (held.id !in fresh || (shown.parts.size > 1 && !text.raw.startsWith(shown.text))) return null
         val head = head(shown, held) ?: return null
-        return listOf(Part.Grown(0, text.raw.length, held.id, head))
+        val from = if (shown.parts.size > 1) held.from else 0
+        return shown.parts.dropLast(1).map { Part.Same(it.from, it.to, it.id) } + Part.Grown(from, text.raw.length, held.id, head)
     }
 
     /**

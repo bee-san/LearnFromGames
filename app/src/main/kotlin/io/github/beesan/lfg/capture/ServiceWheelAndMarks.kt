@@ -26,6 +26,8 @@ import io.github.beesan.lfg.dict.LineWords
 import io.github.beesan.lfg.core.Knowing
 import io.github.beesan.lfg.core.KnownWordList
 import io.github.beesan.lfg.core.LineMarks
+import io.github.beesan.lfg.core.LookupPress
+import io.github.beesan.lfg.core.Perf
 import io.github.beesan.lfg.core.Ruby
 import io.github.beesan.lfg.core.Shortcut
 import io.github.beesan.lfg.core.ShortcutHold
@@ -174,7 +176,7 @@ internal fun LfgAccessibilityService.wheelTile(slice: WheelSlice, line: LookupLi
             }
         }
         WheelAction.READ_REGION -> pickRegion(pad = true, region = true)
-        WheelAction.LOOKUP -> if (!controller.state.value.controllerMode && controller.state.value.lines.isNotEmpty()) controller.enterControllerMode()
+        WheelAction.LOOKUP -> if (!controller.state.value.controllerMode && controller.state.value.lines.isNotEmpty()) lookUpScreen()
         WheelAction.FURIGANA -> {
             app.settings.update { it.copy(furigana = !it.furigana) }
             overlays.say(if (prefs.furigana) "Furigana off" else "Furigana on")
@@ -384,9 +386,10 @@ internal fun LfgAccessibilityService.askAboutGame(question: String) {
 
 /**
  * Starts lookup mode, or stops it. With [anyApp], an ordinary app in front
- * is read first. A press in a game where nothing has been read yet does
- * nothing: the message it used to bring sat over the game's text, which
- * was then not read from under it.
+ * is read first. A press over a game may have to wait for its text to be read
+ * ([lookUpScreen]), and a second one takes it back. One where nothing is read
+ * in time does nothing: the message it used to bring sat over the game's text,
+ * which was then not read from under it.
  */
 internal fun LfgAccessibilityService.toggleLookup(anyApp: Boolean) {
     val state = controller.state.value
@@ -394,7 +397,7 @@ internal fun LfgAccessibilityService.toggleLookup(anyApp: Boolean) {
         // A box is being drawn: the shortcut puts it away, as it would lookup.
         overlays.picking -> overlays.closePicker()
         state.controllerMode -> controller.exitControllerMode()
-        (front != null || asked != null) && state.lines.isNotEmpty() -> controller.enterControllerMode()
+        (front != null || asked != null) && state.lines.isNotEmpty() || readByItself() -> lookUpScreen()
         // An ordinary app, read on demand: read it now, then hand the controller the cursor. Not a game set to
         // Never: LFG leaves it alone, and the shortcut's buttons are the game's (many use the stick clicks).
         front == null -> if (anyApp && neverFront == null) ask(thenController = true)
@@ -402,6 +405,68 @@ internal fun LfgAccessibilityService.toggleLookup(anyApp: Boolean) {
         // line there is no lookup to change it from. It is shown, to keep, draw again or take away.
         front?.game?.let { app.dialogueBoxes[it.id] } != null -> pickRegion()
     }
+}
+
+/** Whether the game in front is being read as it is played, so that a next picture of it can be waited for. */
+private fun LfgAccessibilityService.readByItself() =
+    front?.game?.id.let { it != null && it !in paused } && asked == null && Readers.reader != null
+
+/**
+ * Lookup on what the game in front shows now. That is the lines read last, and lookup opens at once,
+ * unless the text may have changed since or there was none ([LookupPress]): then the next picture is
+ * taken as soon as Android gives one, whatever text is on it is read at once, and lookup opens on that
+ * ([openIfRead]). Until then nothing is drawn, as it would be in the picture, and the game keeps its buttons.
+ */
+internal fun LfgAccessibilityService.lookUpScreen() {
+    val playing = front
+    val state = controller.state.value
+    // A word picked by touch is what lookup goes on from, whatever has come since; and what was read when asked is all there is.
+    if (playing == null || state.selected || !readByItself()) return controller.enterControllerMode()
+    val changedAt = if (ScreenChanges.watching && playing.displayId == Display.DEFAULT_DISPLAY) ScreenChanges.changedAt else null
+    when (lookupPress.press(SystemClock.uptimeMillis(), state.lines.isNotEmpty(), changedAt)) {
+        LookupPress.Answer.OPEN -> controller.enterControllerMode()
+        LookupPress.Answer.CANCELLED -> endPress()
+        LookupPress.Answer.WAIT -> {
+            pressedOver = playing.game.id
+            pipeline.readNextHalfTyped()
+            lookNow.trySend(Unit)
+            pressRunsOut = scope.launch {
+                delay(LookupPress.WAIT_MS)
+                pressRunsOut = null
+                endPress()
+                if (!canLookUp()) return@launch
+                // Still changing, or no picture to be had: the lines there are.
+                if (controller.state.value.lines.isNotEmpty()) controller.enterControllerMode()
+                // Nothing read in a game with a dialogue box, as in [toggleLookup].
+                else if (front?.game?.let { app.dialogueBoxes[it.id] } != null) pickRegion()
+            }
+        }
+    }
+}
+
+/** A press of the shortcut no longer waits for the screen to be read. */
+internal fun LfgAccessibilityService.endPress() {
+    lookupPress.cancel()
+    pressRunsOut?.cancel()
+    pressRunsOut = null
+    pipeline.readAsEver()
+    endPressAside()
+}
+
+/** Whether lookup can still open for a press that waited: nothing else has come up over the game meanwhile. */
+private fun LfgAccessibilityService.canLookUp() =
+    readByItself() && front?.game?.id == pressedOver && !controller.state.value.controllerMode && !overlays.wheelUp && !overlays.picking && !overlays.askingVn
+
+/** Opens lookup for a press that waited, once the lines on the screen are known to be the ones it was made for. */
+internal fun LfgAccessibilityService.openIfRead() {
+    // Lines just read are put in place first; this is asked again then.
+    if (shownReading !== pipeline.latest.value || !lookupPress.ready(controller.state.value.lines.isNotEmpty())) return
+    val waited = SystemClock.uptimeMillis() - lookupPress.sinceMs
+    endPress()
+    if (!canLookUp()) return
+    Perf.add("press", waited * 1_000_000)
+    Log.i(LfgAccessibilityService.TAG, "lookup opened $waited ms after the press, once the screen was read")
+    controller.enterControllerMode()
 }
 
 /**
