@@ -16,6 +16,9 @@ import io.github.beesan.lfg.dict.WordAudio
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -153,10 +156,16 @@ class CardMaker(
     /** Sends cards that were made while AnkiDroid was missing. Returns how many were added. */
     suspend fun flushPending(): Int = withContext(Dispatchers.IO) {
         // One at a time: the service's start and the app's return to the front can both ask at once.
-        flushing.withLock { flushNow() }
+        flushing.withLock { flushNow().also { added -> _sent.update { it + added } } }
     }
 
     private val flushing = Mutex()
+
+    /** Cards that waited for AnkiDroid and have gone since, until LFG's pages have said so ([sentSeen]). */
+    private val _sent = MutableStateFlow(0)
+    val sent: StateFlow<Int> = _sent
+
+    fun sentSeen(count: Int) = _sent.update { (it - count).coerceAtLeast(0) }
 
     /** Where a card's translation is made after the card, so the card does not wait for it. */
     private val behind = CoroutineScope(SupervisorJob() + Dispatchers.IO)
