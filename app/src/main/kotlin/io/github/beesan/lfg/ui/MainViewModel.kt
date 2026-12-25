@@ -32,6 +32,7 @@ import io.github.beesan.lfg.capture.LfgAccessibilityService
 import io.github.beesan.lfg.core.DialogueBox
 import io.github.beesan.lfg.core.GameStats
 import io.github.beesan.lfg.core.Language
+import io.github.beesan.lfg.core.LineSearch
 import io.github.beesan.lfg.core.ReadingStats
 import io.github.beesan.lfg.core.SearchHistory
 import io.github.beesan.lfg.data.Game
@@ -49,14 +50,19 @@ import io.github.beesan.lfg.lookup.LookupController
 import io.github.beesan.lfg.lookup.LookupLine
 import io.github.beesan.lfg.ocr.ModelState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -96,6 +102,17 @@ data class StatsState(
     val streaks: ReadingStats.Streaks = ReadingStats.Streaks(0, 0),
     /** The lines have been counted: until then an empty [days] means not yet, not nothing read. */
     val loaded: Boolean = false,
+)
+
+/** The newest [lines] with [query] in them, in one game or ([gameId] null) in all. */
+data class FoundLines(
+    val query: String,
+    val gameId: String?,
+    val lines: List<GameLine>,
+    /** There are older ones too, not in [lines]. */
+    val more: Boolean,
+    /** Lines are kept of more than one game, so there is a choice of where to look. */
+    val severalGames: Boolean,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -171,6 +188,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         app.database.lines().recent(300).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val lines: StateFlow<List<GameLine>> = recentLines.map { it.orEmpty() }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val linesLoaded: StateFlow<Boolean> = recentLines.map { it != null }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** What is searched for on Lines, and the one game it is searched for in; null for all of them. */
+    private data class LineQuery(val text: String = "", val gameId: String? = null)
+
+    private val lineQuery = MutableStateFlow(LineQuery())
+
+    fun searchLines(text: String, gameId: String?) {
+        lineQuery.value = LineQuery(text, gameId)
+    }
+
+    /** What a search on Lines found, newest first; null while nothing is searched for, or not looked for yet. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val foundLines: StateFlow<FoundLines?> = lineQuery.map { it.text.isBlank() }.distinctUntilChanged().flatMapLatest { none ->
+        // Every line's text is held only while something is searched for.
+        if (none) return@flatMapLatest flowOf(null)
+        val all = app.database.lines().texts().map { texts -> texts.map { LineSearch.Entry(it.id, it.gameId, it.text) } }
+        combine(all, lineQuery) { entries, query -> entries to query }.mapLatest { (entries, query) ->
+            val found = LineSearch.search(entries, query.text, query.gameId)
+            FoundLines(query.text, query.gameId, app.database.lines().byIds(found.ids), found.more, entries.any { it.gameId != entries[0].gameId })
+        }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val games: StateFlow<List<Game>> =
         app.database.games().all().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
