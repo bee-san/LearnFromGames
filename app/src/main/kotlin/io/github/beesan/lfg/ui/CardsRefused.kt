@@ -33,7 +33,7 @@ internal fun refusedText(terms: List<String>): String {
 /**
  * Cards that waited for AnkiDroid and that it then refused. It looks like
  * [CardsSent], but stays until it is answered: the cards are lost otherwise.
- * So it lies below the page, not over it, and the pad reaches its buttons.
+ * So it lies below Home, not over it, and the pad reaches its buttons.
  */
 @Composable
 internal fun CardsRefused(terms: List<String>, onRetry: () -> Unit, onDiscard: () -> Unit, modifier: Modifier = Modifier) {

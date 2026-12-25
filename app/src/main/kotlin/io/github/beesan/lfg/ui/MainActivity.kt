@@ -27,9 +27,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -37,7 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -281,16 +278,12 @@ class MainActivity : ComponentActivity() {
                 if ((page == Page.LINE && askFromGame) || (page == Page.RECAP && recapFromGame) || (page == Page.ASK && gameAskFromGame)) finish() else back() }
 
             ClickSounds(prefs.buttonSounds) { Box(Modifier.fillMaxSize().background(Lfg.Bg).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-                // The page ends above what was refused, which stays until it is answered: nothing of the page is under it.
-                // Only on Home and Lines, and not beside the keyboard: on a small screen it would leave no room in
-                // Settings, where the note type is put right.
+                // Home ends above what was refused, which stays until it is answered: nothing of the page is under it.
+                // On Home alone, which scrolls as a whole: on a small screen it would leave Lines and Settings no room.
                 val cardsRefused by model.refusedCards.collectAsStateWithLifecycle()
-                val keyboard = WindowInsets.ime
-                val density = LocalDensity.current
-                val typing by remember(keyboard, density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
                 var refusedHeight by remember { mutableIntStateOf(0) }
-                val showRefused = cardsRefused.isNotEmpty() && !typing && ((page == Page.HOME && !settingUp) || page == Page.LINES)
-                val taken = if (showRefused) with(density) { refusedHeight.toDp() } else 0.dp
+                val showRefused = cardsRefused.isNotEmpty() && page == Page.HOME && !settingUp
+                val taken = if (showRefused) with(LocalDensity.current) { refusedHeight.toDp() } else 0.dp
                 val frame = Modifier.padding(bottom = taken).widthIn(max = 980.dp).padding(horizontal = 24.dp, vertical = 20.dp)
                 Box(frame) {
                     when {
