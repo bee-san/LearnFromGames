@@ -66,8 +66,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.beesan.lfg.core.LineSearch
 import io.github.beesan.lfg.core.ReadingStats
 import io.github.beesan.lfg.data.GameLine
+import io.github.beesan.lfg.data.LineStore
 import io.github.beesan.lfg.dict.EntryHtml
 import io.github.beesan.lfg.lookup.CardButton
 import io.github.beesan.lfg.lookup.LookupState
@@ -104,6 +106,8 @@ internal val NARROW = 640.dp
  * What opens from the launcher: the lines the app has read, newest first,
  * grouped by day and game. Tapping a line opens it for lookup, so a card can be
  * made after the session. A problem shows as one row at the top with its button.
+ * With something typed in the search field, the list is every kept line with it,
+ * however old.
  */
 @Composable
 fun LinesScreen(
@@ -115,6 +119,14 @@ fun LinesScreen(
     onSettings: () -> Unit,
     onRecap: () -> Unit,
     onAsk: () -> Unit,
+    query: String,
+    onQuery: (String) -> Unit,
+    /** Search only the game read last, not every game. */
+    thisGame: Boolean,
+    onThisGame: (Boolean) -> Unit,
+    /** Looks for a text in one game's lines, or in every game's (null). */
+    onSearch: (String, String?) -> Unit,
+    found: FoundLines?,
     shortcut: String = "L3 + R3",
     loaded: Boolean = true,
     /** The lines explained, by id: marked, with how many questions were asked of each. */
@@ -125,6 +137,20 @@ fun LinesScreen(
     // Moves on at 04:00 while the page stays open: the list stops growing at its last few hundred lines.
     val today = ReadingStats.dayOf(rememberNow(), zone)
     val list = rememberLazyListState()
+    // The game being played, or played last: not the row that words typed on Search are kept under.
+    val game = lines.firstOrNull { it.source != LineStore.SOURCE_SELECTION }
+    val gameId = game?.gameId.takeIf { thisGame }
+    LaunchedEffect(query, gameId) { onSearch(query, gameId) }
+    val searching = query.isNotBlank()
+    // Until the first search has answered, the lines stay as they were.
+    val results = found.takeIf { searching }
+    // Another search starts at its newest line; the same one, after a turn of the screen, stays where it was.
+    val searched = results?.let { it.query + "\n" + it.gameId }.orEmpty()
+    var top by rememberSaveable { mutableStateOf(searched) }
+    LaunchedEffect(searched) {
+        if (top != searched) list.scrollToItem(0)
+        top = searched
+    }
     Column(Modifier.fillMaxSize().padScroll(list).firstFocus()) {
         PageHeader("Lines") {
             LfgButton("Recap", onRecap)
@@ -141,15 +167,27 @@ fun LinesScreen(
                 LfgButton(problem.second, onProblem, primary = true)
             }
         }
+        if (lines.isNotEmpty()) {
+            Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsSearchField(query, onQuery, placeholder = "Search lines")
+                if (game != null && results?.severalGames == true) {
+                    Segmented(listOf("all" to "All games", "this" to game.gameName), if (thisGame) "this" else "all") { onThisGame(it == "this") }
+                }
+            }
+        }
         HorizontalDivider(color = Lfg.Border)
         if (lines.isEmpty()) {
             // Before the store has answered, an empty list says nothing yet.
             if (loaded) Text("No lines yet. Open a game, then tap a word or press $shortcut.", color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp))
             return
         }
+        if (results != null && results.lines.isEmpty()) {
+            Text("No lines match", color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp))
+            return
+        }
         LazyColumn(state = list) {
             var lastGroup = ""
-            for (line in lines) {
+            for (line in results?.lines ?: lines) {
                 val group = MainViewModel.dayLabel(ReadingStats.dayOf(line.timestamp, zone), today) + " · " + line.gameName
                 if (group != lastGroup) {
                     lastGroup = group
@@ -162,12 +200,18 @@ fun LinesScreen(
                         LineRowUi(
                             line.id, line.createdAt, line.lineText, line.translation, card = line.noteIds.isNotEmpty(),
                             explained = line.id in explained, questions = explained[line.id]?.turns?.size ?: 0,
+                            found = remember(line.lineText, results?.query) { results?.let { LineSearch.marks(line.lineText, it.query) }.orEmpty() },
                         ),
                         time,
                         onClick = { onOpenLine(line) },
                         modifier = Modifier.fillMaxWidth().focusRing(RoundedCornerShape(6.dp), inside = true),
                     )
                     HorizontalDivider(color = Lfg.Border)
+                }
+            }
+            if (results?.more == true) {
+                item(key = "more") {
+                    Text("The newest ${results.lines.size}. Type more to find older lines.", color = Lfg.Dim, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 14.dp, bottom = 14.dp))
                 }
             }
         }
@@ -288,6 +332,8 @@ data class LineRowUi(
     /** The looked-up word, `[markStart, markEnd)`; an empty range marks nothing. */
     val markStart: Int = 0,
     val markEnd: Int = 0,
+    /** Where what was searched for is, each place marked. */
+    val found: List<IntRange> = emptyList(),
 )
 
 /**
@@ -319,7 +365,13 @@ fun LineItem(
             val size = if (row.current) 21.sp else 17.sp
             val height = if (row.current) 32.sp else 26.sp
             if (onTapCharacter != null) TapText(row.text, row.markStart, row.markEnd, onTapCharacter, size, height)
-            else Text(row.text, color = Lfg.Text, fontSize = size, lineHeight = height)
+            else {
+                val text = buildAnnotatedString {
+                    append(row.text)
+                    for (place in row.found) addStyle(SpanStyle(background = Lfg.Wash, color = Lfg.Accent), place.first, place.last + 1)
+                }
+                Text(text, color = Lfg.Text, fontSize = size, lineHeight = height)
+            }
             row.translation?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = Lfg.Dim, fontSize = 14.5.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 5.dp))
             }
