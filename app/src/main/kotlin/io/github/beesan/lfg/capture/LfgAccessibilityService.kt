@@ -646,7 +646,8 @@ class LfgAccessibilityService : AccessibilityService() {
                 if (!state.controllerMode && !overlays.wheelUp) {
                     val now = SystemClock.uptimeMillis()
                     lookupPress.button(now)
-                    if (pace.button(now)) lookNow.trySend(Unit)
+                    pace.button(now)
+                    lookNow.trySend(Unit)
                 }
                 if (!state.controllerMode && state.selected && !overlays.wheelUp) controller.clear()
             }

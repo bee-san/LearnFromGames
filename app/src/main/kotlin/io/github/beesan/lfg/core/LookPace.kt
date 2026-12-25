@@ -49,7 +49,7 @@ class ScreenshotLimit {
  * While text is new, looks come as fast as Android gives pictures, counted from one picture to the next.
  * Once there has been no new text for [QUIET_AFTER] looks, the pause is counted from the end of each
  * look's work; and when the picture has not changed either, it is twice as long. A button given to the
- * game, or a change on a screen that was still, ends that long pause.
+ * game, or a change on a screen that was still, cuts the pause short.
  *
  * Times are uptimes in milliseconds. Used on the main thread only.
  */
@@ -58,9 +58,10 @@ class LookPace(private val limit: ScreenshotLimit) {
     private var same = 0
     private var quiet = 0
 
-    /** When the long pause was last ended, and when the look it was ended for is due. */
+    /** When a pause was last cut short, when the look it was cut short for is due, and whether it was the long one. */
     private var wokenAt = ScreenshotLimit.NEVER
     private var wokenFor = ScreenshotLimit.NEVER
+    private var wokenLong = false
 
     /** How long the screen must have been still for a change on it to end the long pause. */
     private var lull = LULL_MS
@@ -75,42 +76,42 @@ class LookPace(private val limit: ScreenshotLimit) {
         if (news) lull = LULL_MS
     }
 
-    /** The game was given a button, which may turn its page. Whether that ends a long pause. */
-    fun button(now: Long): Boolean = wake(now, now + TURN_MS)
+    /** The game was given a button, which may turn its page. */
+    fun button(now: Long) = wake(now, now + TURN_MS)
 
     /**
-     * The screen has changed, after being still for [stillMs]. Whether that ends a long pause. Something that moves
-     * now and then (a clock, a character who blinks) would end every one of them, so until there is new text
-     * the screen has to have been still for twice as long each time.
+     * The screen has changed, after being still for [stillMs]. Whether that is a reason to look. Something that moves
+     * now and then (a clock, a character who blinks) would end every pause, so until there is new text the
+     * screen has to have been still for twice as long each time.
      */
     fun changed(now: Long, stillMs: Long): Boolean {
-        if (!resting || stillMs < lull) return false
+        if (stillMs < lull) return false
         lull *= 2
-        return wake(now, now)
+        wake(now, now)
+        return true
     }
 
-    private fun wake(now: Long, due: Long): Boolean {
-        val rested = resting
-        if (rested) {
-            wokenAt = now
-            wokenFor = due
-        }
+    private fun wake(now: Long, due: Long) {
+        // The look a button just before this one asked for is not put off by it.
+        val awaited = wokenFor > now
+        wokenLong = resting || (awaited && wokenLong)
+        wokenAt = now
+        wokenFor = if (awaited) minOf(wokenFor, due) else due
         same = 0
         quiet = 0
-        return rested
     }
 
-    /** When the next look is due, after one from [beganAt] to [endedAt]. Asked again when [button] or [changed] ended the pause. */
+    /** When the next look is due, after one from [beganAt] to [endedAt]. Asked again after [button] or [changed]. */
     fun next(beganAt: Long, endedAt: Long): Long {
+        val woken = wokenAt >= endedAt
         val due = when {
             limit.refusedSince(beganAt) -> limit.soonest
-            resting -> endedAt + LONG_MS
-            wokenAt >= endedAt -> minOf(endedAt + LONG_MS, wokenFor)
+            resting || (woken && wokenLong) -> endedAt + LONG_MS
             quiet >= QUIET_AFTER || !limit.askedSince(beganAt) -> endedAt + PAUSE_MS
             // Where a look takes long, as much time is left to the game as it took.
             else -> endedAt + minOf(endedAt - beganAt, PAUSE_MS)
         }
-        return maxOf(due, limit.soonest)
+        return maxOf(if (woken) minOf(due, wokenFor) else due, limit.soonest)
     }
 
     companion object {

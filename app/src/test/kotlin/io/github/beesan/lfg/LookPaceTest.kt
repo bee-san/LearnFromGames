@@ -78,7 +78,7 @@ class LookPaceTest {
         rested()
         val due = next
         assertEquals(ended + 700, due)
-        assertTrue(pace.button(ended + 200))
+        pace.button(ended + 200)
         assertEquals(ended + 200 + LookPace.TURN_MS, next)
         assertFalse(pace.resting)
         // The looks after it come fast, for a page that takes its time.
@@ -90,16 +90,20 @@ class LookPaceTest {
     fun `a button never puts a look off, nor asks for a picture too soon`() {
         rested()
         val due = next
-        assertTrue(pace.button(due - 30))
+        pace.button(due - 30)
         assertEquals(due, next)
         look(due, same = true)
         // Right after a look, the next picture is still the limit's.
         rested()
-        assertTrue(pace.button(ended + 10))
+        pace.button(ended + 10)
         assertEquals(began + 340, next)
-        // One more while the look for the first is awaited changes nothing.
-        assertFalse(pace.button(ended + 50))
-        assertEquals(began + 340, next)
+        // Buttons mashed do not put off the look the first of them asked for.
+        rested()
+        val first = ended + 400
+        for (at in first..first + 90 step 30) {
+            pace.button(at)
+            assertEquals(first + LookPace.TURN_MS, next)
+        }
     }
 
     @Test
@@ -107,7 +111,7 @@ class LookPaceTest {
         rested()
         began = next
         limit.asked(began)
-        assertTrue(pace.button(began + 20))
+        pace.button(began + 20)
         ended = began + 60
         pace.looked(unchanged = true, news = false)
         assertEquals(began + 340, next)
@@ -119,9 +123,23 @@ class LookPaceTest {
         assertFalse("something that keeps moving", pace.changed(ended + 300, stillMs = 900))
         assertTrue(pace.changed(ended + 400, stillMs = 20_000))
         assertEquals(ended + 400, next)
-        // Nothing to end while looks come fast.
+        // While looks come fast it brings none sooner.
         look(next, news = true)
-        assertFalse(pace.changed(ended + 10, stillMs = 20_000))
+        pace.changed(ended + 10, stillMs = 20_000)
+        assertEquals(began + 340, next)
+    }
+
+    @Test
+    fun `a page slower than the look its button brought is seen when the screen changes`() {
+        rested()
+        pace.button(ended + 200)
+        // Screen capture says nothing has changed yet, so no picture is taken.
+        began = next
+        ended = began + 2
+        pace.looked(unchanged = true, news = false)
+        assertEquals(ended + 350, next)
+        assertTrue(pace.changed(ended + 50, stillMs = 20_000))
+        assertEquals(ended + 50, next)
     }
 
     @Test
