@@ -16,12 +16,7 @@ import io.github.beesan.lfg.dict.WordAudio
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -82,7 +77,7 @@ class CardMaker(
             if (anki.isDuplicate(resolveTarget(), content.expression, content.kanji)) return@withContext CardResult.Duplicate
             id = db.cards().insert(row)
             onCard()
-            send(row.copy(id = id), content)
+            send(row.copy(id = id), content).also { if (it is CardResult.Failed) db.cards().update(row.copy(id = id, state = Card.STATE_FAILED)) }
         } catch (e: Exception) {
             android.util.Log.w("LfgCards", "making a card failed", e)
             // Shown as failed, so it is added again by hand: left pending, a later flush would send it a second time.
@@ -153,50 +148,19 @@ class CardMaker(
         }
     }
 
-    /** Sends cards that were made while AnkiDroid was missing. Returns how many were added. */
-    suspend fun flushPending(): Int = withContext(Dispatchers.IO) {
-        // One at a time: the service's start and the app's return to the front can both ask at once.
-        flushing.withLock { flushNow().also { added -> _sent.update { it + added } } }
-    }
-
-    private val flushing = Mutex()
-
-    /** Cards that waited for AnkiDroid and have gone since, until LFG's pages have said so ([sentSeen]). */
-    private val _sent = MutableStateFlow(0)
-    val sent: StateFlow<Int> = _sent
-
-    fun sentSeen(count: Int) = _sent.update { (it - count).coerceAtLeast(0) }
+    /** The cards that wait for AnkiDroid, and those it refused. */
+    val waiting = WaitingCards(
+        db.cards(),
+        ready = { anki.status() == AnkiStatus.READY },
+        noteOf = { anki.noteId(resolveTarget(), it.expression, it.kanji) },
+        attach = { lineId, noteId -> store.attachNote(lineId, noteId) },
+        send = ::send,
+    )
 
     /** Where a card's translation is made after the card, so the card does not wait for it. */
     private val behind = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private suspend fun flushNow(): Int {
-        if (anki.status() != AnkiStatus.READY) return 0
-        var added = 0
-        for (card in db.cards().pending()) {
-            val content = try {
-                Json.decodeFromString<CardContent>(card.payload)
-            } catch (_: Exception) {
-                db.cards().update(card.copy(state = Card.STATE_FAILED))
-                continue
-            }
-            try {
-                // The word may have been added since the card was made, or twice while AnkiDroid was away: it is the note already there.
-                val there = anki.noteId(resolveTarget(), content.expression, content.kanji)
-                if (there != null) {
-                    db.cards().update(card.copy(noteId = there, state = Card.STATE_ADDED))
-                    store.attachNote(card.lineId, there)
-                    continue
-                }
-                if (send(card, content) is CardResult.Added) added++
-            } catch (_: Exception) {
-                // AnkiDroid stopped answering: the rest stay pending for the next attempt.
-                break
-            }
-        }
-        return added
-    }
-
+    /** Hands [card] to AnkiDroid. One it refuses is left as it was: who asked says what becomes of it. */
     private suspend fun send(card: Card, content: CardContent): CardResult {
         // The saved choice is used as is; it is looked for again when it has gone, and while it is
         // only the app's own note type: Kiku, Lapis or Senren installed since then is what was wanted.
@@ -211,10 +175,7 @@ class CardMaker(
         // The game's name as it is now: a card that waited for AnkiDroid may have outlasted a rename.
         val gameName = line?.gameName ?: content.gameName
         val noteId = anki.addNote(target, fields, setOfNotNull(NoteTypes.OWN_TAG, NoteTypes.gameTag(gameName), "Kanji".takeIf { content.kanji }))
-        if (noteId == null) {
-            db.cards().update(card.copy(state = Card.STATE_FAILED))
-            return CardResult.Failed("AnkiDroid couldn't add the card. Check your note type in Settings › Anki.")
-        }
+        if (noteId == null) return CardResult.Failed("AnkiDroid couldn't add the card. Check your note type in Settings › Anki.")
         val added = card.copy(
             noteId = noteId, state = Card.STATE_ADDED, pictureName = pictureName.takeIf { pictureHtml.isNotEmpty() },
             payload = Json.encodeToString(content.copy(sentTo = target)),

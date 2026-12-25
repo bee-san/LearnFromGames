@@ -2,6 +2,7 @@
 package io.github.beesan.lfg.data
 
 import io.github.beesan.lfg.ask.Recap
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -24,8 +25,8 @@ class PictureKeeper(private val db: LfgDatabase, private val files: File) {
         val moments = db.recaps().all().flatMap { row ->
             runCatching { JSON.decodeFromString<Recap>(row.json).moments.map { it.lineId } }.getOrDefault(emptyList())
         }.filter { it.isNotEmpty() }.distinct()
-        // A card still waiting for AnkiDroid is sent later with the picture it was made with.
-        val waiting = db.cards().pending().mapNotNull { card ->
+        // A card still waiting for AnkiDroid, or refused and perhaps tried again, is sent later with the picture it was made with.
+        val waiting = (db.cards().pending() + db.cards().refused().first()).mapNotNull { card ->
             runCatching { JSON.parseToJsonElement(card.payload).jsonObject["picturePath"]?.jsonPrimitive?.contentOrNull }.getOrNull()
         }
         return lines.keptPictures().toSet() + moments.chunked(500).flatMap { lines.picturesOf(it) } + waiting

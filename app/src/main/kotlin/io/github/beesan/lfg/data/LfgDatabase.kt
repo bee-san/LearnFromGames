@@ -214,21 +214,28 @@ interface CardDao {
     suspend fun setAudio(id: Long, name: String)
 
     /**
-     * When each card was made, added or still waiting; a failed one was never made, one only given another line
+     * When each card was made, added or still waiting; a failed or refused one was never made, one only given another line
      * ([Card.STATE_UPDATED]) was made before, and the tutorial's is practice.
      */
-    @Query("SELECT created_at FROM cards WHERE state NOT IN ('failed', 'updated') AND line_id NOT IN (SELECT id FROM game_lines WHERE source = 'practice')")
+    @Query("SELECT created_at FROM cards WHERE state NOT IN ('failed', 'refused', 'updated') AND line_id NOT IN (SELECT id FROM game_lines WHERE source = 'practice')")
     suspend fun madeTimes(): List<Long>
 
     /** Each card made, and the game of the line it was made from. */
-    @Query("SELECT cards.created_at AS madeAt, game_lines.game_id AS gameId FROM cards JOIN game_lines ON game_lines.id = cards.line_id WHERE cards.state NOT IN ('failed', 'updated') AND game_lines.source != 'practice'")
+    @Query("SELECT cards.created_at AS madeAt, game_lines.game_id AS gameId FROM cards JOIN game_lines ON game_lines.id = cards.line_id WHERE cards.state NOT IN ('failed', 'refused', 'updated') AND game_lines.source != 'practice'")
     fun madeByGame(): Flow<List<GameStats.CardMade>>
 
-    @Query("SELECT cards.created_at AS madeAt, game_lines.game_id AS gameId FROM cards JOIN game_lines ON game_lines.id = cards.line_id WHERE cards.state NOT IN ('failed', 'updated') AND game_lines.source != 'practice' AND cards.created_at >= :since")
+    @Query("SELECT cards.created_at AS madeAt, game_lines.game_id AS gameId FROM cards JOIN game_lines ON game_lines.id = cards.line_id WHERE cards.state NOT IN ('failed', 'refused', 'updated') AND game_lines.source != 'practice' AND cards.created_at >= :since")
     suspend fun madeSince(since: Long): List<GameStats.CardMade>
 
     @Query("SELECT * FROM cards WHERE state = 'pending' ORDER BY created_at")
     suspend fun pending(): List<Card>
+
+    @Query("SELECT * FROM cards WHERE state = 'refused' ORDER BY created_at")
+    fun refused(): Flow<List<Card>>
+
+    /** Those of [ids] that are still refused become [state]. */
+    @Query("UPDATE cards SET state = :state WHERE id IN (:ids) AND state = 'refused'")
+    suspend fun settleRefused(ids: List<Long>, state: String)
 
     /** The card made, or given its line, last that is in AnkiDroid. */
     @Query("SELECT * FROM cards WHERE state IN ('added', 'updated') AND note_id IS NOT NULL ORDER BY created_at DESC LIMIT 1")

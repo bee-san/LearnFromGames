@@ -30,6 +30,13 @@ import kotlinx.coroutines.delay
 /** How long the notice stays, unless Android is told to give more time to read. */
 private const val SHOWN_MS = 6_000L
 
+/** How a notice over LFG's pages looks. */
+@Composable
+internal fun Modifier.notice(): Modifier {
+    val shape = RoundedCornerShape(14.dp)
+    return background(Lfg.Surface, shape).border(1.dp, Lfg.BorderStrong, shape)
+}
+
 /**
  * "3 cards sent to Anki": cards that waited for AnkiDroid have gone. It lies
  * over the bottom of whichever page of LFG is open and goes by itself, or at a
@@ -49,9 +56,8 @@ internal fun CardsSent(count: Int, onSeen: (Int) -> Unit, modifier: Modifier = M
             seen(count)
         }
     }
-    val shape = RoundedCornerShape(14.dp)
     Row(
-        modifier.background(Lfg.Surface, shape).border(1.dp, Lfg.BorderStrong, shape)
+        modifier.notice()
             .pointerInput(count) { detectTapGestures { seen(count) } }
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
             .padding(horizontal = 18.dp, vertical = 14.dp),

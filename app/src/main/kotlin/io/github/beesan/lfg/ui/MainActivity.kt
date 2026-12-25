@@ -27,7 +27,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -35,14 +37,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.beesan.lfg.anki.AnkiBridge
@@ -275,7 +281,15 @@ class MainActivity : ComponentActivity() {
                 if ((page == Page.LINE && askFromGame) || (page == Page.RECAP && recapFromGame) || (page == Page.ASK && gameAskFromGame)) finish() else back() }
 
             ClickSounds(prefs.buttonSounds) { Box(Modifier.fillMaxSize().background(Lfg.Bg).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-                val frame = Modifier.widthIn(max = 980.dp).padding(horizontal = 24.dp, vertical = 20.dp)
+                // The page ends above what was refused, which stays until it is answered: nothing of the page is under it.
+                // It makes room for the keyboard.
+                val cardsRefused by model.refusedCards.collectAsStateWithLifecycle()
+                val keyboard = WindowInsets.ime
+                val density = LocalDensity.current
+                val typing by remember(keyboard, density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
+                var refusedHeight by remember { mutableIntStateOf(0) }
+                val taken = if (cardsRefused.isEmpty() || typing) 0.dp else with(density) { refusedHeight.toDp() }
+                val frame = Modifier.padding(bottom = taken).widthIn(max = 980.dp).padding(horizontal = 24.dp, vertical = 20.dp)
                 Box(frame) {
                     when {
                         page == Page.HOME && settingUp -> {
@@ -771,8 +785,14 @@ class MainActivity : ComponentActivity() {
                         else -> Unit
                     }
                 }
-                val cardsSent by model.app.cards.sent.collectAsStateWithLifecycle()
-                CardsSent(cardsSent, model.app.cards::sentSeen, Modifier.align(Alignment.BottomCenter).padding(24.dp))
+                if (!typing) {
+                    CardsRefused(
+                        cardsRefused.map { it.term }, { model.retryCards(cardsRefused) }, { model.discardCards(cardsRefused) },
+                        Modifier.align(Alignment.BottomCenter).onSizeChanged { refusedHeight = it.height }.padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
+                    )
+                }
+                val cardsSent by model.app.cards.waiting.sent.collectAsStateWithLifecycle()
+                CardsSent(cardsSent, model.app.cards.waiting::sentSeen, Modifier.align(Alignment.BottomCenter).padding(bottom = taken).padding(24.dp))
             } }
         }
     }
