@@ -37,12 +37,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.beesan.lfg.anki.AnkiBridge
@@ -275,7 +278,13 @@ class MainActivity : ComponentActivity() {
                 if ((page == Page.LINE && askFromGame) || (page == Page.RECAP && recapFromGame) || (page == Page.ASK && gameAskFromGame)) finish() else back() }
 
             ClickSounds(prefs.buttonSounds) { Box(Modifier.fillMaxSize().background(Lfg.Bg).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-                val frame = Modifier.widthIn(max = 980.dp).padding(horizontal = 24.dp, vertical = 20.dp)
+                // Home ends above what was refused, which stays until it is answered: nothing of the page is under it.
+                // On Home alone, which scrolls as a whole: on a small screen it would leave Lines and Settings no room.
+                val cardsRefused by model.refusedCards.collectAsStateWithLifecycle()
+                var refusedHeight by remember { mutableIntStateOf(0) }
+                val showRefused = cardsRefused.isNotEmpty() && page == Page.HOME && !settingUp
+                val taken = if (showRefused) with(LocalDensity.current) { refusedHeight.toDp() } else 0.dp
+                val frame = Modifier.padding(bottom = taken).widthIn(max = 980.dp).padding(horizontal = 24.dp, vertical = 20.dp)
                 Box(frame) {
                     when {
                         page == Page.HOME && settingUp -> {
@@ -771,8 +780,14 @@ class MainActivity : ComponentActivity() {
                         else -> Unit
                     }
                 }
-                val cardsSent by model.app.cards.sent.collectAsStateWithLifecycle()
-                CardsSent(cardsSent, model.app.cards::sentSeen, Modifier.align(Alignment.BottomCenter).padding(24.dp))
+                if (showRefused) {
+                    CardsRefused(
+                        cardsRefused.map { it.term }, { model.retryCards(cardsRefused) }, { model.discardCards(cardsRefused) },
+                        Modifier.align(Alignment.BottomCenter).onSizeChanged { refusedHeight = it.height }.padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
+                    )
+                }
+                val cardsSent by model.app.cards.waiting.sent.collectAsStateWithLifecycle()
+                CardsSent(cardsSent, model.app.cards.waiting::sentSeen, Modifier.align(Alignment.BottomCenter).padding(bottom = taken).padding(24.dp))
             } }
         }
     }

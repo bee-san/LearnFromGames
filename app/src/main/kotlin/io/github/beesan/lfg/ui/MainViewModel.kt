@@ -35,6 +35,7 @@ import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.LineSearch
 import io.github.beesan.lfg.core.ReadingStats
 import io.github.beesan.lfg.core.SearchHistory
+import io.github.beesan.lfg.data.Card
 import io.github.beesan.lfg.data.Game
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.data.LineStore
@@ -270,6 +271,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Cards AnkiDroid refused when it was their turn, until the person tries them again or lets them go. */
+    val refusedCards: StateFlow<List<Card>> = app.cards.waiting.refused.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun retryCards(cards: List<Card>) {
+        viewModelScope.launch { runCatching { app.cards.waiting.retry(cards) } }
+    }
+
+    fun discardCards(cards: List<Card>) {
+        viewModelScope.launch { app.cards.waiting.discard(cards) }
+    }
+
     /** Re-reads everything Android or AnkiDroid may have changed while the app was away. */
     fun refresh() {
         ShizukuGrants.refresh()
@@ -284,7 +296,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (status == AnkiStatus.READY && app.anki.target == null) connectAnki()
         // AnkiDroid back (installed again, or its permission given again): cards made meanwhile go now.
-        if (status == AnkiStatus.READY && app.anki.target != null) viewModelScope.launch { runCatching { app.cards.flushPending() } }
+        if (status == AnkiStatus.READY && app.anki.target != null) viewModelScope.launch { runCatching { app.cards.waiting.flush() } }
         if (status == AnkiStatus.READY) {
             viewModelScope.launch {
                 val never = withContext(Dispatchers.IO) { runCatching { app.anki.neverSynced() }.getOrDefault(false) }
@@ -318,7 +330,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     ankiError = result.exceptionOrNull()?.let { e -> e.message ?: "AnkiDroid didn't respond." },
                 )
             }
-            if (result.isSuccess) app.cards.flushPending()
+            if (result.isSuccess) app.cards.waiting.flush()
         }
     }
 
@@ -356,7 +368,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val chosen = AnkiTarget(model.id, model.name, deckId, deckName, family, model.fields, created = false, mapping = mapping, custom = true)
         app.anki.saveTarget(chosen)
         _setup.update { it.copy(ankiTarget = chosen, ankiError = null) }
-        viewModelScope.launch { runCatching { app.cards.flushPending() } }
+        viewModelScope.launch { runCatching { app.cards.waiting.flush() } }
     }
 
     /** Switches which AnkiDroid deck new cards are added to. */

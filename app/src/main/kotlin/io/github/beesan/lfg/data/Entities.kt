@@ -128,7 +128,7 @@ data class Card(
     @ColumnInfo(name = "note_id") val noteId: Long? = null,
     val term: String,
     val reading: String,
-    /** [STATE_PENDING], [STATE_ADDED], [STATE_UPDATED] or [STATE_FAILED]. */
+    /** [STATE_PENDING], [STATE_ADDED], [STATE_UPDATED], [STATE_REFUSED] or [STATE_FAILED]. */
     val state: String,
     @ColumnInfo(name = "picture_name") val pictureName: String? = null,
     @ColumnInfo(name = "audio_name") val audioName: String? = null,
@@ -145,6 +145,9 @@ data class Card(
          * is, but not a card made, so the stats and the cards-a-day goal do not count it.
          */
         const val STATE_UPDATED = "updated"
+
+        /** It waited for AnkiDroid, which then refused it; the person has not said yet whether to try again or let it go. */
+        const val STATE_REFUSED = "refused"
         const val STATE_FAILED = "failed"
     }
 }

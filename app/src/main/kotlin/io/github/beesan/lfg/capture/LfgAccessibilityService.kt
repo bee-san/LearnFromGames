@@ -385,7 +385,7 @@ class LfgAccessibilityService : AccessibilityService() {
         }
 
         scope.launch(Dispatchers.IO) {
-            app.cards.flushPending()
+            app.cards.waiting.flush()
             clearOldPictures()
         }
         // Whatever the settings ask for and the device has, as soon as it changes.
