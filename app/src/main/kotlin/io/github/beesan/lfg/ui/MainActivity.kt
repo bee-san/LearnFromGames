@@ -177,6 +177,15 @@ class MainActivity : ComponentActivity() {
             var statsGamePeriod by rememberSaveable { mutableStateOf(StatsPeriod.DAYS_30) }
             // Where a visual novel's search was opened from, a game's card or Character names, so it returns there.
             var vnSearchFrom by rememberSaveable { mutableStateOf(Page.GAMES) }
+            // What is searched for on Lines, and whether only in the game read last. Kept while one of its lines is open.
+            var lineQuery by rememberSaveable { mutableStateOf("") }
+            var lineQueryHere by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(page) {
+                if (page == Page.HOME) {
+                    lineQuery = ""
+                    lineQueryHere = false
+                }
+            }
             val saved = rememberSaveableStateHolder()
 
             val ankiPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -347,6 +356,12 @@ class MainActivity : ComponentActivity() {
                         )
                         page == Page.LINES -> LinesScreen(
                             lines = lines,
+                            query = lineQuery,
+                            onQuery = { lineQuery = it },
+                            thisGame = lineQueryHere,
+                            onThisGame = { lineQueryHere = it },
+                            onSearch = model::searchLines,
+                            found = model.foundLines.collectAsStateWithLifecycle().value,
                             explained = explained,
                             shortcut = shortcutLabel(prefs),
                             loaded = linesLoaded,

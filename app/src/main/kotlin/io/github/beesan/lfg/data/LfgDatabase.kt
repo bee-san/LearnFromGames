@@ -28,6 +28,13 @@ interface LineDao {
     @Query("SELECT * FROM game_lines WHERE source != 'practice' AND interface_text = 0 ORDER BY timestamp DESC, rowid DESC LIMIT :limit")
     fun recent(limit: Int): Flow<List<GameLine>>
 
+    /** Every line's text, in [recent]'s order: what search on the Lines page looks through. */
+    @Query("SELECT id, game_id AS gameId, line_text AS text FROM game_lines WHERE source != 'practice' AND interface_text = 0 ORDER BY timestamp DESC, rowid DESC")
+    fun texts(): Flow<List<LineText>>
+
+    @Query("SELECT * FROM game_lines WHERE id IN (:ids) ORDER BY timestamp DESC, rowid DESC")
+    suspend fun byIds(ids: List<String>): List<GameLine>
+
     /** Every game with lines, the one read last first. */
     @Query("SELECT game_id FROM game_lines WHERE source != 'practice' GROUP BY game_id ORDER BY MAX(timestamp) DESC")
     fun gamesByLastRead(): Flow<List<String>>
@@ -133,6 +140,8 @@ interface LineDao {
     @Query("UPDATE game_lines SET interface_text = 0 WHERE interface_text = 1")
     suspend fun forgetInterface()
 }
+
+data class LineText(val id: String, val gameId: String, val text: String)
 
 data class LineStamp(val timestamp: Double, val text: String, val gameId: String)
 

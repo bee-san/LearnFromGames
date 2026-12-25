@@ -138,7 +138,7 @@ internal fun Segmented(options: List<Pair<String, String>>, current: String, ena
                     .defaultMinSize(minWidth = 44.dp, minHeight = 40.dp).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = if (on) Lfg.OnFill else Lfg.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(label, color = if (on) Lfg.OnFill else Lfg.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
