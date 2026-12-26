@@ -204,6 +204,124 @@ class LookPaceTest {
         assertEquals(began + 4 + ScreenshotLimit.RETRY_MS, next)
     }
 
+    /** A look at a picture of screen capture. */
+    private fun captured(at: Long, work: Long = 40, same: Boolean = false, news: Boolean = false, read: Boolean = false, settlesAt: Long = LookPace.NOT_SETTLING) {
+        began = at
+        pace.captured(at)
+        ended = at + work
+        pace.looked(same, news, read, settlesAt)
+    }
+
+    @Test
+    fun `with screen capture new text is looked at every 100 ms, up to when it has held still`() {
+        pace.capture = true
+        captured(1_000, news = true, settlesAt = 1_400)
+        val looks = ArrayList<Long>()
+        while (looks.lastOrNull() != 1_400L) next.let { looks += it; captured(it, news = true, settlesAt = 1_400) }
+        assertEquals(listOf(1_100L, 1_200L, 1_300L, 1_400L), looks)
+        // Looks that take long leave as much time to the game, and the last still comes when it is due.
+        captured(5_000, work = 150, news = true, settlesAt = 5_400)
+        assertEquals(5_400, next)
+        captured(6_000, work = 90, news = true, settlesAt = 6_400)
+        assertEquals(6_180, next)
+        // Read, there is no hurry: as with screenshots.
+        captured(7_000, news = true, read = true)
+        captured(next)
+        assertEquals(began + 340, next)
+    }
+
+    @Test
+    fun `a picture that never stops moving is not looked at fast for ever`() {
+        pace.capture = true
+        captured(1_000, news = true, read = true)
+        val gaps = List(201) { next.also { captured(it, news = true, settlesAt = it + 400) } }.zipWithNext { a, b -> b - a }
+        assertEquals(List(LookPace.HURRY_MOST - 1) { 100L }, gaps.take(LookPace.HURRY_MOST - 1))
+        assertEquals(setOf(340L), gaps.drop(LookPace.HURRY_MOST - 1).toSet())
+        assertFalse(pace.mayHurry)
+        // Until text that held still has been read, or the screen stands still.
+        captured(next, news = true, read = true)
+        assertTrue(pace.mayHurry)
+    }
+
+    @Test
+    fun `with screen capture a change is looked at at once, on a screen still for a moment`() {
+        pace.capture = true
+        captured(1_000, news = true)
+        captured(next)
+        assertFalse(pace.changed(began + 150, stillMs = 200))
+        assertTrue(pace.changed(began + 160, stillMs = 400))
+        assertEquals(began + 160, next)
+        // A cursor that blinks twice a second brings one look, and then none.
+        captured(next)
+        assertFalse(pace.changed(began + 200, stillMs = 500))
+        // But a page turned by a button is not taken for it.
+        pace.button(began + 210)
+        assertTrue(pace.changed(began + 230, stillMs = 20))
+        assertEquals(began + 230, next)
+    }
+
+    @Test
+    fun `a turn without a picture is never followed at once by another`() {
+        pace.capture = true
+        captured(1_000, news = true, settlesAt = 1_120)
+        assertEquals(1_120, next)
+        // The game closes just then: nothing is looked at, turn after turn.
+        repeat(5) {
+            began = next
+            ended = began
+            assertEquals(began + LookPace.PAUSE_MS, next)
+        }
+        // And a picture as late as the text was to have held still, that did not come to be looked at.
+        captured(5_000, news = true, settlesAt = 5_120)
+        began = next
+        pace.captured(began)
+        ended = began + 10
+        assertEquals(began + LookPace.HURRY_MS, next)
+    }
+
+    @Test
+    fun `whatever happens, there are no more than some ten looks a second`() {
+        repeat(300) { seed ->
+            val random = kotlin.random.Random(seed)
+            val limit = ScreenshotLimit()
+            val pace = LookPace(limit)
+            var now = 10_000L
+            val looks = ArrayList<Long>()
+            repeat(400) {
+                val began = now
+                looks += began
+                pace.capture = random.nextInt(20) != 0
+                when (random.nextInt(4)) {
+                    0 -> Unit
+                    1 -> if (limit.soonest <= now) limit.asked(now)
+                    else -> pace.captured(now)
+                }
+                now += random.nextLong(0, 60)
+                if (random.nextInt(3) != 0) {
+                    pace.looked(random.nextBoolean(), random.nextInt(4) != 0, random.nextInt(9) == 0, if (random.nextBoolean()) now + random.nextLong(-400, 400) else LookPace.NOT_SETTLING)
+                }
+                val ended = now
+                now = maxOf(now, pace.next(began, ended))
+            }
+            // Two may be close together, when the text has just held still, but never a row of them.
+            looks.windowed(20) { it.last() - it.first() }.forEach { assertTrue("seed $seed: 20 looks in $it ms", it >= 1_000) }
+        }
+    }
+
+    @Test
+    fun `without screen capture nothing is hurried`() {
+        look(1_000, news = true)
+        pace.looked(unchanged = false, news = true, settlesAt = 1_100)
+        assertEquals(1_340, next)
+        assertFalse(pace.mayHurry)
+        assertFalse(pace.changed(1_500, stillMs = 900))
+        // Screen capture stopped: screenshots again, at once.
+        pace.capture = true
+        captured(2_000, news = true)
+        pace.capture = false
+        assertEquals(2_340, next)
+    }
+
     @Test
     fun `two readings share the limit, and neither starves`() {
         // The game's own reading and a region's, taking turns to ask whenever their pause is over: no two

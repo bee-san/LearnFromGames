@@ -24,7 +24,11 @@ internal object ScreenChanges {
     var changedAt = 0L
         private set
 
-    /** Told of a change on a screen that had been still for [LookPace.LULL_MS] or longer, and how long; on whatever thread saw it. */
+    /** How long the screen has to have been still for [afterLull] to be told; [LookPace.lull] as it is now. */
+    @Volatile
+    var lull = LookPace.LULL_MS
+
+    /** Told of a change on a screen that had been still for [lull] or longer, and how long; on whatever thread saw it. */
     @Volatile
     var afterLull: ((stillMs: Long) -> Unit)? = null
 
@@ -32,6 +36,6 @@ internal object ScreenChanges {
         val now = SystemClock.uptimeMillis()
         val still = now - changedAt
         changedAt = now
-        if (still >= LookPace.LULL_MS) afterLull?.invoke(still)
+        if (still >= lull) afterLull?.invoke(still)
     }
 }

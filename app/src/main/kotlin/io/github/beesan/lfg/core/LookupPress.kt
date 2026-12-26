@@ -31,6 +31,9 @@ class LookupPress {
     private var unread = false
     private var still = 0
 
+    /** When the last picture was taken that showed a change. */
+    private var movedAt = NEVER
+
     /** When the picture was taken that the lines shown were first read from. */
     private var readAt = NEVER
 
@@ -42,6 +45,7 @@ class LookupPress {
         lookedAt = takenAt
         this.unread = unread
         still = if (same) still + 1 else 0
+        if (!same || movedAt == NEVER) movedAt = takenAt
     }
 
     /** Other lines than before are shown, read from the picture taken at [takenAt]. */
@@ -76,7 +80,7 @@ class LookupPress {
             // A button went to the game, and no picture has been taken since its page could have turned.
             (buttonAt != NEVER && buttonAt > readAt && lookedAt < buttonAt + TURNS_MS) ||
             // A screen that was quite still has changed. One with something always moving says nothing by it.
-            (changedAt != null && still >= STILL_LOOKS && changedAt > lookedAt)
+            (changedAt != null && still >= STILL_LOOKS && lookedAt - movedAt >= STILL_MS && changedAt > lookedAt)
 
     /**
      * Whether lookup opens now for the press that waits: there are [lines], and either they were read
@@ -100,5 +104,6 @@ class LookupPress {
 
         /** Looks in a row, over a second of them, that found nothing changed: a cursor that blinks does not make as many. */
         const val STILL_LOOKS = 3
+        const val STILL_MS = 1_000L
     }
 }

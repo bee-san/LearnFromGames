@@ -6,7 +6,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.ColorSpace
 import android.graphics.Rect
+import android.hardware.HardwareBuffer
 import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.os.Build
@@ -18,6 +20,7 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import io.github.beesan.lfg.App
 import io.github.beesan.lfg.core.Box
+import io.github.beesan.lfg.core.CaptureProof
 import io.github.beesan.lfg.core.GameArrivals
 import io.github.beesan.lfg.core.GameStats
 import io.github.beesan.lfg.core.GameWelcome
@@ -52,6 +55,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -146,6 +150,17 @@ class LfgAccessibilityService : AccessibilityService() {
     internal val screenshotLimit = ScreenshotLimit()
     private val pace = LookPace(screenshotLimit)
 
+    /** Where the next picture of the game comes from. */
+    internal enum class From { SCREENSHOT, CAPTURE, BOTH }
+
+    /** Whether screen capture's pictures are as good as screenshots, and of which run of it that was found out. */
+    internal val captureProof = CaptureProof()
+    internal var captureBegun = 0
+
+    /** The colours of the screenshot they were held against. */
+    @Volatile
+    internal var captureColours: ColorSpace? = ColorSpace.get(ColorSpace.Named.SRGB)
+
     /** The pause between looks is cut short: for a press of the shortcut, or as [pace] says now. */
     internal val lookNow = Channel<Unit>(Channel.CONFLATED)
 
@@ -217,6 +232,7 @@ class LfgAccessibilityService : AccessibilityService() {
 
     /** Screenshots are copied out of the graphics memory here, not on the thread that draws the overlays. */
     internal val shots = Executors.newSingleThreadExecutor()
+    internal val shotsDispatcher = shots.asCoroutineDispatcher()
 
     /** Only the shots thread draws with it. */
     internal val thumbnails = Thumbnails()
@@ -407,6 +423,7 @@ class LfgAccessibilityService : AccessibilityService() {
         scope.launch {
             combine(app.settings.prefs, app.models.screenAi) { prefs, _ -> prefs }.collect { prefs ->
                 FrameRing.enabled = prefs.animatedPicture
+                if (!prefs.readsCapture) ScreenPictures.wanted = false
                 val language = prefs.learning
                 withContext(Dispatchers.Default) { Readers.refresh(this@LfgAccessibilityService, app.models, language) }
             }
@@ -513,6 +530,7 @@ class LfgAccessibilityService : AccessibilityService() {
         ScreenChanges.afterLull = { stillMs ->
             scope.launch(Dispatchers.Main) {
                 if (front?.displayId == Display.DEFAULT_DISPLAY && pace.changed(SystemClock.uptimeMillis(), stillMs)) lookNow.trySend(Unit)
+                ScreenChanges.lull = pace.lull
             }
         }
         scope.launch { captureLoop() }
@@ -646,6 +664,7 @@ class LfgAccessibilityService : AccessibilityService() {
                     val now = SystemClock.uptimeMillis()
                     lookupPress.button(now)
                     pace.button(now)
+                    ScreenChanges.lull = pace.lull
                     // Not from here: the look could begin before the game has its button.
                     scope.launch(Dispatchers.Main) { lookNow.trySend(Unit) }
                 }
@@ -767,8 +786,8 @@ class LfgAccessibilityService : AccessibilityService() {
             overlays.aside = true
         }
         val soonest = maxOf(
-            screenshotLimit.soonest,
-            if (turnAt >= lookupPress.sinceMs && !screenshotLimit.refusedSince(turnAt)) turnAt + ScreenshotLimit.GAP_MS else 0L,
+            pace.soonest,
+            if (turnAt >= lookupPress.sinceMs && !screenshotLimit.refusedSince(turnAt)) turnAt + (if (pace.capture) LookPace.HURRY_MS else ScreenshotLimit.GAP_MS) else 0L,
             oursOffAt(),
         )
         delay(soonest - SystemClock.uptimeMillis())
@@ -780,9 +799,12 @@ class LfgAccessibilityService : AccessibilityService() {
     /**
      * A look is over: its picture was taken at [takenAt], shows text not read yet when [unread], and is the [same] as
      * the one before when nothing had changed. [news]: it brought text that was not there before, read by now or not.
+     * [read]: it was read, having held still.
      */
-    private fun looked(takenAt: Long, unread: Boolean, same: Boolean, news: Boolean = unread) {
-        pace.looked(same, news)
+    private fun looked(takenAt: Long, unread: Boolean, same: Boolean, news: Boolean = unread, read: Boolean = false) {
+        val settlesAt = pipeline.settlesAtMs?.let { it - wallClock(0L) } ?: LookPace.NOT_SETTLING
+        pace.looked(same, news, read, settlesAt)
+        ScreenChanges.lull = pace.lull
         lookupPress.looked(takenAt, unread, same)
         openIfRead()
     }
@@ -896,7 +918,11 @@ class LfgAccessibilityService : AccessibilityService() {
                 if (now == null) controller.clear()
                 // A game has come to the front: its sound or smooth animation needs screen capture consent once a session.
                 // Not the tutorial's screen, which makes none.
-                else if ((prefs.sentenceAudio || prefs.animatedPicture) && !now.game.app && now.game.packageName != packageName) SoundCapture.askOnce(this, now.displayId)
+                else if ((prefs.sentenceAudio || prefs.animatedPicture) && !now.game.app && now.game.packageName != packageName) {
+                    // Known before screen capture begins, so that it begins at the right size.
+                    ScreenPictures.wanted = prefs.readsCapture && now.displayId == Display.DEFAULT_DISPLAY
+                    SoundCapture.askOnce(this, now.displayId)
+                }
                 overlays.onScreen(now?.displayId ?: reading?.displayId ?: Display.INVALID_DISPLAY, true, now != null)
                 // A game given a profile has come: that profile is the one in use, as the wheel's Profile tile makes
                 // it. Once as it comes, so one changed by hand while it is played stays; never the tutorial's screen.
@@ -916,7 +942,10 @@ class LfgAccessibilityService : AccessibilityService() {
             // No reader, no picture: nothing is captured until something can read it.
             if (now == null || Readers.reader == null) continue
             // Pause reading, from the wheel.
-            if (now.game.id in paused || DeviceRun.notReading) continue
+            if (now.game.id in paused || DeviceRun.notReading) {
+                ScreenPictures.wanted = false
+                continue
+            }
             // A reading asked for is taking its own picture: Android allows only about three a second.
             if (shooting) continue
             FrameRing.paused = overlays.covering || overlays.drawnOn(Display.DEFAULT_DISPLAY).isNotEmpty()
@@ -936,8 +965,17 @@ class LfgAccessibilityService : AccessibilityService() {
             // The game is read while a word is looked up too: text that changes behind the entry is the
             // text the entry should be on (LookupController.setLines moves it there).
             val windowShot = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-            val shotAt = System.nanoTime()
-            val shotAtMs = SystemClock.uptimeMillis()
+            // With something of ours over the game, or just gone from it, pictures are always screenshots: one is made when it
+            // is asked for, and screen capture's newest frame may be from before. Watching past ours gains nothing by haste.
+            val ours = asideSince != 0L || SystemClock.uptimeMillis() - overlays.oursGoneAt < OURS_AWAY_MS || overlays.drawnOn(now.displayId).isNotEmpty()
+            val from = if (windowShot) From.SCREENSHOT else pictureFrom(now.displayId).let { if (ours) From.SCREENSHOT else it }
+            // The pause was for screen capture's.
+            if (pace.capture && from != From.CAPTURE) delay(screenshotLimit.soonest - SystemClock.uptimeMillis())
+            pace.capture = from == From.CAPTURE
+            // A screen that is said not to have changed gets a screenshot all the same, if Android gives one now: it shows whether that is so.
+            val moved = ScreenChanges.changedAt >= pictureAt || pace.hurried || screenshotLimit.soonest > SystemClock.uptimeMillis()
+            var shotAt = System.nanoTime()
+            var shotAtMs = SystemClock.uptimeMillis()
             pictureAt = shotAtMs
             val window = if (windowShot) uncopiedShot(now.windowId, null) else null
             // Asked for a moment too soon: the window's picture is worth another try, not one of the whole screen.
@@ -948,11 +986,29 @@ class LfgAccessibilityService : AccessibilityService() {
             val whole = window == null
             // No picture of the whole screen is any use while a box is being drawn on it, or the wheel is over it.
             if (whole && overlays.covering) continue
-            val frame = window ?: uncopiedShot(null, now.displayId)
+            val captured = if (from == From.CAPTURE && moved) capturedShot() else null
+            if (captured != null && !captured.black) pace.captured(shotAtMs)
+            // One of each, when nothing waits on this look: is screen capture's the same?
+            val before = if (from == From.BOTH && captureProof.due(shotAtMs) && !pipeline.wantsPicture && !lookupPress.waiting) capturedShot() else null
+            val frame = window ?: captured?.takeIf { !it.black } ?: run {
+                // Not screen capture's after all, or not alone: the screenshot has a time of its own.
+                shotAt = System.nanoTime()
+                shotAtMs = SystemClock.uptimeMillis()
+                pictureAt = shotAtMs
+                uncopiedShot(null, now.displayId)
+            }
+            if (captured != null && captured !== frame) {
+                // Black for screen capture alone: something it is not shown. A game that fades to black is so for both.
+                if (frame != null && !withContext(shotsDispatcher) { thumbnails.black }) captureProof.black(SystemClock.uptimeMillis())
+                captured.close()
+            }
             if (frame == null) {
+                before?.close()
                 ReadingSpeed.recorder?.refused()
                 continue
             }
+            if (before != null) compareCapture(before, frame)
+            else if (from == From.CAPTURE && captured == null) checkCapture(frame, shotAtMs)
             Perf.add("shot", System.nanoTime() - shotAt)
             ReadingSpeed.recorder?.look()
             // Where this game's dialogue is, if the player has drawn it, and any box read beside it: only those are read.
@@ -1003,7 +1059,8 @@ class LfgAccessibilityService : AccessibilityService() {
                 continue
             }
             pipeline.endWatch()
-            val before = pipeline.latest.value
+            val shown = pipeline.latest.value
+            pipeline.hurry(pace.mayHurry)
             try {
                 val still = withContext(Dispatchers.Default) {
                     Perf.measure("frame") {
@@ -1035,7 +1092,8 @@ class LfgAccessibilityService : AccessibilityService() {
                     marksAsideFrom = null
                     overlays.textMarksAside = false
                 }
-                looked(shotAtMs, pipeline.unread, still, news = pipeline.unread || pipeline.latest.value !== before)
+                val read = pipeline.latest.value !== shown
+                looked(shotAtMs, pipeline.unread, still, news = pipeline.unread || read, read = read && !pipeline.restless)
             } catch (e: Exception) {
                 Log.w(TAG, "reading a frame failed", e)
             } finally {
@@ -1044,22 +1102,27 @@ class LfgAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** A screenshot left in graphics memory, with its fingerprint; copied out only when asked for. */
-    internal inner class Uncopied(private val result: ScreenshotResult, val hash: Long) : AutoCloseable, Picture {
+    /** A picture of a screen left in graphics memory, with its fingerprint; copied out only when asked for. [done]: it has been closed. */
+    internal class Uncopied(
+        private val buffer: HardwareBuffer, internal val colorSpace: ColorSpace?, val hash: Long,
+        /** It is black all over; only looked at for screen capture's. */
+        val black: Boolean = false,
+        private val done: () -> Unit = {},
+    ) : AutoCloseable, Picture {
         private var copied: Bitmap? = null
         private var closed = false
 
-        override val width get() = result.hardwareBuffer.width
-        override val height get() = result.hardwareBuffer.height
+        override val width get() = buffer.width
+        override val height get() = buffer.height
 
         @Synchronized
-        override fun bitmap(): Bitmap? = if (closed) null else copied ?: copyOut(result)?.also { copied = it }
+        override fun bitmap(): Bitmap? = if (closed) null else copied ?: copyOut(buffer, colorSpace)?.also { copied = it }
 
         /** Read from the buffer where it can be (Pixels.argb), so a picture only probed is never copied out. */
         @Synchronized
         override fun pixelsInto(out: IntArray): Boolean {
             if (closed) return false
-            if (copied == null && Perf.measure("shot.buffer") { Pixels.argb(result.hardwareBuffer, result.colorSpace, out) }) return true
+            if (copied == null && Perf.measure("shot.buffer") { Pixels.argb(buffer, colorSpace, out) }) return true
             return Picture.of(bitmap() ?: return false).pixelsInto(out)
         }
 
@@ -1068,7 +1131,8 @@ class LfgAccessibilityService : AccessibilityService() {
             closed = true
             copied?.recycle()
             copied = null
-            result.hardwareBuffer.close()
+            buffer.close()
+            done()
         }
     }
 
@@ -1139,6 +1203,9 @@ class LfgAccessibilityService : AccessibilityService() {
 
         /** How long after a window of ours left the screen a picture of the whole of it may still show it. */
         internal const val OURS_GONE_MS = 250L
+
+        /** How long after that the game's pictures are not screen capture's. */
+        private const val OURS_AWAY_MS = 1_000L
 
         /** After standing aside for a picture that had nothing new, how long before they do again. */
         private const val ASIDE_AGAIN_MS = 10_000L

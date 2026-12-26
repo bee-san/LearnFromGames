@@ -10,6 +10,7 @@ import io.github.beesan.lfg.core.Held
 import io.github.beesan.lfg.core.InterfaceText
 import io.github.beesan.lfg.core.KeptLine
 import io.github.beesan.lfg.core.LineSorter
+import io.github.beesan.lfg.core.LookPace
 import io.github.beesan.lfg.core.Part
 import io.github.beesan.lfg.core.Perf
 import io.github.beesan.lfg.core.SettleDetector
@@ -254,6 +255,17 @@ class ReadingPipeline(
 
     /** Whether new text has been seen that is still waited for to hold still. */
     val settling: Boolean get() = detector.pending
+
+    /** The text now on screen has long enough held still to be read at this time of day, if it does; null when none is waited on. */
+    val settlesAtMs: Long? get() = if (detector.pending) detector.stillSinceMs + detector.stillMs else null
+
+    /** Whether the text last read never held still and was read for having changed too long. */
+    val restless: Boolean get() = detector.restless
+
+    /** Looks come as fast as screen capture gives pictures, so text has to hold still for longer ([LookPace.HURRIED_STILL_MS]). */
+    fun hurry(on: Boolean) {
+        detector.stillMs = if (on) LookPace.HURRIED_STILL_MS else SettleDetector.STILL_MS
+    }
 
     /**
      * Whether the next look must take a picture even of a screen known not to have changed: text is

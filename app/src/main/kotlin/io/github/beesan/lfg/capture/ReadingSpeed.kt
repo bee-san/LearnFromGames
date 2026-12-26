@@ -230,7 +230,7 @@ class SpeedResult(val rows: List<Row>, val missed: Int, val text: String) {
     companion object {
         /** The picture's own steps ([Perf]), and what each is. */
         private val STEPS = listOf(
-            "shot" to "Android's screenshot", "shot.buffer" to "copying its pixels", "shot.copy" to "copying it as a picture", "probe" to "looking for changed text",
+            "shot" to "a picture of the screen", "shot.capture" to "one from screen capture", "shot.buffer" to "copying its pixels", "shot.copy" to "copying it as a picture", "probe" to "looking for changed text",
             "read" to "ScreenAI reading", "save.picture" to "copying the screen to save", "save.crops" to "cutting the line out to save",
             "picture.write" to "writing the screen, behind the reading", "frame" to "a whole look, after the screenshot",
         )
@@ -352,6 +352,7 @@ object ReadingSpeed {
                 SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date()),
             "Read in a box, as a game with Box 1 is: $box",
             "Furigana ${on(prefs.furigana)}, known words ${on(prefs.knownWords)}, tap lookup ${prefs.tapLookup}, screen capture ${on(ScreenChanges.watching)}",
+            "Faster reading ${on(prefs.fasterReading)}, pictures ${ScreenPictures.describe()}",
             "ScreenAI: ${ms(Readers.openMs)} to open, ${ms(Readers.firstReadMs)} for its first read",
         )
     }

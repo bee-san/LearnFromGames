@@ -80,7 +80,7 @@ class ProfilesTest {
             openRouterKey = "key", steamKey = "steam", steamAccount = "me",
             backupFolder = "folder", backupEvery = Prefs.BACKUP_DAILY, backupKeep = 3, backupPictures = false, backupLast = 5, backupLastSize = 6, gsmFile = true,
             cocoonFolder = "c", esdeFolder = "e", retroArchFolder = "r", edenFolder = "d",
-            keepScreensDays = 30, wifiOnly = true, updateDictionaries = false, widgetSize = "wide",
+            fasterReading = true, keepScreensDays = 30, wifiOnly = true, updateDictionaries = false, widgetSize = "wide",
             language = "ja", translate = Prefs.TRANSLATE_EVERY, shortcut = Prefs.SHORTCUT_SELECT, buttonSounds = false,
         )
         val kept = Prefs(language = "es", translateInto = "French", stickWords = true, wheelSize = 120, colours = "teal", goalMinutes = 15, usesController = true)

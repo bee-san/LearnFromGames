@@ -29,7 +29,11 @@ package io.github.beesan.lfg.core
  * been seen typing, and is gone before it held still, is [missed]: the picture
  * before is read for it.
  */
-class SettleDetector(private val stillMs: Long = 300, private val restlessMs: Long = 6_000, private val atSentenceEnd: Boolean = true) {
+class SettleDetector(stillMs: Long = STILL_MS, private val restlessMs: Long = 6_000, private val atSentenceEnd: Boolean = true) {
+    /** How long text must hold still before it is read. Longer when looks come faster than screenshots do ([LookPace.HURRIED_STILL_MS]). */
+    @Volatile
+    var stillMs = stillMs
+
     /** A single full stop "." ends a sentence too: in a language other than Japanese, where 「……」 is not typed a dot at a time. */
     @Volatile
     var dotEnds = false
@@ -198,6 +202,8 @@ class SettleDetector(private val stillMs: Long = 300, private val restlessMs: Lo
     }
 
     companion object {
+        const val STILL_MS = 300L
+
         private const val ENDS = "。．！？!?‼⁉⁈⁇"
         private const val CLOSES = "」』）)】\"”»"
         private const val PAUSES = "…‥、，"

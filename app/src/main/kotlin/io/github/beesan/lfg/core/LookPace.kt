@@ -51,6 +51,10 @@ class ScreenshotLimit {
  * look's work; and when the picture has not changed either, it is twice as long. A button given to the
  * game, or a change on a screen that was still, cuts the pause short.
  *
+ * With pictures from screen capture ([capture]), which Android does not hold back, looks at text that is
+ * still coming or being waited on to hold still are [HURRY_MS] apart ([mayHurry]), and a change ends the pause
+ * after a much shorter stillness. All else is paced as it is with screenshots.
+ *
  * Times are uptimes in milliseconds. Used on the main thread only.
  */
 class LookPace(private val limit: ScreenshotLimit) {
@@ -63,8 +67,40 @@ class LookPace(private val limit: ScreenshotLimit) {
     private var wokenFor = ScreenshotLimit.NEVER
     private var wokenPause = 0L
 
+    /** Pictures are screen capture's for now, and come whenever they are asked for. */
+    var capture = false
+        set(value) {
+            if (field != value) {
+                field = value
+                lull = lullFrom
+                spent = 0
+            }
+        }
+
+    /** When screen capture was last asked for a picture that came. */
+    private var capturedAt = ScreenshotLimit.NEVER
+
+    /** The last look's news, and when its text will have held still. */
+    private var news = false
+    private var settlesAt = NOT_SETTLING
+
+    /** Looks hurried since text was last read, or the screen last stood still. */
+    private var spent = 0
+
+    /**
+     * Whether looks at new text are [HURRY_MS] apart. Not for ever: a picture that moves behind the text, and
+     * never lets it hold still, is looked at as often as with screenshots after [HURRY_MOST] looks.
+     */
+    val mayHurry: Boolean get() = capture && spent < HURRY_MOST
+
+    /** The next look is one of those. */
+    val hurried: Boolean get() = mayHurry && news
+
+    private val lullFrom: Long get() = if (capture) CAPTURE_LULL_MS else LULL_MS
+
     /** How long the screen must have been still for a change on it to end the long pause. */
-    private var lull = LULL_MS
+    var lull = LULL_MS
+        private set
 
     /** The screen has not changed for so long that it is looked at half as often. */
     val resting: Boolean get() = same >= QUIET_AFTER
@@ -72,15 +108,35 @@ class LookPace(private val limit: ScreenshotLimit) {
     /** The pause after a look's work, or 0 while the next look is as soon as can be. */
     private val pause: Long get() = if (resting) LONG_MS else if (quiet >= QUIET_AFTER) PAUSE_MS else 0L
 
-    /** A look is over: it found the picture as it was when [unchanged], and text not seen before when [news]. */
-    fun looked(unchanged: Boolean, news: Boolean) {
+    /** Screen capture gave a picture, asked for at [now]. */
+    fun captured(now: Long) {
+        capturedAt = now
+    }
+
+    /** The earliest a picture can be had, of whichever kind they are now. */
+    val soonest: Long get() = if (capture) capturedAt + HURRY_MS else limit.soonest
+
+    /**
+     * A look is over: it found the picture as it was when [unchanged], and text not seen before when [news].
+     * [read]: text that had held still was read from it. [settlesAt]: when the text now waited on will have
+     * held still, if it does.
+     */
+    fun looked(unchanged: Boolean, news: Boolean, read: Boolean = false, settlesAt: Long = NOT_SETTLING) {
         same = if (unchanged) same + 1 else 0
         quiet = if (news) 0 else quiet + 1
-        if (news) lull = LULL_MS
+        if (news) lull = lullFrom
+        if (hurried) spent++
+        if (read || (unchanged && !news)) spent = 0
+        this.news = news
+        this.settlesAt = settlesAt
     }
 
     /** The game was given a button, which may turn its page. */
-    fun button(now: Long) = wake(now, now + TURN_MS)
+    fun button(now: Long) {
+        // Screen capture tells of the page as it turns, however lately something else moved.
+        if (capture) lull = 0L
+        wake(now, now + TURN_MS)
+    }
 
     /**
      * The screen has changed, after being still for [stillMs]. Whether that is a reason to look. Something that moves
@@ -89,7 +145,7 @@ class LookPace(private val limit: ScreenshotLimit) {
      */
     fun changed(now: Long, stillMs: Long): Boolean {
         if (stillMs < lull) return false
-        lull *= 2
+        lull = maxOf(lull * 2, lullFrom)
         wake(now, now)
         return true
     }
@@ -108,15 +164,25 @@ class LookPace(private val limit: ScreenshotLimit) {
     fun next(beganAt: Long, endedAt: Long): Long {
         val woken = wokenAt >= endedAt
         val pause = if (woken) maxOf(pause, wokenPause) else pause
+        val captured = capturedAt >= beganAt
+        // While text is new or something just happened, the next picture is screen capture's, which Android does not hold back.
+        val soonest = if (capture && (hurried || woken) && !limit.refusedSince(beganAt)) capturedAt + HURRY_MS else limit.soonest
         val due = when {
             limit.refusedSince(beganAt) -> limit.soonest
             pause > 0L -> endedAt + pause
-            !limit.askedSince(beganAt) -> endedAt + PAUSE_MS
-            // Where a look takes long, as much time is left to the game as it took.
-            else -> endedAt + minOf(endedAt - beganAt, PAUSE_MS)
+            !captured && !limit.askedSince(beganAt) -> endedAt + PAUSE_MS
+            hurried -> maxOf(worked(beganAt, endedAt), beganAt + HURRY_MS)
+            captured -> maxOf(worked(beganAt, endedAt), capturedAt + ScreenshotLimit.GAP_MS)
+            else -> worked(beganAt, endedAt)
         }
-        return maxOf(if (woken) minOf(due, wokenFor) else due, limit.soonest)
+        // The look that finds the text has held still comes just as it has, not a little later, nor while one before it is at work.
+        // Only once: after a turn that took no picture (the game has gone), or one as late as that, it would be due for ever.
+        if (hurried && !woken && captured && settlesAt > capturedAt && settlesAt <= due + maxOf(HURRY_MS / 2, endedAt - beganAt)) return maxOf(settlesAt, endedAt)
+        return maxOf(if (woken) minOf(due, wokenFor) else due, soonest)
     }
+
+    /** Where a look takes long, as much time is left to the game as it took. */
+    private fun worked(beganAt: Long, endedAt: Long) = endedAt + minOf(endedAt - beganAt, PAUSE_MS)
 
     companion object {
         /** From the end of one look to the next, when no new text is about or no picture was taken. */
@@ -131,5 +197,24 @@ class LookPace(private val limit: ScreenshotLimit) {
 
         /** How long a screen has been still when a change on it says something: longer than most things that keep moving stop for. */
         const val LULL_MS = 1_000L
+
+        /** The same with pictures from screen capture, where a look too many costs less than a line seen late. */
+        const val CAPTURE_LULL_MS = 300L
+
+        /** From one picture of screen capture to the next while text is new. */
+        const val HURRY_MS = 100L
+
+        /** Six seconds of such looks: as long as [SettleDetector] waits for text that never holds still. */
+        const val HURRY_MOST = 60
+
+        /**
+         * How long text must hold still, looked at every [HURRY_MS]. With screenshots it is 300 ms, but in truth a whole
+         * look, 340. Simulated on pages that rest 350 ms half-way, this takes the rest for the end as often as that does
+         * (4 in 100); 300 ms does so in 11, and 400 ms in 2, but then little is won.
+         */
+        const val HURRIED_STILL_MS = 350L
+
+        /** No text is waited on. */
+        const val NOT_SETTLING = Long.MAX_VALUE
     }
 }

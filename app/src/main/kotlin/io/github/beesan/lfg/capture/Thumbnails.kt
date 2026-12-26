@@ -27,11 +27,16 @@ class Thumbnails : AutoCloseable {
     private var reader: ImageReader? = null
     private val node = RenderNode("lfg-thumbnail")
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    /** Whether the picture last fingerprinted was black all over. */
+    var black = false
+        private set
+
     private var width = 0
     private var height = 0
 
     /** 0 when the picture cannot be read this way; the caller then copies it and fingerprints that. */
     fun hash(buffer: HardwareBuffer, colorSpace: ColorSpace?): Long = try {
+        black = false
         val bitmap = Bitmap.wrapHardwareBuffer(buffer, colorSpace)
         if (bitmap == null) 0L else hashOf(bitmap).also { bitmap.recycle() }
     } catch (e: Exception) {
@@ -59,11 +64,16 @@ class Thumbnails : AutoCloseable {
             val row = IntArray(w)
             // FNV-1a over each row's pixels, not the padding after them.
             var hash = -0x340d631b7bdddcdbL
+            var seen = 0
             for (y in 0 until h) {
                 ints.position(y * stride)
                 ints.get(row)
-                for (p in row) hash = (hash xor (p.toLong() and 0xffffffffL)) * 0x100000001b3L
+                for (p in row) {
+                    hash = (hash xor (p.toLong() and 0xffffffffL)) * 0x100000001b3L
+                    seen = seen or p
+                }
             }
+            black = seen and 0xFFFFFF == 0
             if (hash == 0L) 1L else hash
         } finally {
             image.close()

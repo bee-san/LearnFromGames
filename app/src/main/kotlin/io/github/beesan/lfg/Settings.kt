@@ -133,6 +133,11 @@ data class Prefs(
     val interfaceApart: Boolean = true,
     /** Rows of a game's text its two readers do not agree on are read again, and what two readings say is kept ([io.github.beesan.lfg.ocr.Vote]). */
     val readTwice: Boolean = false,
+    /**
+     * The game's pictures come from screen capture while it runs, not from Android's screenshots, which are held to one
+     * every 333 ms ([io.github.beesan.lfg.capture.ScreenPictures]). Off until it is known what it costs a handheld's games.
+     */
+    val fasterReading: Boolean = false,
     /** Text only one of the two readers sees, mostly signs and shapes in a game's pictures, is not read at all. */
     val leaveScenery: Boolean = false,
     /** A game is linked to its visual novel on VNDB by itself when the match is certain, for its character names. */
@@ -201,6 +206,12 @@ data class Prefs(
     /** Translate and Explain are offered wherever a line shows, once there is a key to ask with. */
     val aiReady: Boolean get() = openRouterKey.isNotBlank()
 
+    /** Readings or strokes stand over the game's text, line after line. */
+    val marksText: Boolean get() = furigana || knownWords
+
+    /** [fasterReading], where it is of use: with [marksText] each picture is a screenshot, and screen capture's would only cost. */
+    val readsCapture: Boolean get() = fasterReading && !marksText
+
     /**
      * Lines can be translated: by the model with a key, else on the device by Google Translate's offline models,
      * which have most languages but not all.
@@ -227,7 +238,7 @@ data class Prefs(
         backupPictures = from.backupPictures, backupLast = from.backupLast, backupLastSize = from.backupLastSize, gsmFile = from.gsmFile,
         cocoonFolder = from.cocoonFolder, esdeFolder = from.esdeFolder, retroArchFolder = from.retroArchFolder, edenFolder = from.edenFolder,
         keepScreensDays = from.keepScreensDays, wifiOnly = from.wifiOnly, updateDictionaries = from.updateDictionaries, updateApp = from.updateApp,
-        widgetSize = from.widgetSize, interfaceApart = from.interfaceApart,
+        widgetSize = from.widgetSize, interfaceApart = from.interfaceApart, fasterReading = from.fasterReading,
     )
 
     val picking: io.github.beesan.lfg.core.Selection
@@ -336,6 +347,7 @@ class Settings(context: Context) {
             appsInReadingTime = store.getBoolean("appsInReadingTime", d.appsInReadingTime),
             interfaceApart = store.getBoolean("interfaceApart", d.interfaceApart),
             readTwice = store.getBoolean("readTwice", d.readTwice),
+            fasterReading = store.getBoolean("fasterReading", d.fasterReading),
             leaveScenery = store.getBoolean("leaveScenery", d.leaveScenery),
             namesAuto = store.getBoolean("namesAuto", d.namesAuto),
             namesHonorifics = store.getBoolean("namesHonorifics", d.namesHonorifics),
@@ -432,6 +444,7 @@ class Settings(context: Context) {
             .putBoolean("appsInReadingTime", next.appsInReadingTime)
             .putBoolean("interfaceApart", next.interfaceApart)
             .putBoolean("readTwice", next.readTwice)
+            .putBoolean("fasterReading", next.fasterReading)
             .putBoolean("leaveScenery", next.leaveScenery)
             .putBoolean("namesAuto", next.namesAuto)
             .putBoolean("namesHonorifics", next.namesHonorifics)
