@@ -1,0 +1,42 @@
+/* SPDX-FileCopyrightText: Readers contributors
+   SPDX-FileCopyrightText: LearnFromGames contributors
+   SPDX-License-Identifier: GPL-2.0-or-later
+   Book: a page of a printed dictionary. Mincho type, senses numbered in the margin in the
+   accent, each dictionary's name centred in a ruled line.
+   Adapted from Furoshiki's Shoin (書院, shared/popup/themes/shoin.css), 2026-12-26: LFG's page
+   and buttons, the centred names, no capitals or slanted type. Its colours are in EntryLook.kt. */
+html{font:16px/1.6 serif}
+:lang(ja),:lang(zh),:lang(ko){font-family:serif}
+body{padding:14px 18px 18px}
+.lfg-head{column-gap:.9em;padding:0}
+.lfg-term{font-size:1.9em;font-weight:600;letter-spacing:.05em}
+.lfg-term rt{font-size:.44em;color:var(--text);letter-spacing:.1em}
+.lfg-button,.lfg-back{border-radius:2px}
+.lfg-audio,.lfg-update{border-color:var(--text)}
+.lfg-card{border-width:1px;background:none}
+.lfg-card[data-state="in-anki"]{background:none}
+.lfg-pitch-tag,.lfg-freq,.lfg-tag,.lfg-source,.lfg-back{font-family:system-ui,sans-serif}
+.lfg-meta{gap:2px 1em;margin:.5em 0 0}
+.lfg-pitch-tag,.lfg-freq{font-size:.7em;border-radius:2px}
+.lfg-freq-name{background:none;color:var(--dim);padding:0 .4em 0 0;font-weight:400}
+.lfg-freq-value{background:none;padding:0;font-weight:700}
+.lfg-path{margin:.3em 0 0;font-size:.85em}
+.lfg-entry+.lfg-entry{border-top:3px double var(--border-strong);margin-top:18px;padding-top:14px}
+.lfg-dict{border:0;border-radius:0;background:none;box-shadow:none;margin-top:12px;padding:0}
+.lfg-dict[data-folded]{padding:0}
+.lfg-fold,.lfg-dict[data-folded]>.lfg-fold{margin:0;padding:0;gap:.8em}
+.lfg-fold:active,.lfg-fold[data-on]{border-radius:2px;box-shadow:0 0 0 4px var(--soft)}
+.lfg-fold[data-on]{box-shadow:0 0 0 4px var(--soft),0 0 0 6px var(--accent)}
+.lfg-fold[data-on]>.lfg-source{color:var(--text)}
+.lfg-fold::before,.lfg-fold::after{content:"";flex:1;height:1px;background:var(--border-strong)}
+.lfg-fold .lfg-chevron{order:1;margin-left:-.5em}
+.lfg-fold::after{order:2}
+.lfg-fold[data-on]::before,.lfg-fold[data-on]::after{background:none}
+.lfg-source{background:none;border-radius:0;padding:0;color:var(--dim);font-size:.7em;font-weight:500;letter-spacing:.06em}
+.lfg-chevron{width:14px;height:14px}
+.lfg-senses{margin:.1em 0 0;padding-left:1.7em}
+.lfg-senses>li{margin:.2em 0}
+.lfg-senses>li::marker{color:var(--accent);font-weight:700}
+.lfg-senses>li:only-child{margin-left:-1.7em}
+.lfg-senses>li[data-picked]{box-shadow:0 0 0 2px var(--accent);border-radius:2px}
+.lfg-tag{background:none;color:var(--accent);border-radius:0;padding:0;margin-right:.6em;font-size:.72em;font-weight:500}

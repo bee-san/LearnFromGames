@@ -173,4 +173,6 @@ dependencies {
     testImplementation(libs.junit)
     // The same reader runs on the build machine against the real models.
     testImplementation(libs.onnxruntime.jvm)
+    // SQLite on the build machine, the one Room's compiler checks the queries with: for tests of a query.
+    testImplementation(libs.sqlite.jdbc)
 }

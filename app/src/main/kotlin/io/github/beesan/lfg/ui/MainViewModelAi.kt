@@ -18,11 +18,13 @@ import kotlinx.serialization.json.Json
 fun MainViewModel.translateLine() {
     val line = opened ?: return
     if (_translation.value.busy) return
+    // As the button says: "Translate again" once there is one, which the line as it was opened may not have yet.
+    val again = _translation.value.text != null
     _translation.update { it.copy(busy = true, error = null, writing = null) }
     viewModelScope.launch {
         val answer = try {
             MainViewModel.TranslationState(
-                app.translator.translate(line) { text -> _translation.update { if (it.busy && opened?.id == line.id) it.copy(writing = text) else it } },
+                app.translator.translate(line, again) { text -> _translation.update { if (it.busy && opened?.id == line.id) it.copy(writing = text) else it } },
             )
         } catch (e: OpenRouter.Failure) {
             MainViewModel.TranslationState(_translation.value.text, error = e.message)

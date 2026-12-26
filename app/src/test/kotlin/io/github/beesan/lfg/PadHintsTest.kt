@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.beesan.lfg
 
+import io.github.beesan.lfg.core.EntryLook
+import io.github.beesan.lfg.core.EntryStyle
 import io.github.beesan.lfg.core.PadKeys
 import io.github.beesan.lfg.core.Palette
 import io.github.beesan.lfg.dict.Entry
@@ -34,7 +36,7 @@ class PadHintsTest {
         assertTrue(EntryHtml.BASE_CSS.contains("html[data-pad] .lfg-entry[data-current] .lfg-key:not(:empty){display:grid}"))
         assertEquals("""lfgPad({"listen":"Y","card":"A","update":"Start"});""", EntryHtml.padScript(PadKeys.of(0, swapConfirm = false)))
         assertEquals("lfgPad(null);", EntryHtml.padScript(null))
-        val head = EntryHtml.listHead(emptyList(), Palette.of(Palette.PINK, Palette.THEME_DARK, systemDark = true))
+        val head = EntryHtml.listHead(emptyList(), EntryStyle(EntryLook.CARDS, Palette.of(Palette.PINK, Palette.THEME_DARK, systemDark = true)))
         assertTrue(head.contains("function lfgPad"))
     }
 
@@ -53,15 +55,16 @@ class PadHintsTest {
 
     @Test
     fun aSchemeThatComesOneWayIsThatWayInEitherTheme() {
-        // Miku has both.
+        // Miku and Solarized have both.
         assertNull(Palette.fixed(Palette.MIKU))
+        assertNull(Palette.fixed(Palette.SOLARIZED))
         assertTrue(Palette.of(Palette.MIKU, Palette.THEME_DARK, systemDark = false).dark)
         assertFalse(Palette.of(Palette.MIKU, Palette.THEME_LIGHT, systemDark = true).dark)
         for (scheme in listOf(Palette.BUNKO, Palette.ISLAND)) {
             assertEquals(false, Palette.fixed(scheme))
             assertFalse(scheme, Palette.of(scheme, Palette.THEME_DARK, systemDark = true).dark)
         }
-        for (scheme in listOf(Palette.PHANTOM, Palette.SHEIKAH)) {
+        for (scheme in listOf(Palette.PHANTOM, Palette.SHEIKAH, Palette.KON)) {
             assertEquals(true, Palette.fixed(scheme))
             assertTrue(scheme, Palette.of(scheme, Palette.THEME_LIGHT, systemDark = false).dark)
         }
@@ -70,19 +73,13 @@ class PadHintsTest {
         assertEquals(Palette.of(Palette.PINK, Palette.THEME_DARK, systemDark = true), Palette.of("gone", Palette.THEME_DARK, systemDark = true))
     }
 
-    /** WCAG contrast of two ARGB colours. */
-    private fun contrast(a: Int, b: Int): Double {
-        fun channel(v: Int): Double = (v / 255.0).let { if (it <= 0.03928) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
-        fun light(c: Int) = 0.2126 * channel(c shr 16 and 0xFF) + 0.7152 * channel(c shr 8 and 0xFF) + 0.0722 * channel(c and 0xFF)
-        val (hi, lo) = listOf(light(a), light(b)).sortedDescending()
-        return (hi + 0.05) / (lo + 0.05)
-    }
+    private fun contrast(a: Int, b: Int): Double = Palette.contrast(a, b)
 
     @Test
     fun theNewSchemesCanBeRead() {
-        val schemes = listOf(Palette.MIKU, Palette.BUNKO, Palette.PHANTOM, Palette.SHEIKAH, Palette.ISLAND)
+        val schemes = listOf(Palette.MIKU, Palette.BUNKO, Palette.PHANTOM, Palette.SHEIKAH, Palette.ISLAND, Palette.SOLARIZED, Palette.KON)
         val palettes = schemes.flatMap { listOf(Palette.of(it, Palette.THEME_DARK, systemDark = true), Palette.of(it, Palette.THEME_LIGHT, systemDark = false)) }.distinct()
-        assertEquals(6, palettes.size)
+        assertEquals(9, palettes.size)
         for (p in palettes) {
             val name = "bg %06x".format(p.bg and 0xFFFFFF)
             for (ground in listOf(p.bg, p.surface)) {

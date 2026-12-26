@@ -36,6 +36,7 @@ import io.github.beesan.lfg.lookup.LookupState
 import io.github.beesan.lfg.names.VnQuestion
 import io.github.beesan.lfg.ui.Lfg
 import io.github.beesan.lfg.ui.MainActivity
+import io.github.beesan.lfg.ui.entryStyle
 import io.github.beesan.lfg.ui.palette
 import io.github.beesan.lfg.widget.WidgetData
 
@@ -699,6 +700,7 @@ class OverlayHost(
         if (gameDisplay == Display.INVALID_DISPLAY) return
         // A new scheme, or light and dark swapped: the views take their colours when made, so they are made again.
         val palette = service.palette(prefs())
+        val look = service.entryStyle(prefs(), palette)
         val glass = prefs().popupSeeThrough
         // The lines' screen is drawn in Compose, with the app's colours.
         if (Lfg.palette != palette) Lfg.palette = palette
@@ -715,14 +717,15 @@ class OverlayHost(
             panelView = null
             card = null
             cardView = null
-        } else if (glass != popupGlass && popupView != null) {
-            // The popup takes its ground when made.
+        } else if ((glass != popupGlass || look != Ink.entry) && popupView != null) {
+            // The popup takes its ground and its look when made.
             listOfNotNull(popup, shade).forEach { it.remove() }
             popup = null
             popupView = null
             shade = null
         }
         popupGlass = glass
+        Ink.entry = look
         val host = manager(gameDisplay) ?: return
         val lines = if (gameInFront) state.lines else emptyList()
 
@@ -753,7 +756,7 @@ class OverlayHost(
             val display = gameDisplay
             handler.post {
                 if (popupView == null && gameDisplay == display) {
-                    popupView = OverlayPopupView(this, host.first).also { it.entry.prewarm(styles(), Ink.palette) }
+                    popupView = OverlayPopupView(this, host.first).also { it.entry.prewarm(styles(), Ink.entry) }
                 }
             }
         }
@@ -1204,7 +1207,6 @@ class OverlayHost(
         const val APP_OPENING_MS = 2000L
 
         /** The popup's corners, as Hachidori's, and the room round it for its shadow. */
-        const val POPUP_RADIUS_DP = 14f
         const val SHADE_DP = 18f
 
         /** How long after a touch outside the strips to wait for the strip or entry it may have been on. */

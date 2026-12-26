@@ -11,6 +11,7 @@ import io.github.beesan.lfg.core.Blocks
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.BoxSuggestion
 import io.github.beesan.lfg.core.DialogueBox
+import io.github.beesan.lfg.core.LookPace
 import io.github.beesan.lfg.core.TextLine
 import io.github.beesan.lfg.core.TreeText
 import io.github.beesan.lfg.data.Game
@@ -94,11 +95,7 @@ internal suspend fun LfgAccessibilityService.readAndShow(game: Game, target: Lfg
     shooting = true
     overlays.showReadButton(null)
     delay(LfgAccessibilityService.OVERLAY_SETTLE_MS)
-    // Before Android 14 the picture is of the whole screen, which a window of ours that has just left may still show.
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        val wait = overlays.oursGoneAt + LfgAccessibilityService.OURS_GONE_MS - SystemClock.uptimeMillis()
-        if (wait > 0) delay(wait)
-    }
+    delay(oursOffAt() - SystemClock.uptimeMillis())
 
     val window = windowsOnAllDisplays.let { all ->
         (0 until all.size()).asSequence().flatMap { all.valueAt(it).asSequence() }.firstOrNull { it.id == target.windowId }
@@ -107,10 +104,11 @@ internal suspend fun LfgAccessibilityService.readAndShow(game: Game, target: Lfg
     val screen = Box(target.bounds.left, target.bounds.top, target.bounds.right, target.bounds.bottom)
     val treeLines = TreeText.lines(tree.nodes, screen)
 
-    // Android gives a service about three screenshots a second; one refused is tried again once.
+    // Android gives a service about three screenshots a second; one it gave none for is tried again once.
     val shot = if (Readers.reader != null) {
+        delay(screenshotLimit.soonest - SystemClock.uptimeMillis())
         shoot(target)?.takeIf { it.bitmap != null || it.secure } ?: run {
-            delay(LfgAccessibilityService.INTERVAL_MS)
+            delay(LookPace.PAUSE_MS)
             shoot(target)
         }
     } else {
@@ -208,9 +206,13 @@ internal fun LfgAccessibilityService.startContinuous(game: Game, target: LfgAcce
         }
     }
     val looking = scope.launch {
-        var blackLooks = 0
+        var blackSince = 0L
+        // Paced as the game's own reading is, but never at rest: a button is not listened for here.
+        val pace = LookPace(screenshotLimit)
+        var turnAt = SystemClock.uptimeMillis()
         while (isActive && asked?.continuous == true) {
-            delay(LfgAccessibilityService.INTERVAL_MS)
+            delay(maxOf(pace.next(turnAt, SystemClock.uptimeMillis()), oursOffAt()) - SystemClock.uptimeMillis())
+            turnAt = SystemClock.uptimeMillis()
             if (Readers.reader == null || controller.state.value.controllerMode) continue
             val shotAtMs = SystemClock.uptimeMillis()
             val shot = shoot(target, quiet = true) ?: continue
@@ -218,14 +220,15 @@ internal fun LfgAccessibilityService.startContinuous(game: Game, target: LfgAcce
                 shot.bitmap?.recycle()
                 // Android 14 says when a window is secure; before it, a secure window is only black,
                 // and so is a fade, a loading screen or a dark scene. Black for a while is the app's doing.
-                if (shot.bitmap == null || ++blackLooks * LfgAccessibilityService.INTERVAL_MS >= LfgAccessibilityService.BLACK_GIVE_UP_MS) {
+                if (blackSince == 0L) blackSince = shotAtMs
+                if (shot.bitmap == null || shotAtMs - blackSince >= LfgAccessibilityService.BLACK_GIVE_UP_MS) {
                     toast("This app blocks screenshots, so LFG can't read it.")
                     endAsked()
                     break
                 }
                 continue
             }
-            blackLooks = 0
+            blackSince = 0L
             val whole = shot.bitmap ?: continue
             // A picture of the whole screen shows the readings over the text, which the region is watched past.
             val drawn = if (shot.whole) overlays.drawnOn(target.displayId) else emptyList()
@@ -257,11 +260,14 @@ internal fun LfgAccessibilityService.startContinuous(game: Game, target: LfgAcce
                         regionMarksAside = true
                         overlays.textMarksAside = true
                     }
+                    pace.looked(unchanged = false, news = changed || regional.unread)
                 } else if (cut != null) {
                     regional.endWatch()
+                    val before = regional.latest.value
                     withContext(Dispatchers.Default) {
-                        regional.onFrame(cut, game, target.displayId, System.currentTimeMillis(), left + shot.offsetX, top + shot.offsetY, ours = notice)
+                        regional.onFrame(cut, game, target.displayId, wallClock(shotAtMs), left + shot.offsetX, top + shot.offsetY, ours = notice)
                     }
+                    pace.looked(unchanged = false, news = regional.unread || regional.latest.value !== before)
                     // The text has held still, and was read if it was new: the readings come back over it.
                     if (overlays.textMarksAside && !regional.settling) {
                         regionMarksAside = false
@@ -524,6 +530,7 @@ internal suspend fun LfgAccessibilityService.shoot(target: LfgAccessibilityServi
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         val (bitmap, error) = windowShot(target.windowId)
         if (error == AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW) return LfgAccessibilityService.Shot(null, 0, 0, secure = true)
+        if (error == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) return null
         if (bitmap != null) return LfgAccessibilityService.Shot(bitmap, target.bounds.left, target.bounds.top, secure = isBlack(bitmap))
     }
     // The whole screen: nothing of ours may be drawn on it but the readings over the text, which a region is watched past.

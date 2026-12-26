@@ -3,6 +3,7 @@ package io.github.beesan.lfg
 
 import android.content.Context
 import android.content.SharedPreferences
+import io.github.beesan.lfg.core.EntryLook
 import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.Palette
 import io.github.beesan.lfg.core.ReadingGoals
@@ -75,6 +76,8 @@ data class Prefs(
     val colours: String = Palette.PINK,
     /** [Palette.THEME_SYSTEM], [Palette.THEME_LIGHT] or [Palette.THEME_DARK]. */
     val theme: String = Palette.THEME_SYSTEM,
+    /** How dictionary entries look: an [EntryLook]'s id, or [EntryLook.MATCH] for the one that goes with [colours]. */
+    val entryLook: String = EntryLook.MATCH,
     /** [TRANSLATE_OFF], [TRANSLATE_ASK] or [TRANSLATE_EVERY]. */
     val translate: String = TRANSLATE_OFF,
     /** The OpenRouter key translations and recaps use. Kept apart from the rest, so a backup never carries it. */
@@ -303,6 +306,7 @@ class Settings(context: Context) {
             widgetSize = store.getString("widgetSize", d.widgetSize) ?: d.widgetSize,
             colours = store.getString("colours", d.colours) ?: d.colours,
             theme = store.getString("theme", d.theme) ?: d.theme,
+            entryLook = store.getString("entryLook", d.entryLook) ?: d.entryLook,
             translate = store.getString("translate", d.translate) ?: d.translate,
             openRouterKey = secrets.getString("openRouterKey", d.openRouterKey) ?: d.openRouterKey,
             // The old default is the new one: it was kept for everyone who changed any setting, not chosen.
@@ -399,6 +403,7 @@ class Settings(context: Context) {
             .putString("widgetSize", next.widgetSize)
             .putString("colours", next.colours)
             .putString("theme", next.theme)
+            .putString("entryLook", next.entryLook)
             .putString("translate", next.translate)
             .putString("model", next.model)
             .putString("translateInto", next.translateInto)

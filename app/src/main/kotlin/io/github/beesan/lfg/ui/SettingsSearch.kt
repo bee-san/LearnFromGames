@@ -71,9 +71,10 @@ object SettingsIndex {
             setting("Quick Settings tile", "A tile for each profile, to switch to it from anywhere", "quick tile add to quick settings shade notification quick switch")
             setting("Rename", "Call a profile what you like", "name")
         },
-        page(Page.APPEARANCE, "Appearance", "Colours, light or dark, and sounds", "look style display") {
+        page(Page.APPEARANCE, "Appearance", "Colours, light or dark, how entries look, and sounds", "look style display") {
             setting("Theme", "Light, dark, or match system", "dark mode night black white")
-            setting("Colours", "Pink, Miku, Bunko and seven more", "colors color colour scheme palette accent mono amber teal purple phantom sheikah island")
+            setting("Colours", "Pink, Miku, Bunko and nine more", "colors color colour scheme palette accent mono amber teal purple phantom sheikah island solarized kon")
+            setting("Dictionary entries", "How a word's entry looks over the game", "popup look style theme font text size bigger large compact dense plain book serif black cards")
             setting("Button sounds", "Buttons click when you press them", "click audio mute sfx")
             setting("Wheel and lookup sounds", "A tick as you move, a thock when you pick", "audio sfx mute tick click radial ring menu")
             setting("Sound volume", "How loud LFG's own sounds are", "audio loud quiet level sfx")

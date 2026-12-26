@@ -9,8 +9,8 @@ package io.github.beesan.lfg.core
  * mean something, so they stay the same in every scheme.
  *
  * A scheme named after something comes as that thing is: Bunko and Island
- * are light only, Phantom and Sheikah dark only ([fixed]), whatever the
- * theme says. Miku has both.
+ * are light only, Phantom, Sheikah and Kon dark only ([fixed]), whatever the
+ * theme says. Miku and Solarized have both.
  */
 data class Palette(
     val dark: Boolean,
@@ -47,6 +47,24 @@ data class Palette(
     /** The accent at a quarter strength: behind the marked word. */
     val wash: Int get() = (accent and 0x00FFFFFF) or (0x3D shl 24)
 
+    /**
+     * The same colours for someone who asked Android for high contrast: text
+     * in black or white, and every other colour that words or edges are drawn
+     * in brought towards that until it stands out [STRONG] to 1 from each
+     * ground it is on.
+     */
+    fun strong(): Palette {
+        val ink = c(if (dark) 0xFFFFFF else 0x000000)
+        fun clear(colour: Int, vararg grounds: Int): Int =
+            (0..100 step 5).map { mix(colour, ink, it) }.first { now -> now == ink || grounds.all { contrast(now, it) >= STRONG } }
+        val quiet = clear(dim, bg, surface, soft, chip)
+        return copy(
+            text = ink, dim = quiet, border = quiet, borderStrong = quiet, accent = clear(accent, bg, surface, soft),
+            ok = clear(ok, bg, surface, okSoft), warn = clear(warn, bg, surface), error = clear(error, bg, surface),
+            freqName = chip, freqNameText = ink,
+        )
+    }
+
     companion object {
         const val PINK = "pink"
         const val MONO = "mono"
@@ -58,11 +76,32 @@ data class Palette(
         const val PHANTOM = "phantom"
         const val SHEIKAH = "sheikah"
         const val ISLAND = "island"
+        const val SOLARIZED = "solarized"
+        const val KON = "kon"
+
+        /** The least contrast of what [strong] draws: WCAG's AAA. */
+        const val STRONG = 7.0
+
+        /** WCAG's contrast of two colours, from 1 to 21. */
+        fun contrast(a: Int, b: Int): Double {
+            fun channel(v: Int): Double = (v / 255.0).let { if (it <= 0.03928) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+            fun light(c: Int) = 0.2126 * channel(c shr 16 and 0xFF) + 0.7152 * channel(c shr 8 and 0xFF) + 0.0722 * channel(c and 0xFF)
+            val one = light(a)
+            val other = light(b)
+            return (maxOf(one, other) + 0.05) / (minOf(one, other) + 0.05)
+        }
+
+        /** [a] with [percent] of [b] in it. */
+        fun mix(a: Int, b: Int, percent: Int): Int {
+            fun part(shift: Int) = ((a shr shift and 0xFF) * (100 - percent) + (b shr shift and 0xFF) * percent) / 100 shl shift
+            return (0xFF shl 24) or part(16) or part(8) or part(0)
+        }
 
         /** The schemes in the order Settings lists them, with their names. */
         val SCHEMES = listOf(
             PINK to "Pink", MONO to "Mono", AMBER to "Amber", TEAL to "Teal", PURPLE to "Purple",
             MIKU to "Miku", BUNKO to "Bunko", PHANTOM to "Phantom", SHEIKAH to "Sheikah", ISLAND to "Island",
+            SOLARIZED to "Solarized", KON to "Kon",
         )
 
         const val THEME_SYSTEM = "system"
@@ -89,7 +128,7 @@ data class Palette(
             else -> null
         }
 
-        private fun c(hex: Long) = (hex or 0xFF000000).toInt()
+        internal fun c(hex: Long) = (hex or 0xFF000000).toInt()
 
         private val DARK = mapOf(
             PINK to Palette(
@@ -136,6 +175,18 @@ data class Palette(
                 c(0x5FD4F4), c(0x5FD4F4), c(0x06222C), c(0x19343F), c(0x5FD38D), c(0x0E2A22), c(0xE0B46A), c(0xF08A8C),
                 c(0x5FD4F4), c(0xF09A3E), c(0xC9A0FF), c(0x1F2A31), c(0x3B3428), c(0xF7B76D),
             ),
+            // Ethan Schoonover's Solarized, its greys and its yellow lightened until they can be read.
+            SOLARIZED to Palette(
+                true, c(0x002B36), c(0x073642), c(0x00212B), c(0x17505E), c(0x586E75), c(0xEEE8D5), c(0xA8B5B5),
+                c(0xDCAA20), c(0xDCAA20), c(0x231A00), c(0x0B4250), c(0x5FD38D), c(0x0A3B35), c(0xE0B46A), c(0xF59C9D),
+                c(0xDCAA20), c(0x35BDB2), c(0x6CB4F0), c(0x0B4250), c(0x0F4A52), c(0xA9E5DF),
+            ),
+            // Cream on deep indigo (紺): Furoshiki's Kon (its shared/popup/themes/kon.css). Dark only.
+            KON to Palette(
+                true, c(0x101A3A), c(0x18244D), c(0x0B132C), c(0x35406A), c(0x5C678F), c(0xECE5D3), c(0xB0B8D4),
+                c(0xFFFFFF), c(0xECE5D3), c(0x101A3A), c(0x24315F), c(0x5FD38D), c(0x15363F), c(0xE0B46A), c(0xF59C9D),
+                c(0xECE5D3), c(0x8FB4FF), c(0xE8A0A8), c(0x1E2A57), c(0x2B396D), c(0xDCE3FF),
+            ),
         )
 
         private val LIGHT = mapOf(
@@ -151,7 +202,7 @@ data class Palette(
             ),
             AMBER to Palette(
                 false, c(0xF4F2EE), c(0xFFFFFF), c(0xEAE6DF), c(0xE2DFD8), c(0xBDB8AE), c(0x1D1B16), c(0x66625A),
-                c(0xA86300), c(0xA86300), c(0xFFFFFF), c(0xFFF3DF), c(0x1D8048), c(0xE3F5EA), c(0x8A5A00), c(0xB3261E),
+                c(0x9C5C00), c(0xA86300), c(0xFFFFFF), c(0xFFF3DF), c(0x1D8048), c(0xE3F5EA), c(0x8A5A00), c(0xB3261E),
                 c(0xE08E00), c(0x0F9488), c(0x2F6FE0), c(0xF3F1EC), c(0xD5F2EE), c(0x0B4F48),
             ),
             TEAL to Palette(
@@ -180,6 +231,11 @@ data class Palette(
                 false, c(0xF8F4E3), c(0xFDFCF7), c(0xEFE8D0), c(0xE8DFC6), c(0xC4B594), c(0x4F3D2A), c(0x6F5C47),
                 c(0x066A62), c(0x14B5A6), c(0x06302D), c(0xD4EAD9), c(0x1D8048), c(0xE5F4EA), c(0x8A5A00), c(0xB3261E),
                 c(0x14B5A6), c(0xE0A800), c(0xE0533F), c(0xEFE8D0), c(0xF5C33B), c(0x4F3D2A),
+            ),
+            SOLARIZED to Palette(
+                false, c(0xFDF6E3), c(0xFFFBF0), c(0xF1EAD5), c(0xE6DFC8), c(0xB9B49F), c(0x073642), c(0x4A5D64),
+                c(0x6E5200), c(0x6E5200), c(0xFFFFFF), c(0xF3E9C9), c(0x19653D), c(0xE6EFD6), c(0x7A5000), c(0xA8231B),
+                c(0xB58900), c(0x2AA198), c(0x268BD2), c(0xEEE8D5), c(0xD8EBE2), c(0x0D4F4A),
             ),
         )
     }
