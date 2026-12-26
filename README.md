@@ -289,6 +289,29 @@ reading but LFG looking about every 0.4 s and waiting for the text to hold still
 Settings › Help and diagnostics › Reading speed times all of it on the device it
 runs on.
 
+**Faster reading** (Settings › Text recognition, off at first, Android 13 and older)
+shortens that wait. While sentence audio or animated pictures already record the
+screen, the game's pictures come from that recording, which Android does not limit
+to three a second as it does screenshots. LFG first checks that both give the same
+pixels, and goes back to screenshots whenever they do not. It is not used while
+furigana or known words show, nor behind an open entry. Same build, setting off and
+on, in both orders, on the 4-core x86_64 Android 13 emulator with software graphics
+(26 December 2026), from the whole line being on screen to its words being there to
+look up:
+
+| | Off, median / slowest tenth | On | Pages each |
+| --- | --- | --- | --- |
+| A line that appears at once, no 。 at its end | 500 / 634 ms | 454 / 504 ms | 80 |
+| The same, ending in 。 | 177 / 337 ms | 168 / 223 ms | 40 |
+| A line typed out | 509 / 696 ms | 508 / 642 ms | 90 |
+| A line typed out over a moving picture | 1,082 / 1,277 ms | 1,058 / 1,353 ms | 48 |
+| LFG's CPU use, moving picture | 20% of a core | 33% | |
+| Frames the game drew in 40 s | 1,036 and 1,096 | 875 and 942 | |
+
+So there it takes the slowest waits off still scenes, and costs the game about one
+frame in seven while its picture moves, as Android draws the screen a second time.
+A handheld's graphics chip may well do better; it has not been tried on one.
+
 A second round, on the debug build with its native code now optimised as in a
 release (it was built at -O0, which made VOCR and libwebp several times slower
 there than for anyone using the app), before and after on the same emulator:
