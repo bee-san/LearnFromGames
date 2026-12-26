@@ -209,9 +209,10 @@ class LookPace(private val limit: ScreenshotLimit) {
 
         /**
          * How long text must hold still, looked at every [HURRY_MS]. With screenshots it is 300 ms, but in truth a whole
-         * look, 340; at that, a rest in the middle of a page would be taken for its end three times as often.
+         * look, 340. Simulated on pages that rest 350 ms half-way, this takes the rest for the end as often as that does
+         * (4 in 100); 300 ms does so in 11, and 400 ms in 2, but then little is won.
          */
-        const val HURRIED_STILL_MS = 400L
+        const val HURRIED_STILL_MS = 350L
 
         /** No text is waited on. */
         const val NOT_SETTLING = Long.MAX_VALUE
