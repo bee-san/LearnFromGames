@@ -20,12 +20,12 @@ internal suspend fun Recapper.tell(what: OverlayHost.RecapOf, gameId: String, ga
 
 /**
  * What the recap chosen says: what went wrong, what is written of it so far, or the whole of it. One written again
- * keeps the text it had in sight until there is something new, under a word that it is being written.
+ * keeps the text it had in sight until there is something new, dimmed, under a word that it is being written.
  */
 internal fun recapSays(answer: OverlayHost.Answer?): Pair<String, Tone> = when {
     answer?.error != null -> answer.error to Tone.ACCENT
     answer?.writing != null -> answer.writing!! to Tone.TEXT
-    answer?.text != null -> (if (answer.busy) "$WRITING\n\n${answer.text}" else answer.text) to Tone.TEXT
+    answer?.text != null -> if (answer.busy) "$WRITING\n\n${answer.text}" to Tone.DIM else answer.text to Tone.TEXT
     else -> WRITING to Tone.DIM
 }
 

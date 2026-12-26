@@ -123,7 +123,7 @@ class RecapTest {
 
     @Test
     fun aRecapWrittenAgainSaysSoOverTheOneItHad() {
-        assertEquals("Writing…\n\nYou arrive." to Tone.TEXT, recapSays(Answer("You arrive.", busy = true)))
+        assertEquals("Writing…\n\nYou arrive." to Tone.DIM, recapSays(Answer("You arrive.", busy = true)))
         assertEquals("The eld" to Tone.TEXT, recapSays(Answer("You arrive.", busy = true, partial = "The eld")))
     }
 
