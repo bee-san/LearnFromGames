@@ -5,7 +5,7 @@
    Adapted from Furoshiki's Dense (shared/popup/themes/dense.css), 2026-12-26: LFG's page
    and buttons, and the app's colours in place of its own. */
 html{font-size:13.5px;line-height:1.35}
-body{padding:5px 9px 8px}
+body{padding:8px 9px}
 .lfg-head{align-items:center;column-gap:.55em;padding:0}
 .lfg-term{font-size:1.45em;font-weight:700}
 .lfg-graph{margin-bottom:0}

@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -130,13 +131,15 @@ internal fun EntryLookPicker(prefs: Prefs, onPick: (String) -> Unit) {
     }
     val shape = RoundedCornerShape(style.look.corner.dp)
     Column(Modifier.fillMaxWidth().bringIntoViewRequester(inSight).onSizeChanged { size = it }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        AndroidView(
-            factory = { EntryPreview(it) },
-            update = { it.show(style) },
-            onRelease = { it.entry.destroy() },
-            modifier = Modifier.fillMaxWidth().height(height).clip(shape).border(1.dp, Lfg.BorderStrong, shape)
-                .semantics { contentDescription = "${style.look.label}: ${style.look.about}" },
-        )
+        // Said on a box round the view: a view hidden from a screen reader takes its own description with it.
+        Box(Modifier.semantics { contentDescription = "${style.look.label}: ${style.look.about}" }) {
+            AndroidView(
+                factory = { EntryPreview(it) },
+                update = { it.show(style) },
+                onRelease = { it.entry.destroy() },
+                modifier = Modifier.fillMaxWidth().height(height).clip(shape).border(1.dp, Lfg.BorderStrong, shape),
+            )
+        }
         Segmented(
             listOf(EntryLook.MATCH to "Match colours") + EntryLook.entries.map { it.id to it.label },
             current = EntryLook.named(prefs.entryLook)?.id ?: EntryLook.MATCH,
