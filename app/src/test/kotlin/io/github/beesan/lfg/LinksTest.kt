@@ -84,4 +84,16 @@ class LinksTest {
         assertTrue(EntryHtml.BASE_CSS.contains(""".lfg-card[data-state="in-anki"]+.lfg-update{display:inline-flex}"""))
         assertFalse(EntryHtml.page(entry, emptyList()).contains("lfg-update\""))
     }
+
+    @Test
+    fun theKnownButtonIsInAListAndShowsOnlyBesideAWordWithNoCard() {
+        val listed = EntryHtml.listBody(listOf(entry)) { false }
+        assertTrue(listed, listed.contains("""<a class="lfg-button lfg-known" id="k0" role="button" aria-pressed="false" href="${EntryHtml.KNOWN_URL}/0">"""))
+        assertTrue(EntryHtml.BASE_CSS.contains(".lfg-known{display:none"))
+        assertTrue(EntryHtml.BASE_CSS.contains(""".lfg-card[data-state="add"]~.lfg-known:not([hidden]){display:inline-flex}"""))
+        assertFalse(EntryHtml.page(entry, emptyList()).contains("lfg-known\""))
+        assertEquals("lfgKnown([true,false]);", EntryHtml.knownScript(listOf(true, false)))
+        // A kanji's entries are no words.
+        assertEquals("lfgKnown(null);", EntryHtml.knownScript(null))
+    }
 }

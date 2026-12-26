@@ -164,7 +164,8 @@ class LfgAccessibilityService : AccessibilityService() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Word>>?) = size > WORDS_KEPT
     }
 
-    internal class Word(val start: Int, val end: Int, val expression: String, val reading: String)
+    /** [name]: only a dictionary of names has it. */
+    internal class Word(val start: Int, val end: Int, val expression: String, val reading: String, val name: Boolean)
 
     /** An ordinary app in front, which is read only when asked: its package, screen and window. */
     internal class Ordinary(val packageName: String, val displayId: Int, val windowId: Int, val bounds: Rect)
@@ -265,6 +266,7 @@ class LfgAccessibilityService : AccessibilityService() {
             earlier = { from, older -> if (::overlays.isInitialized) overlays.earlierLine(from, older) else null },
             folded = { FoldedDictionaries.get(this) },
             fold = { dictionary, folded -> FoldedDictionaries.set(this, dictionary, folded) },
+            markKnown = app::markKnown,
         )
         overlays = OverlayHost(
             service = this,
@@ -367,9 +369,10 @@ class LfgAccessibilityService : AccessibilityService() {
             combine(
                 controller.state.map { it.lines }.distinctUntilChanged(),
                 app.settings.prefs.map { Triple(it.furigana, it.knownWords, it.knownAllAnki to it.learning) }.distinctUntilChanged(),
-                combine(app.anki.added, app.knownWords.changed) { card, list -> card to list },
+                combine(app.anki.words.changed, app.knownWords.changed) { cards, list -> cards to list },
             ) { lines, (furigana, known, _), _ -> Triple(lines, furigana, known) }.collectLatest { (lines, furigana, known) ->
-                val marks = if (furigana || known) textMarks(lines, furigana, known) else emptyList()
+                // Marked with what is known at once, and again if AnkiDroid had to be asked about a word.
+                val marks = if (furigana || known) textMarks(lines, furigana, known, soFar = overlays::onTextMarks) else emptyList()
                 overlays.onTextMarks(marks)
                 if (marks.isNotEmpty()) ReadingSpeed.recorder?.marked()
             }

@@ -70,6 +70,7 @@ class SelectionActivity : ComponentActivity() {
             prepare = ::saveLine,
             selection = { app.settings.prefs.value.picking },
             lookupKanji = { app.dictionaries.lookupKanji(it, app.settings.prefs.value.kanjiDictionary) },
+            markKnown = app::markKnown,
         )
         val title = titleOf(source)
         controller.setLines(listOf(LookupLine(text, null, null, title, fromApp = true, source = LineStore.SOURCE_SELECTION)))
@@ -148,6 +149,7 @@ class SelectionActivity : ComponentActivity() {
                             EntryLink.SENSE -> controller.pickSense(index)
                             EntryLink.FIND -> controller.followLink(index)
                             EntryLink.UPDATE -> controller.updateCard(index)
+                            EntryLink.KNOWN -> controller.toggleKnown(index)
                         }
                     },
                     Modifier.fillMaxWidth().weight(1f),

@@ -17,7 +17,7 @@ import io.github.beesan.lfg.lookup.Move
  * goes the same four ways a character at a time and faster while held, one
  * face button adds the card and the other gives the controller back to the
  * game, the shoulder buttons change entry and the right stick scrolls it.
- * Start gives the card a word already has this line.
+ * Start gives the card a word already has this line, or marks a word with none as known.
  * With [stickWords] the D-pad and the left stick change places. Select draws
  * the game's dialogue box, as Rubi's Square does.
  *
@@ -111,8 +111,8 @@ class ControllerInput(
             KeyEvent.KEYCODE_BUTTON_X -> if (!down && !chordActive()) controller.stepKanji()
             // On release, and not when it was the shortcut being pressed with Start.
             KeyEvent.KEYCODE_BUTTON_SELECT -> if (!down && !chordActive()) onBox()
-            // The card the word already has takes this line; nothing for a word with none. On release, as Select.
-            KeyEvent.KEYCODE_BUTTON_START -> if (!down && !chordActive()) controller.updateCard()
+            // The card the word already has takes this line; a word with none is marked as known, or no longer. On release, as Select.
+            KeyEvent.KEYCODE_BUTTON_START -> if (!down && !chordActive()) controller.pressSecond()
             KeyEvent.KEYCODE_BUTTON_L1 -> if (!down && !chordActive()) controller.previousEntry()
             KeyEvent.KEYCODE_BUTTON_R1 -> if (!down && !chordActive()) controller.nextEntry()
             // A sense at a time picked for the card: the next, or the one before.
