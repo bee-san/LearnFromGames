@@ -41,6 +41,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -56,7 +58,7 @@ enum class Page {
     RECAP, ASK, STATS, GAME_STATS, GOALS, SETTINGS, APPEARANCE, TRANSLATION,
     BACKUP, DICTIONARIES, SOURCES, ANKI, ANKI_FIELDS, CONTROLS, RECOGNITION, GAMES, GAME_NAMES,
     CHARACTER_NAMES, VN_SEARCH, MEDIA, APPS, PRACTICE, BOX_DRAW, WHEEL, WHEEL_EDIT, SEARCH, LANGUAGE, PROFILES,
-    DEVICE_CHECK, DEVICE_CHECK_STEP,
+    DEVICE_CHECK, DEVICE_CHECK_STEP, MICHI,
 }
 
 /** The scrolling of the [Page] this is on, which says how much of the page can be seen at once. */
@@ -118,11 +120,23 @@ internal fun Choice(options: List<Pair<String, String>>, current: String, enable
     Segmented(options, current, enabled, onPick = onPick)
 
 @Composable
-internal fun OnOff(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) = Toggle(on, enabled) { onChange(it) }
+internal fun OnOff(on: Boolean, enabled: Boolean = true, label: String? = null, onChange: (Boolean) -> Unit) = Toggle(on, enabled, label) { onChange(it) }
 
-/** A setting typed in: its name and a few words over the field. */
+/**
+ * A setting typed in: its name and a few words over the field, and under it the [problem] with what was typed.
+ * [example] shows while the field is empty.
+ */
 @Composable
-internal fun SettingText(name: String, detail: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
+internal fun SettingText(
+    name: String,
+    detail: String,
+    value: String,
+    secret: Boolean = false,
+    problem: String? = null,
+    example: String = "",
+    keyboard: KeyboardType = KeyboardType.Unspecified,
+    onChange: (String) -> Unit,
+) {
     val inGroup = LocalInGroup.current
     val shape = RoundedCornerShape(18.dp)
     Column(
@@ -138,12 +152,20 @@ internal fun SettingText(name: String, detail: String, value: String, secret: Bo
             singleLine = true,
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             // A key is a password to the keyboard too: it then neither suggests it nor learns it.
-            keyboardOptions = if (secret) KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false) else KeyboardOptions.Default,
+            keyboardOptions = if (secret) KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false) else KeyboardOptions.Default.copy(keyboardType = keyboard),
             textStyle = TextStyle(color = Lfg.Text, fontSize = 16.sp),
             cursorBrush = SolidColor(Lfg.Accent),
+            decorationBox = { field ->
+                Box {
+                    if (value.isEmpty() && example.isNotEmpty()) Text(example, color = Lfg.Dim, fontSize = 16.sp, maxLines = 1)
+                    field()
+                }
+            },
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp).padField(RoundedCornerShape(12.dp), singleLine = true).clip(RoundedCornerShape(12.dp))
-                .background(Lfg.Sunken).border(1.dp, Lfg.Border, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 13.dp),
+                .background(Lfg.Sunken).border(1.dp, if (problem == null) Lfg.Border else Lfg.Warn, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 13.dp)
+                .semantics { contentDescription = name },
         )
+        if (problem != null) Text(problem, color = Lfg.Warn, fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
 

@@ -132,6 +132,7 @@ object Backup {
             File(live.path + "-wal").delete()
             File(live.path + "-shm").delete()
             move(database, live)
+            io.github.beesan.lfg.michi.Michi.onRestored(context)
             val stores = File(context.applicationInfo.dataDir, "shared_prefs")
             File(dir, SETTINGS).takeIf { it.isFile }?.copyTo(File(stores, SETTINGS), overwrite = true)
             // The backup's profiles take the place of the ones here; a backup from before profiles leaves the one its settings are.
