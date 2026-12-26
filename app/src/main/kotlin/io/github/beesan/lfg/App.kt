@@ -64,7 +64,7 @@ class App : Application() {
     }
     val languageId by lazy { io.github.beesan.lfg.ask.LineLanguageId() }
     val translator: Translator by lazy {
-        Translator(database, io.github.beesan.lfg.ask.OfflineTranslator(), { settings.prefs.value }, promptContext) { lineId, before -> cards.refreshTranslation(lineId, before) }
+        Translator(database.lines(), io.github.beesan.lfg.ask.OfflineTranslator(), { settings.prefs.value }, promptContext) { lineId, before -> cards.refreshTranslation(lineId, before) }
     }
     val explainer by lazy {
         io.github.beesan.lfg.ask.Explainer(database, { settings.prefs.value }, promptContext) { lineId -> cards.refreshExplained(lineId) }

@@ -53,7 +53,7 @@ interface LineDao {
 
     /** A line that was read half typed is the whole of it now, with the picture that shows the whole of it. */
     // The translation of the half it was is no longer its translation.
-    @Query("UPDATE game_lines SET line_text = :text, char_count = :chars, box = :box, screenshot_path = :picture, last_modified = :now, translation = NULL WHERE id = :id")
+    @Query("UPDATE game_lines SET line_text = :text, char_count = :chars, box = :box, screenshot_path = :picture, last_modified = :now, translation = NULL, translated_into = NULL WHERE id = :id")
     suspend fun grow(id: String, text: String, chars: Int, box: String, picture: String?, now: Long)
 
     /**
@@ -96,8 +96,15 @@ interface LineDao {
     suspend fun setCrop(id: String, path: String)
 
     /** Kept only while the line still reads [asked]: a line that grew meanwhile is translated afresh. */
-    @Query("UPDATE game_lines SET translation = :text WHERE id = :id AND line_text = :asked")
-    suspend fun setTranslation(id: String, asked: String, text: String)
+    @Query(SET_TRANSLATION)
+    suspend fun setTranslation(id: String, asked: String, text: String, into: String)
+
+    /**
+     * The translation [into] a language that a line of exactly this text already has in this game, the newest line's;
+     * null for none. One that ends in [without] is passed over.
+     */
+    @Query(TRANSLATION_OF)
+    suspend fun translationOf(gameId: String, text: String, language: String, into: String, without: String?): String?
 
     /**
      * The lines of a game read before [before], newest first: what a translation is given as context. Lines kept from one
@@ -146,6 +153,16 @@ interface LineDao {
     /** Every line back in the lines list and the stats: telling interface text apart was turned off. */
     @Query("UPDATE game_lines SET interface_text = 0 WHERE interface_text = 1")
     suspend fun forgetInterface()
+
+    /** Named so that TranslatorTest runs these very queries. */
+    companion object {
+        const val SET_TRANSLATION = "UPDATE game_lines SET translation = :text, translated_into = :into WHERE id = :id AND line_text = :asked"
+
+        const val TRANSLATION_OF =
+            "SELECT translation FROM game_lines WHERE game_id = :gameId AND line_text = :text AND language = :language " +
+                "AND translated_into = :into COLLATE NOCASE AND translation != '' " +
+                "AND (:without IS NULL OR translation NOT LIKE '%' || :without) ORDER BY created_at DESC, rowid DESC LIMIT 1"
+    }
 }
 
 data class LineText(val id: String, val gameId: String, val text: String)
@@ -325,7 +342,7 @@ class NoDiary : AutoMigrationSpec
 /** Schema changes add a numbered migration; nothing here is ever rebuilt destructively. */
 @Database(
     entities = [GameLine::class, Game::class, LookupRecord::class, Card::class, RecapRow::class, QuestionRow::class, ExplanationRow::class],
-    version = 12,
+    version = 13,
     exportSchema = true,
     // 2: a crop and a translation for each line, notes, and recaps. Room writes it from the exported schemas.
     // 3: a row for each game named inside an emulator.
@@ -338,10 +355,12 @@ class NoDiary : AutoMigrationSpec
     // 10: whether the first-time game screen has been answered for a game.
     // 11: no change of schema; a game with lines kept is known, and is not asked about ([KnownGamesWelcomed]).
     // 12: notes and the diary's days are gone ([NoDiary]).
+    // 13: the language a line's translation is in, so that a line that comes back can take it.
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10),
         AutoMigration(from = 10, to = 11, spec = KnownGamesWelcomed::class), AutoMigration(from = 11, to = 12, spec = NoDiary::class),
+        AutoMigration(from = 12, to = 13),
     ],
 )
 abstract class LfgDatabase : RoomDatabase() {
