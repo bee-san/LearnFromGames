@@ -1,0 +1,37 @@
+/* SPDX-FileCopyrightText: Readers contributors
+   SPDX-FileCopyrightText: LearnFromGames contributors
+   SPDX-License-Identifier: GPL-2.0-or-later
+   Large: big type on a generous scale, a sense to a line with room between them, no boxes.
+   Adapted from Furoshiki's Ookii (shared/popup/themes/ookii.css), 2026-12-26: LFG's page
+   and buttons, and the app's colours in place of its own. */
+html{font-size:20px;line-height:1.5}
+body{padding:14px 18px 20px}
+.lfg-head{column-gap:.7em;padding:0}
+.lfg-term{font-size:2em;font-weight:700;letter-spacing:.02em}
+.lfg-term rt{font-size:.42em;color:var(--text);letter-spacing:.06em}
+.lfg-actions{gap:8px}
+.lfg-button{width:50px;height:50px;border-radius:12px}
+.lfg-audio svg,.lfg-card svg,.lfg-update svg{width:25px;height:25px}
+.lfg-key{min-width:22px;height:22px;border-radius:11px;font-size:13px}
+.lfg-back{min-height:50px;border-radius:12px}
+.lfg-chevron{width:24px;height:24px}
+.lfg-meta{gap:4px 14px;margin:.4em 0 0}
+.lfg-pitch-tag,.lfg-freq{font-size:.75em}
+.lfg-freq{border-radius:0}
+.lfg-freq-name{background:none;color:var(--dim);padding:0 .4em 0 0;font-weight:400}
+.lfg-freq-value{background:none;padding:0;font-weight:700}
+.lfg-path{font-size:.78em;margin:.3em 0 0}
+.lfg-entry+.lfg-entry{margin-top:22px;padding-top:16px}
+.lfg-dict{border:0;border-radius:0;background:none;box-shadow:none;margin-top:12px;padding:0}
+.lfg-dict[data-folded]{padding:0}
+.lfg-fold,.lfg-dict[data-folded]>.lfg-fold{margin:0;padding:2px 0;min-height:44px;border-bottom:1px solid var(--border-strong)}
+.lfg-fold:active,.lfg-fold[data-on]{border-radius:6px;box-shadow:0 0 0 4px var(--soft)}
+.lfg-fold[data-on]{box-shadow:0 0 0 4px var(--soft),0 0 0 6px var(--accent)}
+.lfg-fold[data-on]>.lfg-source{color:var(--text)}
+.lfg-source{background:none;padding:0;color:var(--dim);font-size:.75em}
+.lfg-senses{margin:.35em 0 0;padding-left:1.5em}
+.lfg-senses>li{margin:.35em 0}
+.lfg-senses>li::marker{color:var(--accent);font-weight:700}
+.lfg-senses>li:only-child{margin-left:-1.5em}
+.lfg-tag{font-size:.65em}
+.lfg-senses>li[data-picked]{box-shadow:0 0 0 2px var(--accent)}

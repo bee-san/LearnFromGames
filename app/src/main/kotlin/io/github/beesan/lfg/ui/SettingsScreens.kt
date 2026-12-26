@@ -106,7 +106,7 @@ fun Card(name: String, detail: String = "", onClick: (() -> Unit)? = null, modif
 /** A choice between a few named options, in a row: the current one is filled. */
 @Composable
 internal fun Choice(options: List<Pair<String, String>>, current: String, enabled: Boolean = true, onPick: (String) -> Unit) =
-    Segmented(options, current, enabled, onPick)
+    Segmented(options, current, enabled, onPick = onPick)
 
 @Composable
 internal fun OnOff(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) = Toggle(on, enabled) { onChange(it) }

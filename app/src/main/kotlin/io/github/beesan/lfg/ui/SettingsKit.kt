@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -119,21 +120,24 @@ internal fun Toggle(on: Boolean, enabled: Boolean = true, onChange: (Boolean) ->
     }
 }
 
-/** One of a few named options, side by side in a well; the current one is filled. Wraps when narrow. */
+/**
+ * One of a few named options, side by side in a well; the current one is filled. Wraps when narrow.
+ * [onFocus] hears which one the pad is on, before any is picked, and null once it is on none.
+ */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-internal fun Segmented(options: List<Pair<String, String>>, current: String, enabled: Boolean = true, onPick: (String) -> Unit) {
+internal fun Segmented(options: List<Pair<String, String>>, current: String, enabled: Boolean = true, onFocus: ((String?) -> Unit)? = null, onPick: (String) -> Unit) {
     val outer = RoundedCornerShape(14.dp)
     val inner = RoundedCornerShape(11.dp)
     // Not clipped: the pad's ring round an option is drawn a little outside it.
     FlowRow(
-        Modifier.alpha(if (enabled) 1f else 0.45f).background(Lfg.Sunken, outer).border(1.dp, Lfg.Border, outer).padding(3.dp).selectableGroup(),
+        Modifier.onFocusChanged { if (!it.hasFocus) onFocus?.invoke(null) }.alpha(if (enabled) 1f else 0.45f).background(Lfg.Sunken, outer).border(1.dp, Lfg.Border, outer).padding(3.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEach { (value, label) ->
             val on = value == current
             Box(
-                Modifier.focusRing(inner).clip(inner).background(if (on) Lfg.Fill else Color.Transparent)
+                Modifier.onFocusChanged { if (it.isFocused) onFocus?.invoke(value) }.focusRing(inner).clip(inner).background(if (on) Lfg.Fill else Color.Transparent)
                     .selectable(selected = on, enabled = enabled, role = Role.RadioButton, onClick = { onPick(value) })
                     .defaultMinSize(minWidth = 44.dp, minHeight = 40.dp).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,

@@ -1,0 +1,33 @@
+/* SPDX-FileCopyrightText: Readers contributors
+   SPDX-FileCopyrightText: LearnFromGames contributors
+   SPDX-License-Identifier: GPL-2.0-or-later
+   Black: a black sheet of plain text, each kind of text in a colour of its own: readings
+   yellow, frequencies pink, tags green in brackets, dictionaries' names sand.
+   Adapted from Furoshiki's Kuro (shared/popup/themes/kuro.css, itself after JL), 2026-12-26:
+   LFG's page and buttons. Its other colours are in EntryLook.kt. */
+:root{--reading:#ffd75e;--figure:#ff9ecb;--kind:#9be29b;--name:#e8c98b;--inflection:#c9a0ff}
+html{font-size:15px;line-height:1.45}
+body{padding:8px 11px 12px}
+.lfg-head{column-gap:.6em;padding:0}
+.lfg-term{font-size:1.6em;font-weight:400}
+.lfg-term rt{font-size:.58em;color:var(--reading)}
+.lfg-button,.lfg-back{border-radius:0}
+.lfg-meta{gap:0 .9em;margin:.3em 0 0}
+.lfg-pitch-tag,.lfg-freq{font-size:.8em;border-radius:0}
+.lfg-freq-name{background:none;color:var(--figure);padding:0 .35em 0 0;font-weight:400}
+.lfg-freq-name::after{content:":"}
+.lfg-freq-value{background:none;color:var(--figure);padding:0}
+.lfg-path{color:var(--inflection);margin:.2em 0 0;font-size:.85em}
+.lfg-entry+.lfg-entry{border-top:2px solid var(--border-strong);margin-top:10px;padding-top:8px}
+.lfg-dict{border:0;border-top:1px solid var(--border);border-radius:0;background:none;box-shadow:none;margin-top:6px;padding:2px 0 0}
+.lfg-dict[data-folded]{padding:2px 0 0}
+.lfg-fold,.lfg-dict[data-folded]>.lfg-fold{margin:0;padding:0}
+.lfg-fold:active,.lfg-fold[data-on]{border-radius:0;box-shadow:0 0 0 4px var(--soft)}
+.lfg-fold[data-on]{box-shadow:0 0 0 4px var(--soft),0 0 0 6px var(--accent)}
+.lfg-source{background:none;border-radius:0;padding:0;color:var(--name);font-size:.8em;font-weight:400;letter-spacing:0}
+.lfg-senses{margin:0}
+.lfg-senses>li{margin:.05em 0}
+.lfg-senses>li[data-picked]{box-shadow:0 0 0 2px var(--accent);border-radius:0}
+.lfg-tag{background:none;color:var(--kind);border-radius:0;padding:0;font-size:.85em;font-weight:400;vertical-align:baseline}
+.lfg-tag::before{content:"("}
+.lfg-tag::after{content:")"}
