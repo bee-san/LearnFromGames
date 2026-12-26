@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What Android's own backup, and its copy to a new device, leave out: every key, which the app says stays on this
-     device, and how sending to Michi went. -->
+     device, and where Michi is and how sending to it went. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="secrets.xml" />

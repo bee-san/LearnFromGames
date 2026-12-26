@@ -92,9 +92,9 @@ object SettingsIndex {
         page(Page.MICHI, "Michi", "Send your reading to Michi, a study tracker you run yourself", "tracker statistics stats sync upload export tidepool toggl server") {
             setting("Send reading to Michi", "Times, characters, cards and game titles · never the text", "tracker automatic auto sync upload share privacy")
             setting("Address", "Where Michi opens in a browser", "url link server host https tailscale")
-            setting("Device key", "Kept on this device, and never in a backup", "token password api michi")
-            setting("Test connection", "Checks the address and the key", "michi check try")
+            setting("Test connection", "Asks Michi what it has from LFG", "michi check try")
             setting("Send now", "Sends what is new, without waiting", "michi sync upload")
+            setting("Send everything again", "For a Michi that lost its data", "michi sync upload resend repair")
         },
         page(Page.TRANSLATION, "Translation", "Translate and explain lines with your OpenRouter key", "ai llm translate") {
             setting("Translate", "When asked, or every line as it's read", "ai automatic auto explain")

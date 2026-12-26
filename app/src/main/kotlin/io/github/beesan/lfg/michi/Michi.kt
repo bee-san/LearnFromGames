@@ -2,6 +2,7 @@
 package io.github.beesan.lfg.michi
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.SystemClock
 import io.github.beesan.lfg.App
 import kotlinx.coroutines.Dispatchers
@@ -11,18 +12,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Settings › Michi: where to send, whether to, and how it went. The address and the key are the device's own and not a
- * profile's. They are kept with the other keys, so no backup holds them: one put back on another device, or a backup
- * someone else made, can never send this device's key anywhere. Nothing here is ever logged.
+ * Settings › Michi: where to send, whether to, and how it went. The address is the device's own and not a profile's. It
+ * is kept with the keys, so no backup holds it: a backup someone else made can never have this device send them what is
+ * read on it. Nothing here is ever logged.
  */
 class Michi(private val app: App) : MichiMemory {
     private val secrets = app.getSharedPreferences(SECRETS, Context.MODE_PRIVATE)
     private val store = app.getSharedPreferences(STORE, Context.MODE_PRIVATE)
     private val client = MichiClient()
 
-    private val _links = MutableStateFlow(
-        MichiLink(secrets.getString(ADDRESS, "").orEmpty(), secrets.getString(KEY, "").orEmpty(), secrets.getBoolean(ON, false)),
-    )
+    // Before the status: it may clear what that says.
+    private val _links = MutableStateFlow(linkIn(secrets, store))
     val links: StateFlow<MichiLink> = _links
     override val link: MichiLink get() = _links.value
 
@@ -46,7 +46,19 @@ class Michi(private val app: App) : MichiMemory {
     val sending: StateFlow<Int> = _sending
 
     /** What "Test connection" found; [ok] is null while it asks. */
-    data class Test(val ok: Boolean?, val said: String)
+    data class Test(val ok: Boolean?, val said: String) {
+        companion object {
+            fun of(answer: MichiAnswer): Test = when (answer) {
+                is MichiAnswer.Trouble -> Test(false, answer.why)
+                is MichiAnswer.Taken -> Test(true, "Michi is there.")
+                is MichiAnswer.There -> when {
+                    answer.wrong -> Test(false, "Michi is there, but something went wrong with what LFG sent last. ${answer.has}".trim())
+                    answer.has.isEmpty() -> Test(true, "Michi is there. It has nothing from LFG yet.")
+                    else -> Test(true, "Michi is there. From LFG so far: ${answer.has}")
+                }
+            }
+        }
+    }
 
     private val _tested = MutableStateFlow<Test?>(null)
     val tested: StateFlow<Test?> = _tested
@@ -54,8 +66,8 @@ class Michi(private val app: App) : MichiMemory {
     private val sync by lazy {
         MichiSync(
             this, app.database.michi(), app.packageName, { app.settings.prefs.value.appsInReadingTime },
-            send = { link, body -> client.send(link.address, link.key, body) },
-            check = { link -> client.check(link.address, link.key) },
+            send = { link, body -> client.send(link.address, body) },
+            check = { link -> client.check(link.address) },
         )
     }
 
@@ -95,7 +107,15 @@ class Michi(private val app: App) : MichiMemory {
     }
 
     fun sendNow() {
+        // What Michi had before this.
+        _tested.value = null
         app.scope.launch { if (send(asked = true) == MichiSync.Result.LATER) MichiWorker.later(app) }
+    }
+
+    /** Everything counts as new again, for a Michi that lost what it had. */
+    fun sendAll() {
+        sentTo = ""
+        sendNow()
     }
 
     fun test() {
@@ -103,35 +123,28 @@ class Michi(private val app: App) : MichiMemory {
         if (!asked.ready) return
         _tested.value = Test(null, "Asking Michi…")
         app.scope.launch(Dispatchers.IO) {
-            val answer = client.check(asked.address, asked.key)
-            // Not what the new address or key would say.
-            if (link.address != asked.address || link.key != asked.key) return@launch
-            _tested.value = if (answer is MichiAnswer.Trouble) Test(false, answer.why) else Test(true, "Michi is there, and accepts the key")
+            val answer = client.check(asked.address)
+            // Not what the new address would say.
+            if (link.address != asked.address) return@launch
+            _tested.value = Test.of(answer)
         }
     }
 
-    /**
-     * Keeps [address], as [MichiAddress] wrote it, and [typedKey]; blank keeps the key there is, but only for the same
-     * address. Everything counts as new again after it, which also fills a Michi that lost what it had.
-     */
-    fun save(address: String, typedKey: String) {
-        val key = typedKey.trim().ifEmpty { if (address == link.address) link.key else "" }
-        val sameMichi = address == link.address
+    /** Keeps another [address], as [MichiAddress] wrote it. Everything is new to the Michi there. */
+    fun save(address: String) {
         sentTo = ""
-        status = if (sameMichi) status.copy(trouble = "", again = false, leftOut = "") else MichiStatus()
-        set(MichiLink(address, key, link.on && key.isNotEmpty()))
+        status = MichiStatus()
+        set(link.copy(address = address))
     }
-
-    fun removeKey() = set(MichiLink(link.address))
 
     fun switch(on: Boolean) {
         // Whatever stood in the way may be gone.
         status = status.copy(trouble = "", again = false)
-        set(MichiLink(link.address, link.key, on && link.ready))
+        set(link.copy(on = on && link.ready))
     }
 
     private fun set(next: MichiLink) {
-        secrets.edit().putString(ADDRESS, next.address).putString(KEY, next.key).putBoolean(ON, next.on).apply()
+        secrets.edit().putString(ADDRESS, next.address).putBoolean(ON, next.on).apply()
         _links.value = next
         _tested.value = null
         MichiWorker.schedule(app, next.on)
@@ -142,7 +155,9 @@ class Michi(private val app: App) : MichiMemory {
         private const val SECRETS = "secrets"
         private const val STORE = "michi"
         private const val ADDRESS = "michiAddress"
-        private const val KEY = "michiKey"
+
+        /** The key v0.1.28 asked for. */
+        private const val OLD_KEY = "michiKey"
         private const val ON = "michiOn"
         private const val SENT_TO = "michiSentTo"
 
@@ -154,6 +169,18 @@ class Michi(private val app: App) : MichiMemory {
 
         /** With something read this lately, sending waits. */
         private const val READING_MS = 2 * 60_000L
+
+        /**
+         * The address and the switch as they were left. v0.1.28 kept a key with them: that is forgotten, and with it
+         * what went wrong last, which may be about the key and would keep sending stopped.
+         */
+        internal fun linkIn(secrets: SharedPreferences, store: SharedPreferences): MichiLink {
+            if (secrets.contains(OLD_KEY)) {
+                store.edit().remove("trouble").remove("again").apply()
+                secrets.edit().remove(OLD_KEY).apply()
+            }
+            return MichiLink(secrets.getString(ADDRESS, "").orEmpty(), secrets.getBoolean(ON, false))
+        }
 
         /** The database was replaced by a backup's, whose notes of what was sent say nothing of this device's Michi. Written before it returns: LFG ends straight after. */
         fun onRestored(context: Context) {

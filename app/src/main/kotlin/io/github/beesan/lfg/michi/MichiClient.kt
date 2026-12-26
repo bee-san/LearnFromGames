@@ -5,6 +5,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -17,26 +18,35 @@ sealed interface MichiAnswer {
     /** It took what was sent. [problems] has a sentence for each row it left out. */
     data class Taken(val problems: List<String> = emptyList()) : MichiAnswer
 
+    /** It is there. [has] says in its own words what it has from LFG, empty for nothing yet, or with [wrong] what went wrong with what LFG sent last. */
+    data class There(val has: String = "", val wrong: Boolean = false) : MichiAnswer
+
     /** It did not. [why] says what went wrong and what to do; [again] when the same may work later. */
     data class Trouble(val why: String, val again: Boolean) : MichiAnswer
 }
 
 /**
- * The two calls LFG makes to a Michi: is the key right, and here are rows. Certificates are checked as Android checks
- * them, and a redirect is never followed, so the key only ever goes to the address in Settings.
+ * The two calls LFG makes to a Michi: what does it have, and here are rows. Neither has a key: who can reach a Michi may
+ * use it. Certificates are checked as Android checks them, and a redirect is never followed, so what is sent only ever
+ * goes to the address in Settings.
  */
 class MichiClient(private val connectMs: Int = 10_000, private val readMs: Int = 60_000) {
-    /** Asks how Michi's sources are, which takes a right key and changes nothing. */
-    fun check(address: String, key: String): MichiAnswer = call(address, key, "/ingest/status", null) { said ->
-        if (said["sources"] is JsonArray) MichiAnswer.Taken() else null
+    /** Asks what Michi has from LFG, which changes nothing. */
+    fun check(address: String): MichiAnswer = call(address, "/ingest/status", null) { said ->
+        (said["sources"] as? JsonArray)?.let { sources ->
+            val ours = sources.firstNotNullOfOrNull { source -> (source as? JsonObject)?.takeIf { it.text("source") == "lfg" } }
+            MichiAnswer.There(ours?.text("detail").orEmpty().trim().take(300), wrong = ours?.text("status") == "error")
+        }
     }
 
     /** Sends [body], `{"rows": […]}`. */
-    fun send(address: String, key: String, body: ByteArray): MichiAnswer = call(address, key, "/ingest/lfg", body) { said ->
+    fun send(address: String, body: ByteArray): MichiAnswer = call(address, "/ingest/lfg", body) { said ->
         if ("added" !in said) null else MichiAnswer.Taken((said["problems"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content })
     }
 
-    private fun call(address: String, key: String, path: String, body: ByteArray?, read: (JsonObject) -> MichiAnswer?): MichiAnswer {
+    private fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull
+
+    private fun call(address: String, path: String, body: ByteArray?, read: (JsonObject) -> MichiAnswer?): MichiAnswer {
         var connection: HttpURLConnection? = null
         return try {
             connection = URL("$address/api/v1$path").openConnection() as HttpURLConnection
@@ -44,7 +54,6 @@ class MichiClient(private val connectMs: Int = 10_000, private val readMs: Int =
             connection.useCaches = false
             connection.connectTimeout = connectMs
             connection.readTimeout = readMs
-            connection.setRequestProperty("Authorization", "Bearer $key")
             connection.setRequestProperty("Accept", "application/json")
             if (body != null) {
                 connection.requestMethod = "POST"
@@ -58,7 +67,7 @@ class MichiClient(private val connectMs: Int = 10_000, private val readMs: Int =
             } else {
                 // What a refusal says is good to have, but its status alone is enough.
                 val said = runCatching { connection.errorStream?.use(::start) }.getOrNull().orEmpty()
-                refusal(code, (parse(said)?.get("error") as? JsonPrimitive)?.content.orEmpty().replace(key, "…"))
+                refusal(code, parse(said)?.text("error").orEmpty())
             }
         } catch (_: SSLException) {
             MichiAnswer.Trouble("Couldn't connect to Michi safely. Check the address, and this device's date and time.", again = true)
@@ -91,7 +100,7 @@ class MichiClient(private val connectMs: Int = 10_000, private val readMs: Int =
         /** What a status other than 2xx means, and what to do. Only a fault of Michi's own (5xx) can pass by itself. */
         fun refusal(code: Int, said: String = ""): MichiAnswer.Trouble = when {
             code >= 500 -> MichiAnswer.Trouble("Michi has a problem of its own ($code). Its log says more.", again = true)
-            code == 401 -> MichiAnswer.Trouble("Michi doesn't accept this key. Make a new one in Michi and enter it here.", again = false)
+            code == 401 -> MichiAnswer.Trouble("This Michi is an older one that still asks for a key. Update Michi.", again = false)
             code in 300..399 -> MichiAnswer.Trouble("This address leads to another one. Enter the one Michi opens at.", again = false)
             code == 404 || code == 405 -> MichiAnswer.Trouble("Michi isn't at this address, or it needs an update. Check the address.", again = false)
             code == 421 -> MichiAnswer.Trouble("Michi goes by another name. Enter the address it opens at.", again = false)
