@@ -28,6 +28,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -581,17 +583,22 @@ class ReadingPipeline(
         if (detector.restless) Perf.add("settle.restless", (nowMs - detector.changeStartedMs) * 1_000_000)
         else Perf.add("settle.still", (nowMs - detector.stillSinceMs) * 1_000_000)
         val appearedNow = detector.changeStartedMs.takeIf { it in 1..nowMs } ?: nowMs
-        // Only now is a Bitmap made, to save the picture the lines came from. Without one, the pixels read
-        // stand in for it, with ours painted out of them.
-        val made = if (picture.bitmap() == null) bitmapOf(pixels, width, height) else null
-        try {
-            keep(
-                engine, frame, lastLook, picture.bitmap() ?: made ?: return still, game, displayId, nowMs, appearedNow, offsetX, offsetY,
-                covered, cut, areas, ours, detector.confirming, publish = true,
-            )
+        // Only now is a Bitmap made, to save the picture the lines came from, and beside the reading, which need not
+        // wait for it. Without one, the pixels read stand in for it, with ours painted out of them. The scope ends
+        // when the copy has: the picture is never closed under it.
+        var made: Bitmap? = null
+        val done = try {
+            coroutineScope {
+                val copy = async(Dispatchers.Default) { picture.bitmap() ?: bitmapOf(pixels, width, height).also { made = it } }
+                keep(
+                    engine, frame, lastLook, copy::await, game, displayId, nowMs, appearedNow, offsetX, offsetY,
+                    covered, cut, areas, ours, detector.confirming, publish = true,
+                )
+            }
         } finally {
             made?.recycle()
         }
+        if (!done) return still
         val read = readBuffer?.takeIf { it.size == size } ?: IntArray(size).also { readBuffer = it }
         System.arraycopy(pixels, 0, read, 0, size)
         return still
@@ -640,7 +647,7 @@ class ReadingPipeline(
         val picture = bitmapOf(pixels, width, height) ?: return
         try {
             keep(
-                engine, frame, previousLook, picture, game, displayId, previousAtMs, previousAtMs, offsetX, offsetY, covered, cut, areas, ours,
+                engine, frame, previousLook, { picture }, game, displayId, previousAtMs, previousAtMs, offsetX, offsetY, covered, cut, areas, ours,
                 recheck = false, publish = false,
             )
         } finally {
@@ -649,14 +656,15 @@ class ReadingPipeline(
     }
 
     /**
-     * Reads [frame], the part of [bitmap] looked at, and keeps what is new. [publish]: these are the
+     * Reads [frame], the part of [picture] looked at, and keeps what is new. [publish]: these are the
      * lines on screen now, to tap. [look] is what the probe made of [frame], or null: only the rows around
-     * what it found are read ([Bands]).
+     * what it found are read ([Bands]). [picture] is asked for once there are lines to keep, and may still be
+     * being copied then; false when there turns out to be none, and nothing was kept.
      */
     private suspend fun keep(
-        engine: TextReader, frame: Frame, look: Look?, bitmap: Bitmap, game: Game, displayId: Int, nowMs: Long, appearedNow: Long,
+        engine: TextReader, frame: Frame, look: Look?, picture: suspend () -> Bitmap?, game: Game, displayId: Int, nowMs: Long, appearedNow: Long,
         offsetX: Int, offsetY: Int, covered: List<Box>, cut: Cut?, areas: List<Box>, ours: List<Box>, recheck: Boolean, publish: Boolean,
-    ) {
+    ): Boolean {
         if (publish) ReadingSpeed.recorder?.readFrom()
         val read = rowsOf(engine, frame, look, scenery = !seenOnly() || areas.isNotEmpty() || choiceAreas.isNotEmpty())
         if (publish) ReadingSpeed.recorder?.readTo()
@@ -677,8 +685,9 @@ class ReadingPipeline(
             if (publish && !forgetting && (_latest.value?.lines?.isNotEmpty() == true || _latest.value?.choices != choices)) {
                 _latest.value = Reading(game, displayId, emptyList(), emptyList(), null, nowMs, choices = choices)
             }
-            return
+            return true
         }
+        val bitmap = picture() ?: return false
         val telling = apart()
         if (!telling) {
             interfaceKnown.clear()
@@ -815,6 +824,7 @@ class ReadingPipeline(
             ReadingSpeed.recorder?.published(lines.joinToString("\n") { it.text })
             _latest.value = Reading(game, displayId, lines, saved, framePath, nowMs, appeared, choices)
         }
+        return true
     }
 
     /**
