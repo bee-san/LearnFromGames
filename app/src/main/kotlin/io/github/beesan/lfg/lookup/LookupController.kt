@@ -97,6 +97,8 @@ data class LookupState(
     val nameAt: Pair<Int, String>? = null,
     /** How many times the pad folded a dictionary away or opened it: the entries are drawn again for each. */
     val folds: Int = 0,
+    /** How many times a word was put on your list of known words or taken off it: its button is drawn again for each. */
+    val knownTurns: Int = 0,
 ) {
     val picked: Map<Int, Set<Int>> get() = if (picksOf === entries) picks else emptyMap()
 
@@ -151,6 +153,8 @@ class LookupController(
     /** The dictionaries folded away in the entries, by name, and one folded away or opened by the pad. */
     private val folded: () -> Set<String> = { emptySet() },
     private val fold: (dictionary: String, folded: Boolean) -> Unit = { _, _ -> },
+    /** Puts an entry's word on your list of known words, or takes it off ([io.github.beesan.lfg.KnownWords.toggle]). */
+    private val markKnown: (Entry) -> Unit = {},
 ) {
     private val _state = MutableStateFlow(LookupState())
     val state: StateFlow<LookupState> = _state
@@ -511,16 +515,22 @@ class LookupController(
         }
     }
 
+    /** The words with a card in Anki that is not one of the note type cards go to: the first press of Add card says so, the next adds. */
+    private val cardElsewhere = HashSet<String>()
+
     /** [kanji]: the entry is a kanji's, which only a kanji card in Anki is the card of. */
     private suspend fun checkDuplicate(line: LookupLine, entry: Entry, kanji: Boolean = false) {
         if (done.containsKey(line.lineId to (if (kanji) KANJI + entry.expression else entry.expression))) return
-        val duplicate = withContext(Dispatchers.IO) {
+        val (duplicate, elsewhere) = withContext(Dispatchers.IO) {
             try {
-                anki.status() == AnkiStatus.READY && anki.target?.let { anki.isDuplicate(it, entry.expression, kanji) } == true
+                val target = anki.target.takeIf { anki.status() == AnkiStatus.READY }
+                val here = target != null && anki.isDuplicate(target, entry.expression, kanji)
+                here to (target != null && !here && !kanji && anki.hasCard(entry.expression))
             } catch (_: Exception) {
-                false
+                false to false
             }
         }
+        if (elsewhere) cardElsewhere += entry.expression else cardElsewhere -= entry.expression
         if (!duplicate) return
         setButtons(entry.expression, CardButton.IN_ANKI, onlyFrom = CardButton.ADD)
     }
@@ -618,11 +628,31 @@ class LookupController(
                 }
                 return
             }
-            CardButton.ADD -> Unit
+            CardButton.ADD -> if (state.kanjiFrom == null && cardElsewhere.remove(entry.expression)) {
+                _state.update { it.copy(message = "${entry.expression} already has a card in Anki. Press again to add another.") }
+                return
+            }
             else -> return
         }
         make(state, index, entry, shown, update = false)
     }
+
+    /**
+     * The Known button of a shown entry, the controller's by default: its word goes on your list of known words, or
+     * off it. There only for a word with no card, as one in Anki is known by its card.
+     */
+    fun toggleKnown(index: Int = _state.value.entryIndex) {
+        val state = _state.value
+        val entry = state.entries.getOrNull(index) ?: return
+        if (state.kanjiFrom != null || (state.buttons.getOrNull(index) ?: CardButton.ADD) != CardButton.ADD) return
+        scope.launch {
+            withContext(Dispatchers.IO) { markKnown(entry) }
+            _state.update { it.copy(knownTurns = it.knownTurns + 1, message = null) }
+        }
+    }
+
+    /** Start on the pad: the button beside the card button, which is one or the other. */
+    fun pressSecond() = if (_state.value.button == CardButton.IN_ANKI) updateCard() else toggleKnown()
 
     /**
      * The second card button of a shown entry, the controller's by default, there while the word is in Anki: the

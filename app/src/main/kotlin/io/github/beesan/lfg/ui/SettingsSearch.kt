@@ -155,6 +155,8 @@ object SettingsIndex {
         page(Page.RECOGNITION, "Text recognition", "ScreenAI, which reads the screen", "ocr reader") {
             setting("ScreenAI", "Reads the text on screen. Downloaded here.", "ocr download google")
             setting("Leave out menus and labels", "They stay tappable, but out of Lines, stats and recaps", "ocr interface hud filter hide")
+            setting("Read unclear text twice", "Text the two readers don't agree on is read again, for fewer mistakes", "ocr accuracy wrong misread vote vocr")
+            setting("Leave out scenery", "Signs and shapes in the picture aren't read", "ocr background noise junk filter vocr")
             setting("Show furigana", "Readings over kanji in games", "furigana ruby reading kanji overlay")
         },
         page(Page.GAMES, "Games and apps", "Rename games, choose when apps are read", "game app list") {

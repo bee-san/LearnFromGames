@@ -156,6 +156,10 @@ fun RecognitionScreen(
     onDownloadScreenAi: () -> Unit,
     interfaceApart: Boolean,
     onInterfaceApart: (Boolean) -> Unit,
+    readTwice: Boolean = false,
+    onReadTwice: (Boolean) -> Unit = {},
+    leaveScenery: Boolean = false,
+    onLeaveScenery: (Boolean) -> Unit = {},
     japanese: Boolean = true,
     furigana: Boolean = false,
     onFurigana: (Boolean) -> Unit = {},
@@ -171,6 +175,15 @@ fun RecognitionScreen(
         }
         Card("Leave out menus and labels", "Still tappable · kept out of Lines and stats") {
             OnOff(interfaceApart, onChange = onInterfaceApart)
+        }
+        // Both go by VOCR, which reads Japanese alone.
+        if (japanese) {
+            Card("Read unclear text twice", "Fewer mistakes · some lines take a little longer") {
+                OnOff(readTwice, onChange = onReadTwice)
+            }
+            Card("Leave out scenery", "Signs and shapes in the picture · can miss a short line") {
+                OnOff(leaveScenery, onChange = onLeaveScenery)
+            }
         }
     }
     if (japanese) {

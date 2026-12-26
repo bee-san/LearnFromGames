@@ -30,6 +30,7 @@ import io.github.beesan.lfg.core.WheelSlice
 import io.github.beesan.lfg.core.WindowCheck
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.dict.EntryHtml
+import io.github.beesan.lfg.lookup.CardButton
 import io.github.beesan.lfg.lookup.LookupController
 import io.github.beesan.lfg.lookup.LookupLine
 import io.github.beesan.lfg.lookup.LookupState
@@ -851,6 +852,15 @@ class OverlayHost(
         if (marks == textMarks) return
         textMarks = marks
         render()
+    }
+
+    /** What is said under the entry of the word looked up: the lookup's own message, or that this is the line's one new word. */
+    internal fun entryMessage(state: LookupState): String? {
+        state.message?.let { return it }
+        // Said of the word in the line, not of a kanji or a linked word gone to from it, nor of another entry.
+        if (state.backTo != null || state.entryIndex != 0 || state.button != CardButton.ADD) return null
+        val marks = textMarks.firstOrNull { it.text == state.selectedLine?.text }?.words.orEmpty()
+        return if (marks.any { it.only && it.start == state.spanStart }) "The only new word in this line" else null
     }
 
     /**

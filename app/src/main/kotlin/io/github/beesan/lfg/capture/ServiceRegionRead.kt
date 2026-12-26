@@ -181,6 +181,7 @@ internal fun LfgAccessibilityService.startContinuous(game: Game, target: LfgAcce
     val regional = ReadingPipeline(
         app.lines, File(filesDir, "frames"), matchLength = { app.dictionaries.matchLength(it) },
         japanese = { app.settings.prefs.value.learning.japanese }, spaced = { app.settings.prefs.value.learning.spaced },
+        vote = { app.settings.prefs.value.readTwice },
     )
     setAsked(LfgAccessibilityService.Asked(game, target.packageName, target.displayId, target.windowId, continuous = true, frame = null, framePath = null))
     toast("Reading this box until you turn it off.", avoid = region)

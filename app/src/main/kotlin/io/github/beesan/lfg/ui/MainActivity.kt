@@ -444,6 +444,7 @@ class MainActivity : ComponentActivity() {
                                     EntryLink.SENSE -> model.lineLookup.pickSense(index)
                                     EntryLink.FIND -> model.lineLookup.followLink(index)
                                     EntryLink.UPDATE -> model.lineLookup.updateCard(index)
+                                    EntryLink.KNOWN -> model.lineLookup.toggleKnown(index)
                                 }
                             },
                             translation = translation,
@@ -464,7 +465,7 @@ class MainActivity : ComponentActivity() {
                                 // X goes through the headword's kanji and the words its entry points at, as over a game.
                                 onKanji = { model.lineLookup.stepKanji() },
                                 onEntry = { next -> if (next) model.lineLookup.nextEntry() else model.lineLookup.previousEntry() },
-                                onUpdate = { model.lineLookup.updateCard() },
+                                onUpdate = { model.lineLookup.pressSecond() },
                             ),
                         )
                         page == Page.STATS -> saved.SaveableStateProvider(Page.STATS) {
@@ -621,6 +622,7 @@ class MainActivity : ComponentActivity() {
                                     EntryLink.SENSE -> model.lineLookup.pickSense(index)
                                     EntryLink.FIND -> model.lineLookup.followLink(index)
                                     EntryLink.UPDATE -> model.lineLookup.updateCard(index)
+                                    EntryLink.KNOWN -> model.lineLookup.toggleKnown(index)
                                     else -> Unit
                                 }
                             },
@@ -633,6 +635,10 @@ class MainActivity : ComponentActivity() {
                         )
                         page == Page.RECOGNITION -> RecognitionScreen(
                             reader, ScreenAi.available(), { model.downloadScreenAi() }, prefs.interfaceApart, model::setInterfaceApart,
+                            readTwice = prefs.readTwice,
+                            onReadTwice = { on -> model.updatePrefs { it.copy(readTwice = on) } },
+                            leaveScenery = prefs.leaveScenery,
+                            onLeaveScenery = { on -> model.updatePrefs { it.copy(leaveScenery = on) } },
                             japanese = prefs.learning.japanese,
                             furigana = prefs.furigana,
                             onFurigana = { on -> model.updatePrefs { it.copy(furigana = on) } },

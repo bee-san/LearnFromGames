@@ -131,6 +131,10 @@ data class Prefs(
      * list, the stats and the lines file. Turned off, every line is back.
      */
     val interfaceApart: Boolean = true,
+    /** Rows of a game's text its two readers do not agree on are read again, and what two readings say is kept ([io.github.beesan.lfg.ocr.Vote]). */
+    val readTwice: Boolean = false,
+    /** Text only one of the two readers sees, mostly signs and shapes in a game's pictures, is not read at all. */
+    val leaveScenery: Boolean = false,
     /** A game is linked to its visual novel on VNDB by itself when the match is certain, for its character names. */
     val namesAuto: Boolean = true,
     /** Character names also match with each honorific after them (七瀬さん). */
@@ -331,6 +335,8 @@ class Settings(context: Context) {
             readButton = store.getBoolean("readButton", d.readButton),
             appsInReadingTime = store.getBoolean("appsInReadingTime", d.appsInReadingTime),
             interfaceApart = store.getBoolean("interfaceApart", d.interfaceApart),
+            readTwice = store.getBoolean("readTwice", d.readTwice),
+            leaveScenery = store.getBoolean("leaveScenery", d.leaveScenery),
             namesAuto = store.getBoolean("namesAuto", d.namesAuto),
             namesHonorifics = store.getBoolean("namesHonorifics", d.namesHonorifics),
             namesSpoilers = store.getBoolean("namesSpoilers", d.namesSpoilers),
@@ -425,6 +431,8 @@ class Settings(context: Context) {
             .putBoolean("readButton", next.readButton)
             .putBoolean("appsInReadingTime", next.appsInReadingTime)
             .putBoolean("interfaceApart", next.interfaceApart)
+            .putBoolean("readTwice", next.readTwice)
+            .putBoolean("leaveScenery", next.leaveScenery)
             .putBoolean("namesAuto", next.namesAuto)
             .putBoolean("namesHonorifics", next.namesHonorifics)
             .putBoolean("namesSpoilers", next.namesSpoilers)

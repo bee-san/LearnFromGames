@@ -41,8 +41,9 @@ interface ChangeProbe {
 /**
  * What a probe made of a frame: its signature, the boxes it found text in, for reading only there ([Bands]),
  * and the rows its signature is made of, one to a line of it, with where each is; null from a probe that cannot say.
+ * [second] is all it read, from a probe that is another reader than the one that reads the lines: its vote ([Vote]).
  */
-class Look(val signature: String, val found: List<Box>?, val rows: List<Seen>? = null)
+class Look(val signature: String, val found: List<Box>?, val rows: List<Seen>? = null, val second: List<TextLine>? = null)
 
 /** One row of a probe's signature, and where on the frame it is. */
 class Seen(val text: String, val box: Box)
@@ -55,7 +56,8 @@ class VocrProbe(private val vocr: Vocr) : ChangeProbe {
     override suspend fun look(frame: Frame): Look = withContext(Dispatchers.Default) {
         val lines = vocr.read(frame)
         val rows = Vocr.text(lines).map { Seen(Vocr.mark(it), it.box) }
-        Look(rows.joinToString("\n") { it.text }, lines.map { it.box }, rows)
+        val second = lines.map { TextLine(it.text, it.box, emptyList(), vertical = it.vertical) }
+        Look(rows.joinToString("\n") { it.text }, lines.map { it.box }, rows, second)
     }
 }
 

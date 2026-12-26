@@ -22,6 +22,7 @@ import io.github.beesan.lfg.ocr.KanaRepair
 import io.github.beesan.lfg.ocr.TextClean
 import io.github.beesan.lfg.ocr.Bands
 import io.github.beesan.lfg.ocr.Frame
+import io.github.beesan.lfg.ocr.Vote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
@@ -80,6 +81,10 @@ class ReadingPipeline(
     private val japanese: () -> Boolean = { true },
     /** The language being read spaces its words: rows of a wrapped sentence are joined with a space ([Blocks.group]). */
     private val spaced: () -> Boolean = { false },
+    /** Rows the probe reads differently are read again, and what two of the three readings say is kept ([Vote]). */
+    private val vote: () -> Boolean = { false },
+    /** On a whole screen, rows where the probe saw no text are taken for scenery and left out ([Vote.seen]); what is in a box the player drew never is. */
+    private val seenOnly: () -> Boolean = { false },
 ) {
     private val _latest = MutableStateFlow<Reading?>(null)
     val latest: StateFlow<Reading?> = _latest
@@ -146,11 +151,11 @@ class ReadingPipeline(
     private var lastSignature: String? = null
 
     /**
-     * Where the probe found text on the last picture probed and on the one before it, in the pixels of the
-     * part looked at: the reader is given only the rows around them ([Bands]). Null for the whole of it.
+     * What the probe made of the last picture probed and of the one before it, in the pixels of the part looked
+     * at: the reader is given only the rows around what it found ([Bands]). Null for the whole of it.
      */
-    private var lastFound: List<Box>? = null
-    private var previousFound: List<Box>? = null
+    private var lastLook: Look? = null
+    private var previousLook: Look? = null
 
     /** Reused between readings, as [buffer] is: the bands of a picture, stacked. */
     private var bandBuffer: IntArray? = null
@@ -434,8 +439,8 @@ class ReadingPipeline(
         detector.reset()
         interfaceText.reset()
         lastSignature = null
-        lastFound = null
-        previousFound = null
+        lastLook = null
+        previousLook = null
         _latest.value = null
         // The lines may have been changed meanwhile, in the app's own screens.
         kept.values.forEach { it.recent = null }
@@ -480,16 +485,16 @@ class ReadingPipeline(
             detector.reset()
             interfaceText.reset()
             lastSignature = null
-            lastFound = null
-            previousFound = null
+            lastLook = null
+            previousLook = null
             lastGame = game.id
             kept[game.id]?.recent = null
         } else if (areas != lastAreas || choices != choiceAreas) {
             // The box was drawn, moved or taken away: what the probe made of the old part says nothing of this one.
             detector.reset()
             lastSignature = null
-            lastFound = null
-            previousFound = null
+            lastLook = null
+            previousLook = null
         }
         lastAreas = areas
         choiceAreas = choices
@@ -540,8 +545,8 @@ class ReadingPipeline(
             val signature = look.signature
             ReadingSpeed.recorder?.saw(signature)
             lastSignature = signature
-            previousFound = lastFound
-            lastFound = look.found
+            previousLook = lastLook
+            lastLook = look
             detector.dotEnds = !japanese()
             if (signature.isEmpty()) {
                 // The text has gone (a scene change, a menu): nothing is on screen to tap.
@@ -569,7 +574,7 @@ class ReadingPipeline(
         val made = if (picture.bitmap() == null) bitmapOf(pixels, width, height) else null
         try {
             keep(
-                engine, frame, lastFound, picture.bitmap() ?: made ?: return still, game, displayId, nowMs, appearedNow, offsetX, offsetY,
+                engine, frame, lastLook, picture.bitmap() ?: made ?: return still, game, displayId, nowMs, appearedNow, offsetX, offsetY,
                 covered, cut, areas, ours, detector.confirming, publish = true,
             )
         } finally {
@@ -586,6 +591,21 @@ class ReadingPipeline(
         val textHeight = found?.let(Bands::textHeight) ?: 0
         return if (bands == null) engine.read(frame, textHeight)
         else bands.unstack(engine.read(bands.stack(frame, bandBuffer).also { bandBuffer = it.argb }, textHeight))
+    }
+
+    /**
+     * The rows of [frame], cleaned. Where the probe read a row otherwise, it is read again and what two of the
+     * three say is kept ([Vote]); with [scenery] off, a row is left out where it saw no text.
+     */
+    private suspend fun rowsOf(engine: TextReader, frame: Frame, look: Look?, scenery: Boolean): List<TextLine> {
+        val rows = cleaned(Perf.measure("read") { readRows(engine, frame, look?.found) })
+        val second = look?.second ?: return rows
+        val doubts = if (vote()) Vote.doubts(rows, cleaned(second)) else emptyList()
+        val settled = if (doubts.isEmpty()) rows else {
+            val again = Perf.measure("read.again") { Vote.again(frame, doubts, bandBuffer) { bandBuffer = it.argb; engine.read(it) } }
+            Vote.settled(rows, doubts, cleaned(again))
+        }
+        return if (scenery) settled else Vote.seen(settled, second.map { it.box })
     }
 
     /** [rows] with the reader's forms made the game's own, and what is not the game's text dropped ([TextClean]). */
@@ -608,7 +628,7 @@ class ReadingPipeline(
         val picture = bitmapOf(pixels, width, height) ?: return
         try {
             keep(
-                engine, frame, previousFound, picture, game, displayId, previousAtMs, previousAtMs, offsetX, offsetY, covered, cut, areas, ours,
+                engine, frame, previousLook, picture, game, displayId, previousAtMs, previousAtMs, offsetX, offsetY, covered, cut, areas, ours,
                 recheck = false, publish = false,
             )
         } finally {
@@ -618,17 +638,17 @@ class ReadingPipeline(
 
     /**
      * Reads [frame], the part of [bitmap] looked at, and keeps what is new. [publish]: these are the
-     * lines on screen now, to tap. [found] is where the probe found text on [frame], or null: only the
-     * rows around it are read ([Bands]).
+     * lines on screen now, to tap. [look] is what the probe made of [frame], or null: only the rows around
+     * what it found are read ([Bands]).
      */
     private suspend fun keep(
-        engine: TextReader, frame: Frame, found: List<Box>?, bitmap: Bitmap, game: Game, displayId: Int, nowMs: Long, appearedNow: Long,
+        engine: TextReader, frame: Frame, look: Look?, bitmap: Bitmap, game: Game, displayId: Int, nowMs: Long, appearedNow: Long,
         offsetX: Int, offsetY: Int, covered: List<Box>, cut: Cut?, areas: List<Box>, ours: List<Box>, recheck: Boolean, publish: Boolean,
     ) {
         if (publish) ReadingSpeed.recorder?.readFrom()
-        val read = Perf.measure("read") { readRows(engine, frame, found) }
+        val read = rowsOf(engine, frame, look, scenery = !seenOnly() || areas.isNotEmpty() || choiceAreas.isNotEmpty())
         if (publish) ReadingSpeed.recorder?.readTo()
-        val allRows = cleaned(read)
+        val allRows = read
             // A kana read as its lookalike put right by the dictionary (KanaRepair).
             .let { rows -> if (japanese()) Perf.measure("repair") { rows.map { KanaRepair.line(it, matchLength) } } else rows }
             .map { it.moved(offsetX + (cut?.box?.left ?: 0), offsetY + (cut?.box?.top ?: 0)) }

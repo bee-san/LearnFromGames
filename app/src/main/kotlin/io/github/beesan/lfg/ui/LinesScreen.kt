@@ -479,7 +479,7 @@ class LinePad(
     /** X: the headword's kanji, then the words its entry links to. */
     val onKanji: () -> Unit,
     val onEntry: (Boolean) -> Unit,
-    /** Start: the card the word already has takes this line. */
+    /** Start: the card the word already has takes this line, or a word with none is marked as known. */
     val onUpdate: () -> Unit = {},
 )
 
