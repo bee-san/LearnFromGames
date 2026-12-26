@@ -192,14 +192,11 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
         val chosen = host.recapOf?.takeIf { host.recapGameName == title() }
         val answer = chosen?.let { host.recaps[it] }
         val gameId = recapGameLine()?.gameId ?: host.recapGame?.takeIf { host.recapGameName == title() }
-        val text = when {
-            !ai -> "Recaps use the model in Settings › Translation, with your OpenRouter key. Tap LFG to add one."
+        val (text, tone) = when {
+            !ai -> "Recaps use the model in Settings › Translation, with your OpenRouter key. Tap LFG to add one." to Tone.DIM
             chosen == null -> "Which recap? The current scene, the last session, or the story so far. " +
-                "Each uses only what you've read, so nothing ahead is spoiled."
-            answer?.error != null -> answer.error
-            answer?.writing != null -> answer.writing!!
-            answer?.text != null -> answer.text
-            else -> "Writing…"
+                "Each uses only what you've read, so nothing ahead is spoiled." to Tone.DIM
+            else -> recapSays(answer)
         }
         val talk = if (ai && gameId != null) host.recapTalkUi(gameId) else null
         return PanelSheet.Recap(
@@ -207,7 +204,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
                 RecapChoice(what, if (host.recaps[what]?.busy == true) what.label + "…" else what.label, chosen = what == chosen, enabled = !busy)
             },
             text = text,
-            tone = if (answer?.error != null && ai) Tone.ACCENT else if ((answer?.text == null && answer?.writing == null) || !ai) Tone.DIM else Tone.TEXT,
+            tone = tone,
             key = "recap:$gameId:$chosen",
             talk = talk,
             canAsk = ai && gameId != null && !busy && talk?.full != true && host.recapMoreAsked[gameId]?.busy != true,

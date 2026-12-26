@@ -70,7 +70,7 @@ class App : Application() {
         io.github.beesan.lfg.ask.Explainer(database, { settings.prefs.value }, promptContext) { lineId -> cards.refreshExplained(lineId) }
             .also { made -> scope.launch(Dispatchers.IO) { made.load() } }
     }
-    val recapper by lazy { Recapper(database, { settings.prefs.value }, extra = promptContext) }
+    val recapper by lazy { Recapper(database.lines(), database.recaps(), { settings.prefs.value }, extra = promptContext) }
     val asker by lazy { Asker(database, { settings.prefs.value }, extra = promptContext) }
 
     /** The characters lines name, and a line's words with their readings, for the AI prompts. */

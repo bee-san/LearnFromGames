@@ -17,8 +17,6 @@ import android.view.Display
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import io.github.beesan.lfg.App
-import io.github.beesan.lfg.ask.Recap
-import io.github.beesan.lfg.ask.Recapper
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.GameArrivals
 import io.github.beesan.lfg.core.GameStats
@@ -41,6 +39,7 @@ import io.github.beesan.lfg.overlay.OverlayHost
 import io.github.beesan.lfg.overlay.earlierLine
 import io.github.beesan.lfg.overlay.guideOn
 import io.github.beesan.lfg.overlay.onGuide
+import io.github.beesan.lfg.overlay.tell
 import io.github.beesan.lfg.ui.GameSounds
 import io.github.beesan.lfg.ui.GameWelcomeActivity
 import io.github.beesan.lfg.ui.MainActivity
@@ -69,7 +68,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.ZoneId
 import java.util.concurrent.Executors
@@ -308,16 +306,7 @@ class LfgAccessibilityService : AccessibilityService() {
             onRecapAsked = { gameId, name, what ->
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {
-                        runCatching {
-                            when (what) {
-                                OverlayHost.RecapOf.SCENE -> app.recapper.scene(gameId, name) { text -> scope.launch { overlays.onRecapText(what, text) } }
-                                OverlayHost.RecapOf.NEXT -> app.recapper.next(gameId, name) { text -> scope.launch { overlays.onRecapText(what, text) } }
-                                else -> {
-                                    val recap = Json.decodeFromString<Recap>(app.recapper.write(gameId, name).json)
-                                    if (what == OverlayHost.RecapOf.LAST) recap.last else Recapper.storyText(recap)
-                                }
-                            }.ifBlank { error("The recap came back empty. Try again.") }
-                        }
+                        runCatching { app.recapper.tell(what, gameId, name) { text -> scope.launch { overlays.onRecapText(what, text) } } }
                     }
                     overlays.onRecap(what, result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." })
                 }

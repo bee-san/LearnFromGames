@@ -6,7 +6,8 @@ import io.github.beesan.lfg.ask.OpenRouter.text
 import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.ReadingStats
 import io.github.beesan.lfg.data.GameLine
-import io.github.beesan.lfg.data.LfgDatabase
+import io.github.beesan.lfg.data.LineDao
+import io.github.beesan.lfg.data.RecapDao
 import io.github.beesan.lfg.data.RecapRow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,36 +47,40 @@ data class Recap(val arcs: List<Arc> = emptyList(), val last: String = "", val m
  * oldest first, each carrying on from the last, so no line is left out.
  */
 class Recapper(
-    private val db: LfgDatabase,
+    private val lines: LineDao,
+    private val recaps: RecapDao,
     private val prefs: () -> Prefs,
     private val zone: ZoneId = ZoneId.systemDefault(),
     /** The characters the lines name, for the prompt. */
     private val extra: PromptContext = PromptContext.None,
+    /** Asks the model: [OpenRouter.request], but in tests. */
+    private val request: suspend (key: String, body: String, onText: ((String) -> Unit)?) -> String = OpenRouter::request,
 ) {
 
     /** The recaps being written, one at a time for each game: one asked for meanwhile waits, then finds nothing new to send. */
     private val writing = ConcurrentHashMap<String, Mutex>()
 
-    /** The recap of [gameId] up to its newest line: the kept one when nothing has been read since. */
+    /**
+     * The recap of [gameId] up to its newest line: the kept one when nothing has been read since. The model writes it as
+     * JSON, which is nothing to show half written: whoever waits for it is told that it is being written.
+     */
     suspend fun write(gameId: String, gameName: String): RecapRow = writing.computeIfAbsent(gameId) { Mutex() }.withLock {
         val p = prefs()
-        var row = db.recaps().latest(gameId)
-        val all = db.lines().ofGame(gameId)
+        var row = recaps.latest(gameId)
+        val all = lines.ofGame(gameId)
         // Where the piece being sent starts in all the game's lines.
-        var at = row?.let { start(all, it, db.lines().byId(it.lastLineId)) } ?: 0
+        var at = row?.let { start(all, it, lines.byId(it.lastLineId)) } ?: 0
         val fresh = all.drop(at)
         if (fresh.isEmpty()) return@withLock row ?: throw OpenRouter.Failure("Nothing has been read in this game yet.")
         for (piece in fresh.chunked(CHUNK)) {
             val earlier = row?.let { Json.decodeFromString<Recap>(it.json) }
-            val answer = OpenRouter.ask(
-                p.openRouterKey, p.model, system(p.learning), prompt(gameName, piece, earlier, p.translateInto, zone, p.learning),
-            )
+            val answer = answer(p, system(p.learning), prompt(gameName, piece, earlier, p.translateInto, zone, p.learning))
             val recap = parse(answer, piece, earlier)
             row = RecapRow(
                 gameId = gameId, json = Json.encodeToString(recap), lastLineId = piece.last().id,
                 lineCount = (row?.lineCount ?: 0) + piece.size, model = p.model, createdAt = System.currentTimeMillis(),
             )
-            db.recaps().insert(row)
+            recaps.insert(row)
             at += piece.size
         }
         row!!
@@ -117,20 +122,20 @@ class Recapper(
         val so = talk(gameId)
         if (asked.isEmpty()) return so
         if (so.full) throw OpenRouter.Failure("You've reached the $MAX_QUESTIONS-question limit for this recap. Clear the chat to start over.")
-        val all = db.lines().ofGame(gameId)
-        val saved = db.recaps().latest(gameId)?.let { runCatching { Json.decodeFromString<Recap>(it.json) }.getOrNull() }
+        val all = lines.ofGame(gameId)
+        val saved = recaps.latest(gameId)?.let { runCatching { Json.decodeFromString<Recap>(it.json) }.getOrNull() }
         if (all.isEmpty() && saved == null && recapText.isNullOrBlank()) {
             throw OpenRouter.Failure("Nothing has been read in this game yet.")
         }
         val language = all.lastOrNull()?.language?.let(Language::orJapanese) ?: p.learning
-        val lines = askLines(all, asked, so.turns)
+        val read = askLines(all, asked, so.turns)
         val firstQuestion = so.turns.firstOrNull()?.question ?: asked
         val prompt = askPrompt(
-            gameName, saved, recapText, lines, firstQuestion, p.translateInto, language, extra.cast(gameId, lines),
+            gameName, saved, recapText, read, firstQuestion, p.translateInto, language, extra.cast(gameId, read),
         )
         val body = OpenRouter.body(p.model, askSystem(p.translateInto, language), prompt, talk = askTalk(so, asked))
         val (text, next) = Explainer.split(
-            OpenRouter.answer(OpenRouter.request(p.openRouterKey, body, onText?.let { show -> { show(Explainer.shown(it)) } })),
+            OpenRouter.answer(request(p.openRouterKey, body, onText?.let { show -> { show(Explainer.shown(it)) } })),
         )
         // Clear chat may have run meanwhile: don't write an old answer back over a cleared conversation.
         val now = talk(gameId)
@@ -143,22 +148,21 @@ class Recapper(
     /** What is happening in the scene being read now, from the [SCENE] lines read last. It is not kept: the scene moves on. */
     suspend fun scene(gameId: String, gameName: String, onText: ((String) -> Unit)? = null): String {
         val p = prefs()
-        val lines = db.lines().ofGame(gameId).takeLast(SCENE).map { it.lineText }
-        if (lines.isEmpty()) throw OpenRouter.Failure("Nothing has been read in this game yet.")
-        return OpenRouter.ask(
-            p.openRouterKey, p.model, sceneSystem(p.learning), scenePrompt(gameName, lines, p.translateInto, p.learning) + extra.cast(gameId, lines), onText,
-        ).trim()
+        val read = lines.ofGame(gameId).takeLast(SCENE).map { it.lineText }
+        if (read.isEmpty()) throw OpenRouter.Failure("Nothing has been read in this game yet.")
+        return answer(p, sceneSystem(p.learning), scenePrompt(gameName, read, p.translateInto, p.learning) + extra.cast(gameId, read), onText)
     }
 
     /** What the player is meant to do now to move the story on, from the [NEXT] lines read last. Not kept: it changes as they play. */
     suspend fun next(gameId: String, gameName: String, onText: ((String) -> Unit)? = null): String {
         val p = prefs()
-        val lines = db.lines().ofGame(gameId).takeLast(NEXT).map { it.lineText }
-        if (lines.isEmpty()) throw OpenRouter.Failure("Nothing has been read in this game yet.")
-        return OpenRouter.ask(
-            p.openRouterKey, p.model, nextSystem(p.learning), nextPrompt(gameName, lines, p.translateInto, p.learning) + extra.cast(gameId, lines), onText,
-        ).trim()
+        val read = lines.ofGame(gameId).takeLast(NEXT).map { it.lineText }
+        if (read.isEmpty()) throw OpenRouter.Failure("Nothing has been read in this game yet.")
+        return answer(p, nextSystem(p.learning), nextPrompt(gameName, read, p.translateInto, p.learning) + extra.cast(gameId, read), onText)
     }
+
+    private suspend fun answer(p: Prefs, system: String, prompt: String, onText: ((String) -> Unit)? = null): String =
+        OpenRouter.answer(request(p.openRouterKey, OpenRouter.body(p.model, system, prompt), onText))
 
     companion object {
         /**
