@@ -299,12 +299,13 @@ on, in both orders, on the 4-core x86_64 Android 13 emulator with software graph
 (26 December 2026), from the whole line being on screen to its words being there to
 look up:
 
-| | Off, median / slowest tenth | On | Pages each |
+| | Off: median / nine in ten within | On | Pages each |
 | --- | --- | --- | --- |
 | A line that appears at once, no 。 at its end | 500 / 634 ms | 454 / 504 ms | 80 |
 | The same, ending in 。 | 177 / 337 ms | 168 / 223 ms | 40 |
 | A line typed out | 509 / 696 ms | 508 / 642 ms | 90 |
 | A line typed out over a moving picture | 1,082 / 1,277 ms | 1,058 / 1,353 ms | 48 |
+| Of those, not read within 4 s of the button | 1 | 5 | |
 | LFG's CPU use, moving picture | 20% of a core | 33% | |
 | Frames the game drew in 40 s | 1,036 and 1,096 | 875 and 942 | |
 
