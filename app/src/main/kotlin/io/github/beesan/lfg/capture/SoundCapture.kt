@@ -52,6 +52,9 @@ import kotlin.concurrent.thread
  * depends on it. Only sound is taken: no picture is recorded.
  */
 object SoundCapture {
+    /** The display Android draws the screen capture on: LFG's own, and no screen of the device. */
+    internal const val FRAMES_DISPLAY = "lfg-frames"
+
     const val SAMPLE_RATE = 44_100
 
     /** How much sound is kept: longer than any line is read for. */
@@ -420,7 +423,7 @@ class SoundService : Service() {
                 resize(sw, sh, dpi)
                 setSurface(surface)
             } ?: granted.createVirtualDisplay(
-                "lfg-frames", sw, sh, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, handler,
+                SoundCapture.FRAMES_DISPLAY, sw, sh, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, handler,
             )
             if (display == null) {
                 stopVideo()

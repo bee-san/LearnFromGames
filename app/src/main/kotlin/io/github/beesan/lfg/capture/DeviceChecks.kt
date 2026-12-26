@@ -162,7 +162,7 @@ class DeviceChecks(private val app: App) {
 
     fun screens() = run(DeviceCheck.DISPLAYS, Part.SCREENS) {
         val manager = app.getSystemService(DisplayManager::class.java)
-        val screens = manager.displays.map { d ->
+        val screens = manager.displays.filter { it.name != SoundCapture.FRAMES_DISPLAY }.map { d ->
             val size = Point().also { @Suppress("DEPRECATION") d.getRealSize(it) }
             val dpi = app.createDisplayContext(d).resources.displayMetrics.densityDpi
             "Screen ${d.displayId} (${d.name}): ${size.x} x ${size.y}, $dpi dpi, ${"%.0f".format(Locale.ROOT, d.refreshRate)} Hz, " +
