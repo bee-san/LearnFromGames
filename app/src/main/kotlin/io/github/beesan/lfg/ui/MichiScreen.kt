@@ -8,7 +8,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -38,7 +37,7 @@ internal fun michiStatus(link: MichiLink, status: MichiStatus, sending: Boolean,
     else -> "Last sent ${time(status.sentAt)}" to false
 }
 
-/** Sending the reading history to a Michi, the study tracker: where it is, the key, the switch, and what goes. */
+/** Sending the reading history to a Michi, the study tracker: where it is, the switch, and what goes. */
 @Composable
 fun MichiScreen(michi: Michi, onBack: () -> Unit) = Page("Michi", onBack) {
     val link by michi.links.collectAsStateWithLifecycle()
@@ -47,18 +46,10 @@ fun MichiScreen(michi: Michi, onBack: () -> Unit) = Page("Michi", onBack) {
     val tested by michi.tested.collectAsStateWithLifecycle()
 
     var address by rememberSaveable { mutableStateOf(link.address) }
-    // Not saveable: a key half typed stays out of what Android keeps of a page.
-    var key by remember { mutableStateOf("") }
-    var replacing by rememberSaveable { mutableStateOf(false) }
 
     val read = MichiAddress.read(address)
     val url = (read as? MichiAddress.Good)?.url
-    // The key there is goes only with the address it was given for.
-    val kept = link.key.isNotEmpty() && url == link.address
-    val asksKey = !kept || replacing
-    val keyProblem = MichiAddress.keyProblem(key)
-    val unsaved = url != link.address || key.isNotBlank()
-    val savable = url != null && keyProblem == null && unsaved && (kept || key.isNotBlank())
+    val unsaved = url != link.address
 
     Hint("Michi is a study tracker you run yourself.")
     Group("Connection") {
@@ -66,27 +57,17 @@ fun MichiScreen(michi: Michi, onBack: () -> Unit) = Page("Michi", onBack) {
             "Address", "Where Michi opens in a browser", address,
             problem = (read as? MichiAddress.Bad)?.why?.takeIf { address.isNotBlank() }, example = "https://michi.example.com", keyboard = KeyboardType.Uri,
         ) { address = it }
-        if (asksKey) {
-            SettingText("Device key", "Made in Michi, one for each device · only on this device", key, secret = true, problem = keyProblem) { key = it }
-        } else {
-            Card("Device key", "Saved · only on this device") {
-                LfgButton("Replace…", { replacing = true })
-                LfgButton("Remove", michi::removeKey)
-            }
-        }
         Plain {
             Buttons {
                 LfgButton(
                     "Save",
                     {
                         url?.let {
-                            michi.save(it, key)
+                            michi.save(it)
                             address = it
                         }
-                        key = ""
-                        replacing = false
                     },
-                    primary = true, enabled = savable,
+                    primary = true, enabled = url != null && unsaved,
                 )
                 LfgButton("Test connection", michi::test, enabled = link.ready && !unsaved && tested?.let { it.ok == null } != true)
             }
@@ -94,7 +75,7 @@ fun MichiScreen(michi: Michi, onBack: () -> Unit) = Page("Michi", onBack) {
         }
     }
     Group("Sending") {
-        Card("Send reading to Michi", if (link.ready) "When you stop reading, and twice a day" else "Save an address and a key first") {
+        Card("Send reading to Michi", if (link.ready) "When you stop reading, and twice a day" else "Save an address first") {
             OnOff(link.on, enabled = link.ready, label = "Send reading to Michi", onChange = michi::switch)
         }
         Plain {
@@ -104,6 +85,9 @@ fun MichiScreen(michi: Michi, onBack: () -> Unit) = Page("Michi", onBack) {
                 Said(said, wrong)
             }
             Buttons { LfgButton("Send now", michi::sendNow, enabled = link.on && sending == 0) }
+        }
+        Card("Send everything again", "If Michi lost its data · nothing is added twice") {
+            LfgButton("Send again", michi::sendAll, enabled = link.on && sending == 0)
         }
     }
     Group("What is sent") {

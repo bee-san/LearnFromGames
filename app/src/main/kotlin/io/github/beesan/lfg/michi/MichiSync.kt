@@ -12,9 +12,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Where to send, and whether to. Not a data class: its text would hold the key. */
-class MichiLink(val address: String = "", val key: String = "", val on: Boolean = false) {
-    val ready: Boolean get() = address.isNotEmpty() && key.isNotEmpty()
+/** Where to send, and whether to. */
+data class MichiLink(val address: String = "", val on: Boolean = false) {
+    val ready: Boolean get() = address.isNotEmpty()
 }
 
 /** How sending went last. */
@@ -159,13 +159,13 @@ class MichiSync(
         /** Sends the rows gathered, and notes them. */
         private suspend fun flush(): Result? {
             if (rows.isEmpty()) return null
-            // Switched off, or given another address or key, since it began.
+            // Switched off, or given another address, since it began.
             if (changed()) return Result.STOPPED
             if (!asked && busy()) return Result.LATER
             calls++
             val answer = send(link, rows.joinToString(",", "{\"rows\":[", "]}") { it.json }.toByteArray())
             if (answer is MichiAnswer.Trouble) return trouble(answer)
-            // Another address or key was given meanwhile: these went to the Michi before.
+            // Another address was given meanwhile: these went to the Michi before.
             if (moved()) return Result.STOPPED
             val problems = (answer as MichiAnswer.Taken).problems
             if (left.isEmpty()) left = problems.firstOrNull().orEmpty().take(200)
@@ -178,7 +178,7 @@ class MichiSync(
             return null
         }
 
-        private fun moved() = memory.link.let { it.address != link.address || it.key != link.key }
+        private fun moved() = memory.link.address != link.address
 
         private fun changed() = moved() || !memory.link.on
 
