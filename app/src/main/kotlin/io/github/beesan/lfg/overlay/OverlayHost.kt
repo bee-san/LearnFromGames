@@ -27,6 +27,7 @@ import io.github.beesan.lfg.core.TapGate
 import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.core.WheelSet
 import io.github.beesan.lfg.core.WheelSlice
+import io.github.beesan.lfg.core.WindowCheck
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.dict.EntryHtml
 import io.github.beesan.lfg.lookup.CardButton
@@ -515,6 +516,7 @@ class OverlayHost(
                     added = true
                 }
             } catch (e: Exception) {
+                refused++
                 Log.w(TAG, "overlay window failed", e)
             }
         }
@@ -530,6 +532,18 @@ class OverlayHost(
             if (shown) oursGoneAt = SystemClock.uptimeMillis()
             shown = false
         }
+    }
+
+    /** How often Android has refused to put up or move a window of ours: for the device check. */
+    internal var refused = 0
+        private set
+
+    /** The windows of ours that should be on [displayId] now, for the device check: those a touch lands on, which Android lists, or the others. */
+    internal fun windowsOn(displayId: Int, touchable: Boolean): List<WindowCheck.Drawn> {
+        val onGame = if (displayId != gameDisplay) emptyList() else
+            if (touchable) strips.map { "tap strip" to it } + listOfNotNull(popup?.let { "entry" to it }, focus?.let { "lookup window" to it }) else marks.map { "mark" to it }
+        val onOther = if (displayId != panelDisplay || !touchable) emptyList() else listOfNotNull(panel?.let { "lines" to it })
+        return (onGame + onOther).filter { it.second.shown }.map { (name, win) -> WindowCheck.Drawn(name, Box(win.x, win.y, win.x + win.width, win.y + win.height)) }
     }
 
     internal fun bounds(displayId: Int): Box? = manager(displayId)?.second?.maximumWindowMetrics?.bounds?.let { Box(0, 0, it.width(), it.height()) }

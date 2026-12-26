@@ -3,6 +3,7 @@ package io.github.beesan.lfg.names
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.os.SystemClock
 import android.util.Log
 import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.core.downloadProblem
@@ -32,6 +33,12 @@ data class VnQuestion(val gameId: String, val game: String, val vnId: String, va
 /** VNDB candidates and any automatic match for the first-time game screen. */
 data class VnCheck(val results: List<VnResult>, val match: VnMatch)
 
+/** What building one visual novel's names took, and how big they are: for the device check. */
+class NamesBuilt(
+    val title: String, val characters: Int, val portraits: Int,
+    val fetchMs: Long, val portraitsMs: Long, val buildMs: Long, val importMs: Long, val zipBytes: Long, val diskBytes: Long,
+)
+
 /**
  * A visual novel's character names, for the games linked to it: finding the
  * visual novel on VNDB, building its dictionary on the device, and which
@@ -44,6 +51,8 @@ class CharacterNames(
     private val scope: CoroutineScope,
     private val prefs: () -> Prefs,
     private val vndb: Vndb = Vndb(),
+    /** A build is done: how long each part of it took. */
+    private val onBuilt: (NamesBuilt) -> Unit = {},
 ) {
     /** A build under way or failed, by VNDB ID; a finished one leaves the map. */
     sealed interface Build {
@@ -310,6 +319,7 @@ class CharacterNames(
         // A zip of its own: a stopped run still finishing cannot delete a newer run's.
         val zip = File(context.cacheDir, "names-$vnId-${System.nanoTime()}.zip")
         return try {
+            val began = SystemClock.elapsedRealtime()
             running("Fetching from VNDB…")
             val info = vndb.fetchVnInfo(vnId)
             val shown = info.alttitle.ifEmpty { info.title }
@@ -317,11 +327,13 @@ class CharacterNames(
             val characters = vndb.fetchCharacters(vnId, info.voiceActors)
             if (characters.isEmpty()) return fail("VNDB doesn't list any characters for this visual novel yet.")
             saveCast(vnId, characters)
+            val fetched = SystemClock.elapsedRealtime()
             val settings = settings()
             val withPortraits = if (!settings.showImage) characters else characters.mapIndexed { i, c ->
                 running("Downloading portraits…", i, characters.size)
                 c.copy(image = c.imageUrl?.let { Portraits.fetch(it) })
             }
+            val portrayed = SystemClock.elapsedRealtime()
             running("Building dictionary…", 0, withPortraits.size)
             val title = "$shown (VNDB $vnId)".replace('/', '／').replace('\\', '＼')
             zip.outputStream().buffered(1 shl 16).use { out ->
@@ -329,9 +341,19 @@ class CharacterNames(
                     running("Building dictionary…", done, total)
                 }
             }
+            val written = SystemClock.elapsedRealtime()
+            val zipBytes = zip.length()
             running("Importing…", withPortraits.size, withPortraits.size)
             val error = dictionaries.addFromZip(zip, vndb = vnId)
             if (error != null) return fail(error)
+            val imported = SystemClock.elapsedRealtime()
+            val disk = dictionaries.names(vnId)?.let { d -> File(d.path).walkBottomUp().filter { it.isFile }.sumOf { it.length() } } ?: 0L
+            onBuilt(
+                NamesBuilt(
+                    shown, withPortraits.size, withPortraits.count { it.image != null },
+                    fetched - began, portrayed - fetched, written - portrayed, imported - written, zipBytes, disk,
+                ),
+            )
             store.edit().putString(KEY_BUILT + vnId, signature(settings)).apply()
             clear()
             null

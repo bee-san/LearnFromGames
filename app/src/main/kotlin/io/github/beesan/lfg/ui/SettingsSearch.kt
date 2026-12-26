@@ -212,6 +212,7 @@ object SettingsIndex {
             setting("Copy", "Copies the report to paste with what happened", "bug log clipboard")
             setting("Share…", "Sends the report with another app", "bug log send")
             setting("Reading speed", "Times how long LFG takes to read a line, in about 2 minutes", "test benchmark slow lag delay latency ocr performance")
+            setting("Device check", "Tries LFG on this device, step by step, for a report", "test first run handheld new device controller screens battery heat sound report")
             setting("Shizuku", "Keeps reading on, and skips the screen recording question", "adb root sui permission accessibility restricted settings record")
         },
         page(Page.GOALS, "Reading goals", "How much to read, and how many cards to make, each day", "daily goal target streak") {

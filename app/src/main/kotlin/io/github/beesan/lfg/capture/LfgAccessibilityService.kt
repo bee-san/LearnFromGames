@@ -613,6 +613,11 @@ class LfgAccessibilityService : AccessibilityService() {
     override fun onKeyEvent(event: KeyEvent): Boolean {
         // Set-up is asking which buttons the shortcut should be: every press is its answer, and none is the shortcut.
         if (choosingShortcut || GameWelcomeActivity.showing) return false
+        // The controller check hears that a button was pressed; the page standing in for the game hears whether it came.
+        DeviceRun.controller?.let { test ->
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) test.heard(SystemClock.uptimeMillis())
+            return false
+        }
         // Lookup opened in the middle of the reading speed test would be timed with it.
         if (ReadingSpeed.recorder != null && practiceDisplay != Display.INVALID_DISPLAY) return false
         // A button for the game, over a box or screen of it read once: the game goes on, so what was read is gone.
@@ -804,6 +809,8 @@ class LfgAccessibilityService : AccessibilityService() {
             ReadingSpeed.recorder?.resting = pace.resting
             untilNextLook(turnAt)
             turnAt = SystemClock.uptimeMillis()
+            // The device check is drawing LFG's windows itself.
+            if (DeviceRun.drawing) continue
             // Whatever became of the clean picture, the mark and the entry are not kept away for long.
             if (asideSince != 0L && SystemClock.uptimeMillis() - asideSince > ASIDE_MS) endAside()
             if (++ticks % PERF_EVERY == 0) Perf.report().takeIf { it.isNotEmpty() }?.let { Log.i("LfgPerf", it) }
@@ -863,6 +870,11 @@ class LfgAccessibilityService : AccessibilityService() {
                 continue
             }
             front = now
+            if (now != null && now.game.packageName != packageName) {
+                // LFG's own page may be over the lines now: where they were for this game still counts.
+                val panelOn = overlays.panelDisplay.takeIf { overlays.panel?.shown == true } ?: DeviceRun.lastGame?.takeIf { it.gameId == now.game.id && it.displayId == now.displayId }?.panelOn
+                DeviceRun.lastGame = DeviceRun.Seen(now.game.id, now.game.title, now.game.packageName, now.game.namedBy, now.displayId, panelOn)
+            }
             if (practiceDisplay != Display.INVALID_DISPLAY && _practice.value.wheelUp != overlays.wheelUp) _practice.update { it.copy(wheelUp = overlays.wheelUp) }
             overlays.onOwnApp(ownAppOn)
             if (!shooting) overlays.showReadButton(ordinaryFront?.displayId?.takeIf { prefs.readButton && (now == null || asked != null) })
@@ -904,7 +916,7 @@ class LfgAccessibilityService : AccessibilityService() {
             // No reader, no picture: nothing is captured until something can read it.
             if (now == null || Readers.reader == null) continue
             // Pause reading, from the wheel.
-            if (now.game.id in paused) continue
+            if (now.game.id in paused || DeviceRun.notReading) continue
             // A reading asked for is taking its own picture: Android allows only about three a second.
             if (shooting) continue
             FrameRing.paused = overlays.covering || overlays.drawnOn(Display.DEFAULT_DISPLAY).isNotEmpty()

@@ -110,6 +110,9 @@ internal fun MainActivity.openAccessibilitySettings() {
 internal fun MainActivity.openAppInfo() =
     open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
+internal fun MainActivity.openAnkiDroidInfo() =
+    open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", AnkiBridge.ANKIDROID_PACKAGE, null)))
+
 internal fun MainActivity.openAnkiDroidListing() {
     if (!open(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${AnkiBridge.ANKIDROID_PACKAGE}")))) {
         open(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ankidroid/Anki-Android/releases/latest")))

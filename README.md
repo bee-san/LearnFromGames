@@ -215,6 +215,9 @@ Not yet run on the emulator or the Thor, only checked by unit tests: links in a 
   bottom screen, AYN firmware and quickly changing overlay windows, AnkiDroid
   answering after a cold start there, and what background reading costs in
   battery and heat. The emulator answered the others (see below).
+  Settings › Help and diagnostics › Device check goes through each of them, and
+  the ones below that need a handheld, and makes one report to share. Its
+  battery check gives numbers, not a verdict. It has run only on the emulator.
 - How long it takes from text appearing to a word that can be looked up has not
   been measured on a handheld. Settings › Help and diagnostics › Reading speed
   measures it, step by step; it has run on the emulator.

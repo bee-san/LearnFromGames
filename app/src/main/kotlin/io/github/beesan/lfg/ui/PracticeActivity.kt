@@ -164,8 +164,8 @@ class PracticeActivity : ComponentActivity() {
  * Opens a [page] that is read as a game is. On a two-screen handheld whose pages are on the second
  * screen it opens on the first, where games are; the pages stay where they are.
  */
-internal fun startOnGameScreen(from: android.app.Activity, page: Class<out android.app.Activity>) {
-    val intent = Intent(from, page)
+internal fun startOnGameScreen(from: android.app.Activity, page: Class<out android.app.Activity>, with: Intent.() -> Unit = {}) {
+    val intent = Intent(from, page).apply(with)
     val here = from.display?.displayId ?: Display.DEFAULT_DISPLAY
     if (here == Display.DEFAULT_DISPLAY) {
         from.startActivity(intent)
@@ -178,7 +178,7 @@ internal fun startOnGameScreen(from: android.app.Activity, page: Class<out andro
         )
     } catch (_: Exception) {
         // The first screen will not take it: it opens here, over the pages.
-        from.startActivity(Intent(from, page))
+        from.startActivity(Intent(from, page).apply(with))
     }
 }
 

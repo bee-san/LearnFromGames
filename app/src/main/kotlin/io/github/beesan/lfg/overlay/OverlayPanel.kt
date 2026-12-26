@@ -29,7 +29,11 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
     val entries = EntryScroller()
     private var ui by mutableStateOf(PanelUi())
     private val actions = Actions()
-    val view = OverlayComposeView(context, { host.ownTouch() }) {
+    private val onTouch: () -> Unit = {
+        host.ownTouch()
+        io.github.beesan.lfg.capture.DeviceRun.controller?.touchedOther(SystemClock.uptimeMillis())
+    }
+    val view = OverlayComposeView(context, onTouch) {
         LinesPanel(ui, actions, host.styles(), host.media, entries)
     }
 

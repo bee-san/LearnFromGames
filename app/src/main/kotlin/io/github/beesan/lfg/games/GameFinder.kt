@@ -210,25 +210,34 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
         }
     }
 
+    /** What a source said when asked: whether it could be read, and in words. */
+    class Said(val read: Boolean, val words: String)
+
     /** For Settings: what Steam says right now, in words. */
-    suspend fun testSteam(): String = withContext(Dispatchers.IO) {
+    suspend fun testSteam(): String = askSteam().words
+
+    /** What Steam says right now. */
+    suspend fun askSteam(): Said = withContext(Dispatchers.IO) {
         val p = prefs()
-        if (p.steamKey.isBlank()) return@withContext "Add a Web API key first."
-        if (p.steamAccount.isBlank()) return@withContext "Add your Steam profile first."
+        if (p.steamKey.isBlank()) return@withContext Said(false, "Add a Web API key first.")
+        if (p.steamAccount.isBlank()) return@withContext Said(false, "Add your Steam profile first.")
         try {
             steamId = null
             val playing = steamPlaying(p)
             steamNow = playing
-            if (playing != null) "Steam says you're playing ${playing.title}." else "Steam found the profile, but it isn't in a game right now."
+            Said(true, if (playing != null) "Steam says you're playing ${playing.title}." else "Steam found the profile, but it isn't in a game right now.")
         } catch (e: IOException) {
-            e.message ?: "Couldn't reach Steam."
+            Said(false, e.message ?: "Couldn't reach Steam.")
         } catch (e: Exception) {
-            "Couldn't read Steam's response."
+            Said(false, "Couldn't read Steam's response.")
         }
     }
 
     /** For Settings: what a folder holds, in words. */
-    suspend fun describe(source: String): String = withContext(Dispatchers.IO) {
+    suspend fun describe(source: String): String = look(source).words
+
+    /** What a source's folder holds. */
+    suspend fun look(source: String): Said = withContext(Dispatchers.IO) {
         val p = prefs()
         try {
             when (source) {
@@ -239,26 +248,27 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
                     lastLaunch(esde(f), "No logs/es_log.txt with a game in it. Choose the ES-DE folder, and start a game from ES-DE.")
                 }
                 RetroArchHistory.SOURCE -> folder(p.retroArchFolder)?.let { f ->
-                    retroArch(f)?.let { "Last played: ${it.title}" } ?: "No play history here. Choose the RetroArch folder, and check Settings › Playlists › History is on."
+                    retroArch(f)?.let { Said(true, "Last played: ${it.title}") }
+                        ?: Said(false, "No play history here. Choose the RetroArch folder, and check Settings › Playlists › History is on.")
                 }
                 Eden.SOURCE -> folder(p.edenFolder)?.let { f ->
                     val names = f.find(Eden.LOG)?.let { doc -> Eden.loaded(String(f.bytes(doc, MAX_BYTES)).lines()) }.orEmpty()
                     val times = f.find(Eden.PLAY_TIME)?.let { Eden.playTimes(f.bytes(it, MAX_BYTES)) }
                     when {
-                        names.isNotEmpty() -> "Last loaded: ${names.last().second}"
-                        times != null -> "Play times for ${times.size} ${if (times.size == 1) "game" else "games"}; names appear once Eden opens one."
-                        else -> "Neither play_time nor log here. Choose Eden in the file picker's side menu."
+                        names.isNotEmpty() -> Said(true, "Last loaded: ${names.last().second}")
+                        times != null -> Said(true, "Play times for ${times.size} ${if (times.size == 1) "game" else "games"}; names appear once Eden opens one.")
+                        else -> Said(false, "Neither play_time nor log here. Choose Eden in the file picker's side menu.")
                     }
                 }
                 else -> null
-            } ?: "No folder chosen."
+            } ?: Said(false, "No folder chosen.")
         } catch (e: Exception) {
-            "Can't read this folder any more. Choose it again."
+            Said(false, "Can't read this folder any more. Choose it again.")
         }
     }
 
     private fun lastLaunch(launches: List<Launch>, none: String) =
-        launches.maxByOrNull { it.atMs }?.let { "Last started: ${it.title}" + (it.packageName?.let { p -> " in $p" } ?: "") } ?: none
+        launches.maxByOrNull { it.atMs }?.let { Said(true, "Last started: ${it.title}" + (it.packageName?.let { p -> " in $p" } ?: "")) } ?: Said(false, none)
 
     companion object {
         private const val TAG = "LfgGameFinder"

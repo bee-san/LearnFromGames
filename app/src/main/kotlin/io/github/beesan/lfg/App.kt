@@ -134,7 +134,10 @@ class App : Application() {
     val routeGuides by lazy {
         io.github.beesan.lfg.guide.RouteGuides(this, scope, { settings.prefs.value }, { database.games().byId(it) }, { characterNames.castWithFaces(it) })
     }
-    val characterNames by lazy { io.github.beesan.lfg.names.CharacterNames(this, database, dictionaries, scope, { settings.prefs.value }) }
+    val characterNames by lazy { io.github.beesan.lfg.names.CharacterNames(this, database, dictionaries, scope, { settings.prefs.value }, onBuilt = { deviceChecks.onNames(it) }) }
+
+    /** What the device check found (Settings › Help and diagnostics). */
+    val deviceChecks by lazy { io.github.beesan.lfg.capture.DeviceChecks(this) }
 
     /** Puts an entry's word on the list of known words of the language being learnt, or takes it off. */
     fun markKnown(entry: io.github.beesan.lfg.dict.Entry) = knownWords.toggle(settings.prefs.value.learning.tag, entry)
