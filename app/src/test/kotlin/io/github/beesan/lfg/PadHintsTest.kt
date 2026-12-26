@@ -76,6 +76,14 @@ class PadHintsTest {
     private fun contrast(a: Int, b: Int): Double = Palette.contrast(a, b)
 
     @Test
+    fun whatWentWrongCanBeReadInEveryScheme() {
+        for ((scheme, _) in Palette.SCHEMES) for (dark in listOf(true, false)) {
+            val p = Palette.of(scheme, Palette.THEME_SYSTEM, dark)
+            assertTrue("$scheme $dark", contrast(p.warn, p.surface) >= 4.5)
+        }
+    }
+
+    @Test
     fun theNewSchemesCanBeRead() {
         val schemes = listOf(Palette.MIKU, Palette.BUNKO, Palette.PHANTOM, Palette.SHEIKAH, Palette.ISLAND, Palette.SOLARIZED, Palette.KON)
         val palettes = schemes.flatMap { listOf(Palette.of(it, Palette.THEME_DARK, systemDark = true), Palette.of(it, Palette.THEME_LIGHT, systemDark = false)) }.distinct()

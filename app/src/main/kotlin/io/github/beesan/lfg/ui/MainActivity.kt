@@ -570,6 +570,7 @@ class MainActivity : ComponentActivity() {
                             onBack = ::back,
                         )
                         page == Page.TRANSLATION -> TranslationScreen(prefs, model::updateTranslation, keyTest, model::testKey, ::back)
+                        page == Page.MICHI -> MichiScreen(model.app.michi, ::back)
                         page == Page.CONTROLS -> {
                             val hasSecondScreen = getSystemService(android.hardware.display.DisplayManager::class.java)
                                 .otherScreen(android.view.Display.DEFAULT_DISPLAY) != android.view.Display.INVALID_DISPLAY

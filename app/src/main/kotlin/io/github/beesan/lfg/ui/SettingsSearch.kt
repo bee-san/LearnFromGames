@@ -89,6 +89,13 @@ object SettingsIndex {
             setting("Keep", "Older automatic backups are deleted", "auto how many delete old last")
             setting("Screenshots", "Backups with or without screenshots of lines", "pictures images screenshots size include")
         },
+        page(Page.MICHI, "Michi", "Send your reading to Michi, a study tracker you run yourself", "tracker statistics stats sync upload export tidepool toggl server") {
+            setting("Send reading to Michi", "Times, characters, cards and game titles · never the text", "tracker automatic auto sync upload share privacy")
+            setting("Address", "Where Michi opens in a browser", "url link server host https tailscale")
+            setting("Device key", "Kept on this device, and never in a backup", "token password api michi")
+            setting("Test connection", "Checks the address and the key", "michi check try")
+            setting("Send now", "Sends what is new, without waiting", "michi sync upload")
+        },
         page(Page.TRANSLATION, "Translation", "Translate and explain lines with your OpenRouter key", "ai llm translate") {
             setting("Translate", "When asked, or every line as it's read", "ai automatic auto explain")
             setting("OpenRouter key", "Kept on this device, and never in a backup", "api key ai openrouter token password")

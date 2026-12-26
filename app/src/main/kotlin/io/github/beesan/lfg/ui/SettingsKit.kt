@@ -106,15 +106,16 @@ internal fun Plain(modifier: Modifier = Modifier, content: @Composable ColumnSco
 internal fun Hint(text: String, color: Color = Lfg.Dim) =
     Text(text, color = color, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 6.dp))
 
-/** On or off, as a switch. */
+/** On or off, as a switch. [label] is what a screen reader calls it. */
 @Composable
-internal fun Toggle(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+internal fun Toggle(on: Boolean, enabled: Boolean = true, label: String? = null, onChange: (Boolean) -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     val knob by animateDpAsState(if (on) 20.dp else 0.dp, label = "knob")
     Box(
         Modifier.focusRing(shape).size(width = 52.dp, height = 32.dp).clip(shape)
             .background(if (!enabled) Lfg.Soft else if (on) Lfg.Fill else Lfg.BorderStrong)
             .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .semantics { if (label != null) contentDescription = label }
             .padding(4.dp),
     ) {
         Box(
@@ -249,6 +250,7 @@ internal val SETTINGS_GROUPS = listOf(
         listOf(
             SettingsEntry(Page.APPEARANCE, "Appearance", "Theme, colours, sounds", "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-2 0-3 2-1 3-1a4 4 0 0 0 4-4c0-4.5-4-8-9-8M7.5 11.5h.01M10 7.5h.01M15 7.5h.01"),
             SettingsEntry(Page.BACKUP, "Backup", "Save and restore", "M7 18a5 5 0 0 1-.5-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-1 9M12 12v8M9 15l3-3 3 3"),
+            SettingsEntry(Page.MICHI, "Michi", "Send reading to your tracker", "M4 20V10M10 20V4M16 20v-7M21 8l-3-3-3 3M18 5v4"),
             SettingsEntry(Page.STORAGE, "Storage", "Space used", "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"),
         ),
     ),
