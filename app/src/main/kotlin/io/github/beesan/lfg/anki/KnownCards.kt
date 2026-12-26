@@ -68,36 +68,44 @@ class KnownCards(
             // AnkiDroid gone or refusing: the words from before stay.
             null
         }
-        synchronized(this) {
+        val differs = synchronized(this) {
             asked = noteType
             askAgainAt = clock() + if (words == null) RETRY_MS else FRESH_MS
-            if (words == null) return@synchronized
+            if (words == null) return@synchronized false
             made.removeAll { it.at < began }
             keep(Held(noteType, words + since(noteType, words)))
         }
+        if (differs) save()
     }
 
     /** A card of [word] was made in [noteType]. */
-    fun add(noteType: Long, word: String) = synchronized(this) {
-        val now = clock()
-        AnkiWords.checksums(word).forEach { made += Made(noteType, it, now) }
-        open()?.let { keep(Held(it.noteType, it.words + since(it.noteType, it.words))) }
-        Unit
+    fun add(noteType: Long, word: String) {
+        val differs = synchronized(this) {
+            val now = clock()
+            AnkiWords.checksums(word).forEach { made += Made(noteType, it, now) }
+            open()?.let { keep(Held(it.noteType, it.words + since(it.noteType, it.words))) } == true
+        }
+        if (differs) save()
     }
 
     /** The cards made here that [words] lacks: they are still being learnt. */
     private fun since(noteType: Long?, words: Map<Long, Knowing>) =
         made.filter { (noteType == null || it.noteType == noteType) && it.word !in words }.associate { it.word to Knowing.LEARNING }
 
-    private fun keep(next: Held) {
+    /** [next] is held from now on; true when it is other than what was. */
+    private fun keep(next: Held): Boolean {
         val before = open()
         held = next
-        if (before?.noteType == next.noteType && before?.words == next.words) return
-        _changed.value++
+        return (before?.noteType != next.noteType || before?.words != next.words).also { if (it) _changed.value++ }
+    }
+
+    /** Writes the words down. Not while the lock is held: a line being marked would wait for it. */
+    private fun save() = synchronized(file) {
+        val now = synchronized(this) { held } ?: return@synchronized
         try {
             file.parentFile?.mkdirs()
             val part = File(file.path + ".part")
-            part.writeText(format(next))
+            part.writeText(format(now))
             part.renameTo(file)
         } catch (_: java.io.IOException) {
             // No room: they are read from AnkiDroid again at the next start.
