@@ -77,7 +77,7 @@ fun RecapScreen(
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().padScroll(scroll)) {
         PageHeader("Recap") {
-            if (hasKey) LfgButton(if (state.recap == null) "Write" else "Write again", onWrite, enabled = !state.busy && state.gameId != null)
+            if (hasKey) LfgButton(if (state.busy) "Writing…" else if (state.recap == null) "Write" else "Write again", onWrite, enabled = !state.busy && state.gameId != null)
             LfgButton("Back", onBack)
         }
         HorizontalDivider(color = Lfg.Border)
