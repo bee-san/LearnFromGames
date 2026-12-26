@@ -46,6 +46,7 @@ class App : Application() {
             // The reading speed test's lines are nobody's reading: not counted, and not sent to be translated.
             if (line.source == LineStore.SOURCE_PRACTICE) return@LineStore
             StatsWidgets.requestUpdate(this)
+            michi.onNews()
             // "Every line": each new line is translated as it is read, behind the reading. A menu label is not a line.
             val prefs = settings.prefs.value
             if (!line.interfaceText && prefs.translate == Prefs.TRANSLATE_EVERY && prefs.translateReady) {
@@ -125,7 +126,7 @@ class App : Application() {
     val cards: CardMaker by lazy {
         CardMaker(
             anki, database, lines, { settings.prefs.value }, media, File(filesDir, "media"), wordAudio, { translator },
-            onCard = { StatsWidgets.requestUpdate(this) }, kindOf = { dictionaries.kindOf(it).code },
+            onCard = { StatsWidgets.requestUpdate(this); michi.onNews() }, kindOf = { dictionaries.kindOf(it).code },
         )
     }
     val models by lazy { ModelStore(this) }
@@ -135,6 +136,9 @@ class App : Application() {
         io.github.beesan.lfg.guide.RouteGuides(this, scope, { settings.prefs.value }, { database.games().byId(it) }, { characterNames.castWithFaces(it) })
     }
     val characterNames by lazy { io.github.beesan.lfg.names.CharacterNames(this, database, dictionaries, scope, { settings.prefs.value }, onBuilt = { deviceChecks.onNames(it) }) }
+
+    /** Sending the reading history to a Michi (Settings › Michi). */
+    val michi by lazy { io.github.beesan.lfg.michi.Michi(this) }
 
     /** What the device check found (Settings › Help and diagnostics). */
     val deviceChecks by lazy { io.github.beesan.lfg.capture.DeviceChecks(this) }
@@ -198,6 +202,7 @@ class App : Application() {
         }
         // The same for the daily look for newer dictionaries, which is also set going on a first start.
         scope.launch { settings.prefs.map { it.updateDictionaries to it.wifiOnly }.distinctUntilChanged().collect { (on, wifi) -> io.github.beesan.lfg.dict.DictionaryUpdateWorker.schedule(this@App, on, wifi) } }
+        scope.launch(Dispatchers.IO) { michi.start() }
         // And for the daily look for a newer LFG. It is fetched, and waits for a tap to be installed.
         scope.launch { settings.prefs.map { it.updateApp to it.wifiOnly }.distinctUntilChanged().collect { (on, wifi) -> io.github.beesan.lfg.update.UpdateWorker.schedule(this@App, on, wifi) } }
     }

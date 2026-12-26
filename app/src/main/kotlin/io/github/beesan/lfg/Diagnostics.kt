@@ -72,6 +72,7 @@ object Diagnostics {
                 "animated pictures ${prefs.animatedPicture}, screens kept ${if (prefs.keepScreensDays == 0) "always" else "${prefs.keepScreensDays} days"}, " +
                 "translation ${if (prefs.aiReady) "on" else "off"}",
         )
+        line("Michi", if (app.michi.link.on) "on" else "off")
         val usage = app.pictures.usage(app.getDatabasePath("lfg.db"))
         line(
             "Storage",
