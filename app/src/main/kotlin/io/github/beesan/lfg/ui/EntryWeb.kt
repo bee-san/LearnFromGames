@@ -29,9 +29,10 @@ import java.io.ByteArrayInputStream
  * for [KANJI], the tapped kanji's code point instead. [BACK] goes from a kanji's entry, or a linked word's, back to
  * where it was reached from. [SENSE] is a sense tapped to pick it for the card, the entry and the sense in one
  * number ([SensePicks.link]); [FIND] a link in a definition to another word, the entry and the word's place among
- * its links ([EntryHtml.links]) in one number the same way. [UPDATE] puts this line on the card the word already has.
+ * its links ([EntryHtml.links]) in one number the same way. [UPDATE] puts this line on the card the word already has;
+ * [KNOWN] puts the word on your list of known words, or takes it off.
  */
-enum class EntryLink { CARD, AUDIO, KANJI, BACK, SENSE, FIND, UPDATE }
+enum class EntryLink { CARD, AUDIO, KANJI, BACK, SENSE, FIND, UPDATE, KNOWN }
 
 /** A card button's state as the entry page's script names it. */
 fun CardButton.htmlState() = when (this) {
@@ -65,7 +66,8 @@ class EntryWebView(
     var glass = false
     private var shown: String? = null
     private var entry: Entry? = null
-    private val audio = (context.applicationContext as? App)?.wordAudio
+    private val app = context.applicationContext as? App
+    private val audio = app?.wordAudio
     private var loaded = false
     private var pending: String? = null
     private var listed: List<Entry>? = null
@@ -150,6 +152,7 @@ class EntryWebView(
                 when (to) {
                     EntryHtml.CARD_URL -> handler(EntryLink.CARD, index)
                     EntryHtml.UPDATE_URL -> handler(EntryLink.UPDATE, index)
+                    EntryHtml.KNOWN_URL -> handler(EntryLink.KNOWN, index)
                     EntryHtml.KANJI_URL -> handler(EntryLink.KANJI, index)
                     EntryHtml.BACK_URL -> handler(EntryLink.BACK, index)
                     EntryHtml.AUDIO_URL.substringBeforeLast('/') -> handler(EntryLink.AUDIO, index)
@@ -187,6 +190,8 @@ class EntryWebView(
         back: String? = null, picked: Map<Int, Set<Int>> = emptyMap(),
         /** The dictionary of the [current] entry whose name the pad stopped at, marked there; null for none. */
         onName: String? = null, keys: PadKeys? = null,
+        /** The entries are a kanji's, not words': none of them can be marked as known. */
+        kanji: Boolean = false,
     ) {
         ground(palette)
         val scroll = entries === listed && current != listedCurrent
@@ -199,7 +204,9 @@ class EntryWebView(
         }
         val head = Perf.measure("entry.head") { EntryHtml.listHead(styles, palette, glass) }
         val body = Perf.measure("entry.html") { EntryHtml.listBody(entries, back) { audio?.has(it) == true } }
-        val state = EntryHtml.foldScript(FoldedDictionaries.get(context)) + EntryHtml.pickedScript(picked) + EntryHtml.padScript(keys) + "lfgState([" + states.joinToString(",") { "'$it'" } + "],$current,$scroll);" +
+        val known = if (kanji) null else app?.let { app -> entries.map { app.knownWords.knows(app.settings.prefs.value.learning.tag, it) } }
+        val state = EntryHtml.foldScript(FoldedDictionaries.get(context)) + EntryHtml.pickedScript(picked) + EntryHtml.padScript(keys) + EntryHtml.knownScript(known) +
+            "lfgState([" + states.joinToString(",") { "'$it'" } + "],$current,$scroll);" +
             EntryHtml.atScript(current, onName, picked[current].orEmpty())
         val script = when {
             head != listHead -> {
@@ -321,7 +328,7 @@ fun EntryList(
 ) {
     AndroidView(
         factory = { EntryWebView(it, media, onLink).also { view -> scroller?.view = view } },
-        update = { it.showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, Lfg.palette, back = state.backTo, picked = state.picked, onName = state.onName) },
+        update = { it.showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, Lfg.palette, back = state.backTo, picked = state.picked, onName = state.onName, kanji = state.kanjiFrom != null) },
         modifier = modifier,
     )
 }

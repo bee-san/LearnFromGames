@@ -43,6 +43,9 @@ object EntryHtml {
     /** An entry's second card button in a list, with `/<index>` after it: the card its word already has takes this line. */
     const val UPDATE_URL = "$MEDIA_SCHEME://update"
 
+    /** An entry's Known button in a list, with `/<index>` after it: its word goes on your list of known words, or off it. */
+    const val KNOWN_URL = "$MEDIA_SCHEME://known"
+
     private val TAGS = setOf(
         "br", "ruby", "rt", "rp", "table", "thead", "tbody", "tfoot", "tr", "td", "th",
         "span", "div", "ol", "ul", "li", "details", "summary", "a", "img",
@@ -152,6 +155,9 @@ object EntryHtml {
             // Shown beside it only while the word is in Anki (the page's CSS): its card takes this line for the one it had.
             append("<a class=\"lfg-button lfg-update\" href=\"").append(UPDATE_URL).append('/').append(index)
             append("\" aria-label=\"").append(UPDATE_NAME).append("\" title=\"").append(UPDATE_NAME).append("\">").append(REFRESH).append(key("update")).append("</a>")
+            // In its place while the word has no card: whether it is on your list of known words ([knownScript]).
+            append("<a class=\"lfg-button lfg-known\" id=\"k").append(index).append("\" role=\"button\" aria-pressed=\"false\" href=\"").append(KNOWN_URL).append('/').append(index)
+            append("\">").append(TICK).append("Known").append(key("update")).append("</a>")
         }
         append("</span></div>")
         if (entry.frequencies.isNotEmpty() || accents.isNotEmpty()) {
@@ -503,6 +509,8 @@ object EntryHtml {
 
     private const val REFRESH = """<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4M5 4v3.5h3.5M4 13a8 8 0 0 0 14.3 4M19 20v-3.5h-3.5"/></svg>"""
 
+    private const val TICK = """<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>"""
+
     // Stroke icons for the card button's four states; the page's CSS shows the one for its `data-state`.
     private const val CARD_ICONS = """<svg class="lfg-i-add" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>""" +
         """<svg class="lfg-i-adding" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 8 8"/></svg>""" +
@@ -516,7 +524,7 @@ object EntryHtml {
      * away in every entry, leaving their names; a tap on a name (`lfgToggle`)
      * folds or unfolds it and tells the app (`lfgApp.fold`), which keeps it for
      * every list. `lfgAt(entry, name, place)` marks the dictionary's name the
-     * pad stopped at ([atScript]). `lfgPad(keys)` writes the controller's buttons on the page's own
+     * pad stopped at ([atScript]). `lfgKnown(known)` sets each Known button ([knownScript]). `lfgPad(keys)` writes the controller's buttons on the page's own
      * while the controller drives, and takes them off for `null`. Dictionary content never carries script: [glossary] keeps
      * only [TAGS] and data, style, lang and title attributes, and the one
      * `onclick` it writes itself, on a link to another word.
@@ -541,6 +549,7 @@ object EntryHtml {
         "else if(b&&g>=0){var l=b.querySelectorAll('li[data-g]');for(var i=0;i<l.length;i++)if(+l[i].dataset.g===g){t=l[i];break;}}" +
         "var k=t?e+(n!=null?':n:'+n:':g:'+g):'';if(t&&k!==LFG_AT&&t.scrollIntoView)t.scrollIntoView({block:'nearest'});LFG_AT=k;}" +
         "function lfgShow(h){document.body.innerHTML=h;lfgFolds();LFG_AT='';window.scrollTo(0,0);}" +
+        "function lfgKnown(k){for(var i=0,b;b=document.getElementById('k'+i);i++){b.hidden=!k;b.setAttribute('aria-pressed',k&&k[i]?'true':'false');}}" +
         "function lfgPad(k){var r=document.documentElement;if(k)r.setAttribute('data-pad','');else r.removeAttribute('data-pad');" +
         "var s=document.querySelectorAll('.lfg-key');for(var i=0;i<s.length;i++)s[i].textContent=k?(k[s[i].dataset.k]||''):'';}"
 
@@ -561,6 +570,9 @@ object EntryHtml {
      */
     fun padScript(keys: PadKeys?): String = if (keys == null) "lfgPad(null);" else
         "lfgPad(" + JsonObject(mapOf("listen" to JsonPrimitive(keys.listen), "card" to JsonPrimitive(keys.confirm), "update" to JsonPrimitive("Start"))) + ");"
+
+    /** The call that says which entries' words are on your list of known words; null where a word cannot go on it (a kanji's entries). */
+    fun knownScript(known: List<Boolean>?): String = "lfgKnown(" + (known?.joinToString(",", "[", "]") ?: "null") + ");"
 
     /** The call that folds the dictionaries named [folded], and unfolds the rest. */
     fun foldScript(folded: Set<String>): String = "lfgFold(" + JsonArray(folded.sorted().map { JsonPrimitive(it) }) + ");"
@@ -624,6 +636,11 @@ body{margin:0;padding:10px 12px 14px;overflow-wrap:anywhere}
 .lfg-update{display:none;border:1px solid var(--border-strong);color:var(--text)}
 .lfg-card[data-state="in-anki"]+.lfg-update{display:inline-flex}
 .lfg-update svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.lfg-known{display:none;width:auto;padding:0 11px;gap:4px;border:1px solid var(--border-strong);color:var(--text);font-size:14px;text-decoration:none}
+.lfg-card[data-state="add"]~.lfg-known:not([hidden]){display:inline-flex}
+.lfg-known svg{display:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.lfg-known[aria-pressed="true"]{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+.lfg-known[aria-pressed="true"] svg{display:block}
 .lfg-key{display:none;position:absolute;right:-6px;bottom:-6px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;place-items:center;background:var(--text);color:var(--bg);box-shadow:0 0 0 2px var(--bg);font:700 11px/1 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
 .lfg-key[data-k="update"]{font-size:9.5px}
 html[data-pad] .lfg-entry[data-current] .lfg-key:not(:empty){display:grid}

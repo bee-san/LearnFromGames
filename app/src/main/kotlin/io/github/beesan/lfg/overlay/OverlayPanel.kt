@@ -90,7 +90,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
             tab != null -> answerSheet(tab)
             showEntry -> PanelSheet.Entry(
                 if (host.state.selectedLine?.geometry == null) "FROM AN EARLIER LINE" else "ON SCREEN NOW",
-                host.state.message.takeIf { host.state.entry != null },
+                host.entryMessage(host.state).takeIf { host.state.entry != null },
             )
             else -> null
         }

@@ -246,6 +246,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         lookupKanji = { app.dictionaries.lookupKanji(it, app.settings.prefs.value.kanjiDictionary) },
         // A card that fails from a page is heard as over a game; the page's own buttons already click.
         heard = { if (it == io.github.beesan.lfg.lookup.Heard.CARD_MADE || it == io.github.beesan.lfg.lookup.Heard.CARD_FAILED) GameSounds.play(it) },
+        markKnown = app::markKnown,
     )
 
     private val _styles = MutableStateFlow<List<EntryHtml.Style>>(emptyList())
