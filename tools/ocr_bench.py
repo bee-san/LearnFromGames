@@ -18,14 +18,31 @@ score is the character error rate after vita-vn-ocr's normalisation.
 
 The split is psandvita's: VOCR6 was fine-tuned on the hooked games, so only
 the `test` games are fair to it. ScreenAI and meikiocr never saw any of them.
+
+That data is private. Real screens of games VOCR was never trained on can be had
+by anyone, from vita-vn-ocr's test sets: VNDB's screenshots, with their text checked
+by hand (vita, psp), agreed on by other readers and checked in part (pc), or in
+columns (vertical):
+
+    git clone https://github.com/bee-san/vita-vn-ocr
+    tools/ocr_bench.py vndb vita-vn-ocr OUT [--sets vita psp pc vertical scenery]
+
+`scenery` is 344 screens with every piece of text marked, menus and signs too; 44 of them
+have none. `tools/ocr_bench.py scenery OUT` then says how much each reader read where
+there is no text, and how much of the text it left out.
+
+The screenshots are the games': they stay in OUT, and out of git.
 """
 import argparse
+import hashlib
 import json
 import random
 import re
 import statistics
 import sys
+import time
 import unicodedata
+import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
@@ -59,6 +76,24 @@ def lev(a, b):
     return prev[-1]
 
 
+def on_screen(picture):
+    """[picture] letterboxed into a handheld's screen, and what moves a box (x, y, w, h) of it there."""
+    from PIL import Image
+
+    scale = min(SCREEN[0] / picture.width, SCREEN[1] / picture.height)
+    size = (round(picture.width * scale), round(picture.height * scale))
+    dx, dy = (SCREEN[0] - size[0]) // 2, (SCREEN[1] - size[1]) // 2
+    screen = Image.new("RGB", SCREEN)
+    screen.paste(picture.resize(size, Image.BILINEAR), (dx, dy))
+    return screen, lambda b: [dx + b[0] * scale, dy + b[1] * scale, dx + (b[0] + b[2]) * scale, dy + (b[1] + b[3]) * scale]
+
+
+def write_rows(path, rows):
+    with path.open("w", encoding="utf-8") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
 def prepare(args):
     from PIL import Image
 
@@ -80,25 +115,88 @@ def prepare(args):
             source = run / image
             if not source.is_file():
                 continue
-            picture = Image.open(source).convert("RGB")
-            scale = min(SCREEN[0] / picture.width, SCREEN[1] / picture.height)
-            size = (round(picture.width * scale), round(picture.height * scale))
-            dx, dy = (SCREEN[0] - size[0]) // 2, (SCREEN[1] - size[1]) // 2
-            screen = Image.new("RGB", SCREEN)
-            screen.paste(picture.resize(size, Image.BILINEAR), (dx, dy))
+            screen, moved = on_screen(Image.open(source).convert("RGB"))
             name = f"{run.name.split('-')[2]}_{Path(image).stem}.png"
             screen.save(out / "pages" / name)
             for row in pages[image]:
-                x, y, w, h = row["box"]
                 truth.append({
                     "file": name, "id": row["id"], "game": row["title"], "platform": row["platform"],
                     "split": split, "vertical": row["vertical"], "text": row["text"],
-                    "box": [dx + x * scale, dy + y * scale, dx + (x + w) * scale, dy + (y + h) * scale],
+                    "box": moved(row["box"]),
                 })
-    with (out / "truth.jsonl").open("w", encoding="utf-8") as f:
-        for row in truth:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    write_rows(out / "truth.jsonl", truth)
     print(f"{len({r['file'] for r in truth})} pages, {len(truth)} lines -> {out}")
+
+
+# vita-vn-ocr's eval/manifests: the files each set is made of.
+VNDB = {
+    "vita": ["vita-test"], "psp": ["psp-test"], "pc": ["desktop-pc-test-v1"],
+    "vertical": ["vertical-test-columns", "vertical-dev-columns"], "scenery": ["textspot-test", "textspot-dev"],
+}
+
+
+def fetched(url, sha256, folder):
+    """VNDB's screenshot at [url], kept in [folder]; None when it is no longer the one the text was read from."""
+    path = folder / url.rsplit("/", 1)[-1]
+    if not path.is_file():
+        request = urllib.request.Request(url, headers={"User-Agent": "lfg-ocr-bench (github.com/bee-san/LearnFromGames)"})
+        for wait in (5, 30, None):
+            try:
+                path.write_bytes(urllib.request.urlopen(request, timeout=60).read())
+                break
+            except OSError as e:
+                print(f"{url}: {e}", file=sys.stderr)
+                if wait is None:
+                    return None
+                time.sleep(wait)
+        time.sleep(0.3)
+    return path if hashlib.sha256(path.read_bytes()).hexdigest() == sha256 else None
+
+
+def vndb(args):
+    from PIL import Image
+
+    out = Path(args.out)
+    for folder in ("pages", "shots"):
+        (out / folder).mkdir(parents=True, exist_ok=True)
+    truth, places, places_of, lost = [], [], {}, set()
+
+    def page(row):
+        """The page of [row]'s screenshot, drawn once: its name and how its boxes move; None without it."""
+        url = row["url"]
+        if url not in places_of:
+            shot = fetched(url, row["sha256"], out / "shots")
+            if shot is None:
+                lost.add(url)
+                places_of[url] = None
+            else:
+                screen, moved = on_screen(Image.open(shot).convert("RGB"))
+                name = f"{row['vn']}_{shot.stem}.png"
+                screen.save(out / "pages" / name, compress_level=1)
+                places_of[url] = name, moved
+        return places_of[url]
+
+    for kind in args.sets:
+        for manifest in VNDB[kind]:
+            for row in map(json.loads, (Path(args.data) / "eval/manifests" / f"{manifest}.jsonl").open(encoding="utf-8")):
+                # No address: a manga page. A part "adrenaline" is a PSP page of the same set again, larger.
+                if not row.get("url") or row.get("uncertain") or row.get("skip") or row.get("part") == "adrenaline":
+                    continue
+                on = page(row)
+                if on is None:
+                    continue
+                name, moved = on
+                if kind == "scenery":
+                    texts = [{"kind": r["cls"], "text": r["text"], "vertical": r["vertical"], "box": moved(r["box"])} for r in row["refs"]]
+                    places.append({"file": name, "texts": texts})
+                else:
+                    truth.append({
+                        "file": name, "id": row["id"], "game": row["vn"], "platform": kind, "split": kind,
+                        "vertical": kind == "vertical", "text": row["text"], "box": moved(row["box"]),
+                    })
+    write_rows(out / "truth.jsonl", truth)
+    write_rows(out / "places.jsonl", places)
+    print(f"{len({r['file'] for r in truth})} pages, {len(truth)} lines; {len(places)} pages with every text marked; {len(lost)} not to be had -> {out}")
 
 
 def inside(point, box, margin):
@@ -150,7 +248,8 @@ def score(args):
     table = defaultdict(lambda: {"lines": 0, "chars": 0, "edits": 0, "exact": 0, "missed": 0})
     worst = defaultdict(list)
     per_game = defaultdict(lambda: defaultdict(lambda: [0, 0]))
-    for row in truth:
+    right = defaultdict(set)
+    for number, row in enumerate(truth):
         want = norm(row["text"])
         if not want:
             continue
@@ -169,21 +268,36 @@ def score(args):
                 t["missed"] += not got
             per_game[engine][row["game"]][0] += edits
             per_game[engine][row["game"]][1] += len(want)
-            if want != got:
+            if want == got:
+                right[engine].add(number)
+            else:
                 worst[engine].append((edits / len(want), row["file"], want, got))
 
     print("Character error rate (lower is better), exact lines, lines with nothing read\n")
-    print(f"{'engine':10}{'split':7}{'text':12}{'lines':>7}{'CER':>8}{'exact':>8}{'missed':>8}")
+    print(f"{'engine':16}{'split':9}{'text':12}{'lines':>7}{'CER':>8}{'exact':>8}{'missed':>8}")
     for key in sorted(table):
         t = table[key]
         engine, split, kind = key
-        print(f"{engine:10}{split:7}{kind:12}{t['lines']:7}{t['edits'] / t['chars']:8.1%}{t['exact'] / t['lines']:8.1%}{t['missed'] / t['lines']:8.1%}")
+        print(f"{engine:16}{split:9}{kind:12}{t['lines']:7}{t['edits'] / t['chars']:8.1%}{t['exact'] / t['lines']:8.1%}{t['missed'] / t['lines']:8.1%}")
+
+    if args.against:
+        # The lines only one of two readers has right: what a change gives and what it takes.
+        base = right[args.against]
+        print(f"\nLines exactly right that {args.against} has wrong, and the other way round")
+        for engine in engines:
+            if engine == args.against:
+                continue
+            row = f"{engine:16}{len(right[engine] - base):4} /{len(base - right[engine]):4}"
+            for split in sorted({r["split"] for r in truth}):
+                here = {n for n, r in enumerate(truth) if r["split"] == split}
+                row += f"   {split} {len((right[engine] - base) & here)}/{len((base - right[engine]) & here)}"
+            print(row)
 
     print("\nTime per 1920x1080 screen on this device (ms)")
-    print(f"{'engine':10}{'median':>8}{'p90':>8}{'max':>8}{'n':>6}")
+    print(f"{'engine':16}{'median':>8}{'p90':>8}{'max':>8}{'n':>6}")
     for engine in engines:
         ms = sorted(times[engine])
-        print(f"{engine:10}{statistics.median(ms):8.0f}{ms[int(len(ms) * 0.9)]:8.0f}{ms[-1]:8.0f}{len(ms):6}")
+        print(f"{engine:16}{statistics.median(ms):8.0f}{ms[int(len(ms) * 0.9)]:8.0f}{ms[-1]:8.0f}{len(ms):6}")
 
     for engine in engines:
         games = sorted(per_game[engine].items(), key=lambda g: -g[1][0] / max(1, g[1][1]))
@@ -191,6 +305,39 @@ def score(args):
         if args.show:
             for cer, file, want, got in sorted(worst[engine], reverse=True)[: args.show]:
                 print(f"  {cer:5.0%} {file}\n        want {want}\n        got  {got}")
+
+
+def scenery(args):
+    """How much each reader read where there is no text, and how much of the text it read, by its kind."""
+    out = Path(args.out)
+    places = {row["file"]: row["texts"] for row in map(json.loads, (out / "places.jsonl").open(encoding="utf-8"))}
+    counts = defaultdict(lambda: defaultdict(int))
+    kinds = ["dialogue", "name", "choice", "ui", "scene"]
+    engines = set()
+    for row in map(json.loads, (out / "results.jsonl").open(encoding="utf-8")):
+        texts = places.get(row["file"])
+        if texts is None:
+            continue
+        engines.add(row["engine"])
+        count = counts[row["engine"]]
+        for line in row["lines"]:
+            count["rows"] += 1
+            if not any(overlap(line["box"], t["box"]) >= 0.2 * min(area(line["box"]), area(t["box"])) for t in texts):
+                count["nowhere"] += 1
+                if args.show:
+                    print(f"  {row['engine']} {row['file']} read {line['text']} where there is no text")
+        for t in texts:
+            if t["kind"] and t["text"]:
+                count[t["kind"]] += 1
+                if read_on(t["box"], t["vertical"], row["lines"]):
+                    count[t["kind"] + " read"] += 1
+                elif args.show and t["kind"] in kinds[:3]:
+                    print(f"  {row['engine']} {row['file']} left out {t['text']} ({t['kind']})")
+    print(f"{len(places)} pages. Rows read, those of them where there is no text, and the pieces of text read, by kind\n")
+    print(f"{'engine':16}{'rows':>6}{'no text':>9}" + "".join(f"{k:>12}" for k in kinds))
+    for engine in sorted(engines):
+        c = counts[engine]
+        print(f"{engine:16}{c['rows']:6}{c['nowhere']:9}" + "".join(f"{c[k + ' read']:>7}/{c[k]:<4}" for k in kinds))
 
 
 def main():
@@ -202,11 +349,19 @@ def main():
     p.add_argument("--train-pages", type=int, default=4)
     p.add_argument("--test-pages", type=int, default=150)
     p.add_argument("--seed", type=int, default=1)
+    v = sub.add_parser("vndb")
+    v.add_argument("data", help="a checkout of bee-san/vita-vn-ocr")
+    v.add_argument("out")
+    v.add_argument("--sets", nargs="+", choices=list(VNDB), default=list(VNDB))
+    c = sub.add_parser("scenery")
+    c.add_argument("out")
+    c.add_argument("--show", action="store_true")
     s = sub.add_parser("score")
     s.add_argument("out")
     s.add_argument("--show", type=int, default=0)
+    s.add_argument("--against", help="an engine: also say which lines the others gain and lose beside it")
     args = parser.parse_args()
-    prepare(args) if args.command == "prepare" else score(args)
+    {"prepare": prepare, "vndb": vndb, "score": score, "scenery": scenery}[args.command](args)
 
 
 if __name__ == "__main__":
