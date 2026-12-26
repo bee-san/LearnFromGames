@@ -47,7 +47,7 @@ internal object ScreenPictures {
     /** Where the game's pictures come from, in words. */
     fun describe() = when {
         !possible -> "from screenshots: this Android gives no others"
-        !wanted -> "from screenshots"
+        !wanted -> "from screenshots: not asked for, or furigana or known words are on"
         relay == null -> "from screenshots: screen capture is not running"
         else -> said.ifEmpty { "not compared yet" }
     }

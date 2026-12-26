@@ -423,7 +423,7 @@ class LfgAccessibilityService : AccessibilityService() {
         scope.launch {
             combine(app.settings.prefs, app.models.screenAi) { prefs, _ -> prefs }.collect { prefs ->
                 FrameRing.enabled = prefs.animatedPicture
-                if (!prefs.fasterReading) ScreenPictures.wanted = false
+                if (!prefs.readsCapture) ScreenPictures.wanted = false
                 val language = prefs.learning
                 withContext(Dispatchers.Default) { Readers.refresh(this@LfgAccessibilityService, app.models, language) }
             }
@@ -920,7 +920,7 @@ class LfgAccessibilityService : AccessibilityService() {
                 // Not the tutorial's screen, which makes none.
                 else if ((prefs.sentenceAudio || prefs.animatedPicture) && !now.game.app && now.game.packageName != packageName) {
                     // Known before screen capture begins, so that it begins at the right size.
-                    ScreenPictures.wanted = prefs.fasterReading && now.displayId == Display.DEFAULT_DISPLAY
+                    ScreenPictures.wanted = prefs.readsCapture && now.displayId == Display.DEFAULT_DISPLAY
                     SoundCapture.askOnce(this, now.displayId)
                 }
                 overlays.onScreen(now?.displayId ?: reading?.displayId ?: Display.INVALID_DISPLAY, true, now != null)

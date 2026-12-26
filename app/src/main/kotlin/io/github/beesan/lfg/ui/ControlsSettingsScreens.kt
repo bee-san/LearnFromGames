@@ -164,6 +164,8 @@ fun RecognitionScreen(
     fasterReading: Boolean? = null,
     /** Sentence audio or animated pictures are on, so that there is a screen capture to read from. */
     capturing: Boolean = false,
+    /** Furigana or known words are on, and stand over the text: it is not used then. */
+    marksText: Boolean = false,
     onFasterReading: (Boolean) -> Unit = {},
     japanese: Boolean = true,
     furigana: Boolean = false,
@@ -182,7 +184,12 @@ fun RecognitionScreen(
             OnOff(interfaceApart, onChange = onInterfaceApart)
         }
         fasterReading?.let { on ->
-            Card("Faster reading", if (capturing) "New lines come sooner · may slow the game down" else "Turn on Sentence audio or Animated picture first") {
+            val what = when {
+                !capturing -> "Turn on Sentence audio or Animated picture first"
+                on && marksText -> "Not used while Furigana or Known words is on"
+                else -> "New lines come sooner · may slow the game down"
+            }
+            Card("Faster reading", what) {
                 OnOff(on && capturing, enabled = capturing, onChange = onFasterReading)
             }
         }

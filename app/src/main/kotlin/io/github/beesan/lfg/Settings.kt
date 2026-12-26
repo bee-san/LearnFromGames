@@ -206,6 +206,12 @@ data class Prefs(
     /** Translate and Explain are offered wherever a line shows, once there is a key to ask with. */
     val aiReady: Boolean get() = openRouterKey.isNotBlank()
 
+    /** Readings or strokes stand over the game's text, line after line. */
+    val marksText: Boolean get() = furigana || knownWords
+
+    /** [fasterReading], where it is of use: with [marksText] each picture is a screenshot, and screen capture's would only cost. */
+    val readsCapture: Boolean get() = fasterReading && !marksText
+
     /**
      * Lines can be translated: by the model with a key, else on the device by Google Translate's offline models,
      * which have most languages but not all.

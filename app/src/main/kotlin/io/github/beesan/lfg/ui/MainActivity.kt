@@ -642,6 +642,7 @@ class MainActivity : ComponentActivity() {
                             onLeaveScenery = { on -> model.updatePrefs { it.copy(leaveScenery = on) } },
                             fasterReading = prefs.fasterReading.takeIf { io.github.beesan.lfg.capture.ScreenPictures.possible },
                             capturing = prefs.sentenceAudio || prefs.animatedPicture,
+                            marksText = prefs.marksText,
                             onFasterReading = { on -> model.updatePrefs { it.copy(fasterReading = on) } },
                             japanese = prefs.learning.japanese,
                             furigana = prefs.furigana,

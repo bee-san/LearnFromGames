@@ -81,7 +81,7 @@ internal suspend fun LfgAccessibilityService.uncopiedShot(windowId: Int?, displa
  * the same as a screenshot, both while that is still to be found out, and else a screenshot.
  */
 internal fun LfgAccessibilityService.pictureFrom(displayId: Int): LfgAccessibilityService.From {
-    ScreenPictures.wanted = app.settings.prefs.value.fasterReading && displayId == Display.DEFAULT_DISPLAY
+    ScreenPictures.wanted = app.settings.prefs.value.readsCapture && displayId == Display.DEFAULT_DISPLAY
     if (captureBegun != ScreenPictures.begun) {
         captureBegun = ScreenPictures.begun
         captureProof.reset()
