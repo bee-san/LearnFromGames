@@ -23,8 +23,9 @@ void lfg_vocr_close(lfg_vocr *v);
  * size the models were made for. Writes one line of UTF-8 per text box in
  * reading order, each as "x,y,w,h,vertical,conf\ttext\n": the box in frame
  * pixels, 1 for a vertical column (which has no text), and the spotter's
- * confidence in it, 1 to 127. Returns the number of boxes, or a negative number
- * on an error. */
+ * confidence in it, 1 to 127. A box that shows exactly what one showed on the
+ * frame before is not recognised again: its text is the same. Returns the
+ * number of boxes, or a negative number on an error. */
 int lfg_vocr_read(lfg_vocr *v, const int32_t *argb, unsigned width, unsigned height, char *out, size_t cap);
 
 #ifdef __cplusplus

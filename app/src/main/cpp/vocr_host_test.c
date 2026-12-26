@@ -1,10 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* lfg_vocr_host <recogniser.vocr> <spotter.vtsp> <frame.argb>
  * The frame is two big-endian int32 (width, height) then big-endian ARGB ints,
- * i.e. a gunzipped app/src/test/resources/screens file. */
+ * i.e. a gunzipped app/src/test/resources/screens file. It is read as a new picture and as the last one again, whose text is
+ * remembered: both must say the same. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 #include "lfg_vocr.h"
@@ -29,6 +31,12 @@ static void *slurp(const char *path, size_t *bytes) {
 
 static uint32_t be32(const unsigned char *p) { return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3]; }
 
+static double ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1e3 + t.tv_nsec / 1e6;
+}
+
 int main(int argc, char **argv) {
     size_t rec_bytes, spot_bytes, frame_bytes, i;
     void *rec, *spot;
@@ -36,9 +44,10 @@ int main(int argc, char **argv) {
     int32_t *argb;
     unsigned width, height;
     lfg_vocr *v;
-    char out[16384];
-    int count, run;
-    struct timespec a, b;
+    char out[16384], again[16384];
+    int count, run, same = 1;
+    static const int32_t blank[64 * 64];
+    double fresh = 0, remembered = 0;
 
     if (argc != 4) {
         fprintf(stderr, "usage: %s recogniser.vocr spotter.vtsp frame.argb\n", argv[0]);
@@ -58,11 +67,18 @@ int main(int argc, char **argv) {
         return 1;
     }
     count = lfg_vocr_read(v, argb, width, height, out, sizeof out);
-    clock_gettime(CLOCK_MONOTONIC, &a);
-    for (run = 0; run < 20; run++) lfg_vocr_read(v, argb, width, height, out, sizeof out);
-    clock_gettime(CLOCK_MONOTONIC, &b);
-    printf("%d boxes, %.1f ms a frame\n%s", count,
-           ((b.tv_sec - a.tv_sec) * 1e3 + (b.tv_nsec - a.tv_nsec) / 1e6) / 20, out);
+    for (run = 0; run < 20; run++) {
+        double from;
+        lfg_vocr_read(v, blank, 64, 64, again, sizeof again);
+        from = ms();
+        same &= lfg_vocr_read(v, argb, width, height, again, sizeof again) == count && strcmp(out, again) == 0;
+        fresh += ms() - from;
+        from = ms();
+        same &= lfg_vocr_read(v, argb, width, height, again, sizeof again) == count && strcmp(out, again) == 0;
+        remembered += ms() - from;
+    }
+    printf("%d boxes, %.1f ms a new frame, %.1f ms the same one again\n%s", count, fresh / 20, remembered / 20, out);
+    if (!same) fprintf(stderr, "the same frame read differently\n");
     lfg_vocr_close(v);
-    return 0;
+    return same ? 0 : 1;
 }

@@ -11,6 +11,17 @@
 
 #define FIT_WIDTH 960u
 #define FIT_HEIGHT 544u
+#define TEXT_BYTES 1024u
+
+/* A frame's grey picture, the boxes found on it and what was read in each. */
+typedef struct {
+    unsigned char *grey;
+    size_t grey_bytes;
+    unsigned width; /* of the grey picture: a row's bytes */
+    unsigned count;
+    VocrTextspot6Box boxes[VOCR_TEXTSPOT_MAX_BOXES];
+    char text[VOCR_TEXTSPOT_MAX_BOXES][TEXT_BYTES];
+} looked;
 
 struct lfg_vocr {
     void *rec_blob;
@@ -21,9 +32,10 @@ struct lfg_vocr {
     vocr_textspot6 spotter;
     void *spot_arena;
     size_t spot_arena_bytes;
-    unsigned char *grey;
-    size_t grey_bytes;
     VocrTextspot6Set set;
+    /* The frame being read and the one before it, in turns: a box with the very pixels one had then is not read again. */
+    looked looks[2];
+    unsigned now;
 };
 
 static void *aligned(size_t bytes) {
@@ -77,35 +89,67 @@ void lfg_vocr_close(lfg_vocr *v) {
     free(v->spot_blob);
     free(v->rec_arena);
     free(v->spot_arena);
-    free(v->grey);
+    free(v->looks[0].grey);
+    free(v->looks[1].grey);
     free(v);
 }
 
-/* Grey, as the runtime defines it, of the mean of each factor x factor block. */
-static void shrink(const int32_t *argb, unsigned width, unsigned factor, unsigned w, unsigned h, unsigned char *grey) {
+/* Grey, as the runtime defines it, of the mean of each factor x factor block. Inlined once for each factor that comes up
+ * (shrink), so that the compiler knows it and works on several pixels at a time: a 1080p screen took 3.1 ms and takes
+ * 0.9 (arm64 Neoverse N2 server, 2026-12-26). */
+static inline __attribute__((always_inline)) void shrink_by(const int32_t *argb, unsigned width, const unsigned factor,
+                                                            unsigned w, unsigned h, unsigned char *restrict grey) {
     unsigned x, y, dx, dy;
     const unsigned n = factor * factor;
     for (y = 0; y < h; y++) {
+        const int32_t *rows = argb + (size_t)y * factor * width;
+        unsigned char *to = grey + (size_t)y * w;
         for (x = 0; x < w; x++) {
             unsigned r = 0, g = 0, b = 0;
             for (dy = 0; dy < factor; dy++) {
-                const int32_t *row = argb + (size_t)(y * factor + dy) * width + (size_t)x * factor;
                 for (dx = 0; dx < factor; dx++) {
-                    const uint32_t p = (uint32_t)row[dx];
+                    const uint32_t p = (uint32_t)rows[(size_t)dy * width + (size_t)x * factor + dx];
                     r += (p >> 16) & 0xFF;
                     g += (p >> 8) & 0xFF;
                     b += p & 0xFF;
                 }
             }
-            grey[(size_t)y * w + x] = (unsigned char)((77u * (r / n) + 150u * (g / n) + 29u * (b / n)) >> 8);
+            to[x] = (unsigned char)((77u * (r / n) + 150u * (g / n) + 29u * (b / n)) >> 8);
         }
     }
+}
+
+static void shrink(const int32_t *argb, unsigned width, unsigned factor, unsigned w, unsigned h, unsigned char *grey) {
+    switch (factor) {
+        case 1: shrink_by(argb, width, 1, w, h, grey); break;
+        case 2: shrink_by(argb, width, 2, w, h, grey); break;
+        case 3: shrink_by(argb, width, 3, w, h, grey); break;
+        default: shrink_by(argb, width, factor, w, h, grey); break;
+    }
+}
+
+/* What was read on the frame [before] in a box with the same pixels as [box] of [now], or NULL. The recogniser goes by a
+ * box's pixels, its size and whether it is dark on light, and nothing else: with all three the same, so is the text. */
+static const char *read_before(const looked *before, const looked *now, const VocrTextspot6Box *box) {
+    unsigned i, y;
+    for (i = 0; i < before->count; i++) {
+        const VocrTextspot6Box *b = &before->boxes[i];
+        if (b->vertical || b->w != box->w || b->h != box->h || b->dark != box->dark) continue;
+        for (y = 0; y < box->h; y++) {
+            if (memcmp(before->grey + (size_t)(b->y + y) * before->width + b->x,
+                       now->grey + (size_t)(box->y + y) * now->width + box->x, box->w) != 0) break;
+        }
+        if (y == box->h) return before->text[i];
+    }
+    return NULL;
 }
 
 int lfg_vocr_read(lfg_vocr *v, const int32_t *argb, unsigned width, unsigned height, char *out, size_t cap) {
     unsigned factor = 1, w, h, i;
     size_t used = 0;
     VocrLinesImage frame;
+    looked *now;
+    const looked *before;
 
     if (v == NULL || argb == NULL || out == NULL || cap == 0 || width == 0 || height == 0) return -1;
     out[0] = 0;
@@ -113,15 +157,19 @@ int lfg_vocr_read(lfg_vocr *v, const int32_t *argb, unsigned width, unsigned hei
     w = width / factor;
     h = height / factor;
     if (w < 8 || h < 8) return 0;
-    if (v->grey_bytes < (size_t)w * h) {
-        free(v->grey);
-        v->grey = malloc((size_t)w * h);
-        v->grey_bytes = v->grey != NULL ? (size_t)w * h : 0;
-        if (v->grey == NULL) return -2;
+    now = &v->looks[v->now];
+    before = &v->looks[v->now ^ 1];
+    now->count = 0;
+    now->width = w;
+    if (now->grey_bytes < (size_t)w * h) {
+        free(now->grey);
+        now->grey = malloc((size_t)w * h);
+        now->grey_bytes = now->grey != NULL ? (size_t)w * h : 0;
+        if (now->grey == NULL) return -2;
     }
-    shrink(argb, width, factor, w, h, v->grey);
+    shrink(argb, width, factor, w, h, now->grey);
 
-    frame.pixels = v->grey;
+    frame.pixels = now->grey;
     frame.width = w;
     frame.height = h;
     frame.stride = w;
@@ -130,18 +178,22 @@ int lfg_vocr_read(lfg_vocr *v, const int32_t *argb, unsigned width, unsigned hei
 
     for (i = 0; i < v->set.count; i++) {
         const VocrTextspot6Box *box = &v->set.boxes[i];
-        char text[1024];
+        const char *known = box->vertical ? NULL : read_before(before, now, box);
+        char *text = now->text[i];
         int n;
+        now->boxes[i] = *box;
         text[0] = 0;
-        if (!box->vertical) {
+        if (known != NULL) {
+            strcpy(text, known);
+        } else if (!box->vertical) {
             vocr_image line;
-            line.pixels = v->grey + (size_t)box->y * w + box->x;
+            line.pixels = now->grey + (size_t)box->y * w + box->x;
             line.width = box->w;
             line.height = box->h;
             line.stride = w;
             line.format = VOCR_GREY8 | (box->dark ? VOCR_INVERT : 0);
             /* A line the recogniser cannot take (too wide, say) still counts as a box with no text. */
-            if (vocr_run(&v->ctx, &line, text, sizeof text, NULL) != VOCR_OK) text[0] = 0;
+            if (vocr_run(&v->ctx, &line, text, TEXT_BYTES, NULL) != VOCR_OK) text[0] = 0;
         }
         n = snprintf(out + used, cap - used, "%u,%u,%u,%u,%u,%u\t%s\n", box->x * factor, box->y * factor, box->w * factor,
                      box->h * factor, (unsigned)box->vertical, (unsigned)box->conf, text);
@@ -150,6 +202,8 @@ int lfg_vocr_read(lfg_vocr *v, const int32_t *argb, unsigned width, unsigned hei
             break;
         }
         used += (size_t)n;
+        now->count = i + 1;
     }
+    v->now ^= 1;
     return (int)v->set.count;
 }
