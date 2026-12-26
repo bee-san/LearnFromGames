@@ -155,7 +155,7 @@ Area by area. All of it works on the Android 13 emulator; what has also run on t
 | Stats | Reading time, characters, speed and streak over 7 days, 30 days, 12 months or all time, against the period before, and a bar for each day or month. Daily goals for hours and characters: today against each, the days that met them, a goal streak, and a goal line on the chart. Two home screen widgets: today against the goals as rings (time, characters and, with a cards-a-day goal, cards; at 4 × 4 the week as small rings too), and the last seven days as bars ([picture](docs/widgets.png)). On [Rubi](https://github.com/bee-san/Rubi_for_vita)'s reading-time rule. |
 | Languages | Twenty-six, each with its own dictionaries and its Wiktionary dictionary fetched when picked. Inflected words found from their dictionary form by hoshidicts' language packs. Japanese alone has kana repair for pixel fonts, furigana, pitch accent, VNDB's names and VOCR as the change probe. |
 | Set-up and tutorial | One question a screen: language, controller and its LFG button, AnkiDroid, games only or everywhere, an OpenRouter key. A practice screen read as a game, with the real lookup, card and wheel; Settings › Tutorial opens it again. |
-| Reading | ScreenAI, downloaded in the app, reads the screen once the text holds still; VOCR notices the change. Menus and labels stay tappable but out of the second-screen panel, Lines, stats and recaps. Furigana is never taken for text. Every line kept once, also when shown again. A game can be read automatically, on demand, always or never, and paused from the wheel. |
+| Reading | ScreenAI, downloaded in the app, reads the screen once the text holds still; VOCR notices the change. Text the two do not agree on can be read twice, and scenery left out (both off at first). Menus and labels stay tappable but out of the second-screen panel, Lines, stats and recaps. Furigana is never taken for text. Every line kept once, also when shown again. A game can be read automatically, on demand, always or never, and paused from the wheel. |
 | Boxes | Box 1, the dialogue box, drawn with a finger or the stick: the game is then read inside it only. Box 2 onwards (a quest log, a name plate) read when picked, or always with box 1. Read once: a box read a single time, as in Rubi. Read box: a box drawn and kept reading. Settings › Games and apps shows each game's boxes on its last picture. |
 | Other apps | Text an app draws itself (browsers, chat, ebooks) is read exactly, without OCR. Read when asked: the LFG button over other apps, quick settings tiles (Read screen, Read box) or the shortcut. "LFG" in Android's text-selection menu looks up any selected text. Their lines are kept, and count towards reading time, only if you say so. |
 | Over the game's text | Tap a word to look it up. Furigana over kanji, and known words marked by their Anki card (mature or learning) or by your own list, pasted in or added to with an entry's Known button, each on or off from the wheel. A line's only new word has a thicker line under it. "Check all AnkiDroid decks" looks in every deck and note type. |
@@ -341,6 +341,42 @@ removes 43% of what ScreenAI read off the dialogue (menus, scene art).
 
 ```sh
 tools/ocr_bench.py prepare ~/path/to/paired-data OUT     # then push, run and score: see the script's header
+```
+
+That data is private. `tools/ocr_bench.py vndb` makes a set anyone can have, of games
+VOCR never learnt from: 1,610 rows of text on 679 VNDB screenshots of 171 games (PS
+Vita, PSP and PC), out of [vita-vn-ocr](https://github.com/bee-san/vita-vn-ocr)'s test
+sets. On it, read as the app reads, on the x86_64 emulator (26 December 2026):
+
+| | Character errors | Rows exactly right | Gained / lost | Time per screen (median) |
+| --- | --- | --- | --- | --- |
+| ScreenAI around the text VOCR found (what the app does) | 2.1% | 86.9% | | 66 ms |
+| The same with "Read unclear text twice" on | 1.8% | 89.9% | 49 / 0 | 74 ms more, on the 53% of screens with something to read again |
+| The same with "Leave out scenery" on | 2.2% | 86.7% | 0 / 3 | no more |
+| ScreenAI on the whole screen | 1.7% | 89.3% | 86 / 48 | 139 ms |
+| VOCR | 4.8% | 80.2% | 115 / 223 | 50 ms |
+
+**Read unclear text twice** (Settings › Text recognition, off at first) is a vote.
+VOCR and ScreenAI read 74% of the rows alike, and are then right 98.2% of the time.
+Where they differ, ScreenAI reads that part again, with 60 pixels round it, and what
+two of the three readings say is kept; when all three differ, the first stays.
+Columns are left to ScreenAI, since VOCR reads none: on 372 columns nothing changed.
+
+**Leave out scenery** (off at first too) drops a row where VOCR saw no text at or near
+it. On 344 screens with every piece of text marked, 18 of the 128 rows read where
+there is none went, and with them 21 menu labels and 2 signs, but no dialogue, name or
+choice. On the rows above it lost three answers of PC menus.
+It does little because ScreenAI is already given only the rows around what VOCR found.
+
+These are single screenshots, many of them JPEGs, not a game being played, and the
+PC rows were labelled by other readers agreeing and checked by hand in part. Neither
+setting has been tried on a handheld. On the drawn screens below, neither changes a
+whole piece.
+
+```sh
+git clone https://github.com/bee-san/vita-vn-ocr && tools/ocr_bench.py vndb vita-vn-ocr OUT
+adb shell am instrument -w -e language ja -e engines screenai-bands,vote,seen io.github.beesan.lfg/.OcrBench
+tools/ocr_bench.py score OUT --against screenai-bands && tools/ocr_bench.py scenery OUT
 ```
 
 </details>
