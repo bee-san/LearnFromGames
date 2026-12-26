@@ -13,6 +13,8 @@ import android.view.ViewGroup
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
+import io.github.beesan.lfg.core.EntryLook
+import io.github.beesan.lfg.core.EntryStyle
 import io.github.beesan.lfg.core.Palette
 
 /**
@@ -22,6 +24,9 @@ import io.github.beesan.lfg.core.Palette
  */
 internal object Ink {
     var palette: Palette = Palette.of(Palette.PINK, Palette.THEME_DARK, systemDark = true)
+
+    /** How the popup with a word's entry is drawn, its frame included: its look may have colours of its own. */
+    var entry: EntryStyle = EntryStyle(EntryLook.CARDS, palette)
 
     val BG get() = palette.bg
     val BORDER get() = palette.border
@@ -107,13 +112,13 @@ internal fun Context.keyHints(text: String): TextView = label(12.5f, Ink.DIM).ap
 }
 
 /** A controller's button as the legend on a key cap: filled in the text's colour, its name cut out in the ground's. */
-internal fun Context.keyCap(name: String) = label(11f, Ink.BG, bold = true).apply {
+internal fun Context.keyCap(name: String, colours: Palette) = label(11f, colours.bg, bold = true).apply {
     text = name
     gravity = Gravity.CENTER
     minWidth = dp(22f)
     minHeight = dp(20f)
     setPadding(dp(6f), 0, dp(6f), 0)
-    background = rounded(Ink.TEXT, Ink.TEXT, dp(10f).toFloat(), strokeWidth = 0)
+    background = rounded(colours.text, colours.text, dp(10f).toFloat(), strokeWidth = 0)
 }
 
 /**
@@ -123,8 +128,9 @@ internal fun Context.keyCap(name: String) = label(11f, Ink.BG, bold = true).appl
  */
 @SuppressLint("ViewConstructor")
 internal class EntryPagerView(context: Context) : LinearLayout(context) {
-    private val words = context.label(14f, Ink.DIM)
-    private val count = context.label(12f, Ink.DIM)
+    private val colours = Ink.entry.palette
+    private val words = context.label(14f, colours.dim)
+    private val count = context.label(12f, colours.dim)
 
     init {
         orientation = VERTICAL
@@ -134,14 +140,14 @@ internal class EntryPagerView(context: Context) : LinearLayout(context) {
         }
         val side = context.dp(14f)
         row.setPadding(side, context.dp(8f), side, context.dp(8f))
-        row.addView(context.keyCap("L1"), wrap())
+        row.addView(context.keyCap("L1", colours), wrap())
         words.maxLines = 1
         words.ellipsize = android.text.TextUtils.TruncateAt.END
         row.addView(words, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = context.dp(10f); rightMargin = context.dp(10f) })
         row.addView(count, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = context.dp(10f) })
-        row.addView(context.keyCap("R1"), wrap())
+        row.addView(context.keyCap("R1", colours), wrap())
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        addView(android.view.View(context).apply { setBackgroundColor(Ink.BORDER) }, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(1f)))
+        addView(android.view.View(context).apply { setBackgroundColor(colours.border) }, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(1f)))
     }
 
     fun show(row: io.github.beesan.lfg.lookup.EntryPager.Row, counted: String) {
@@ -151,7 +157,7 @@ internal class EntryPagerView(context: Context) : LinearLayout(context) {
             val from = text.length
             text.append(word)
             if (i == row.current) {
-                text.setSpan(ForegroundColorSpan(Ink.ACCENT), from, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                text.setSpan(ForegroundColorSpan(colours.accent), from, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 text.setSpan(android.text.style.StyleSpan(Typeface.BOLD), from, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }

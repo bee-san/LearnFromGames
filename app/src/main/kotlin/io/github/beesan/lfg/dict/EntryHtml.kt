@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.beesan.lfg.dict
 
+import io.github.beesan.lfg.core.EntryLook
+import io.github.beesan.lfg.core.EntryStyle
 import io.github.beesan.lfg.core.PadKeys
 import io.github.beesan.lfg.core.Palette
 import kotlinx.serialization.json.JsonArray
@@ -59,13 +61,12 @@ object EntryHtml {
 
     data class Style(val dictionary: String, val css: String)
 
-    /** The whole page for a WebView: the app's look, then each dictionary's own, then the entry. */
+    /** The whole page for a WebView: the look ([css], as in [listHead]), then each dictionary's own, then the entry. */
     fun page(
-        entry: Entry?, styles: List<Style>, message: String? = null, audio: Boolean = false, palette: Palette = DEFAULT_PALETTE, glass: Boolean = false,
+        entry: Entry?, styles: List<Style>, message: String? = null, audio: Boolean = false, look: EntryStyle = DEFAULT_LOOK, css: String = "",
+        glass: Boolean = false,
     ): String = buildString {
-        append("<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>")
-        append(colours(palette, glass)).append(BASE_CSS)
-        for (style in styles) append(scoped(style))
+        head(styles, look, css, glass)
         append("</style></head><body>")
         if (entry == null) {
             append("<p class=\"lfg-message\">").append(escape(message ?: "")).append("</p>")
@@ -84,21 +85,33 @@ object EntryHtml {
      * `lfgState`, so pressing a button does not reload the page and lose the
      * scroll.
      */
-    fun list(entries: List<Entry>, styles: List<Style>, palette: Palette, audio: (Entry) -> Boolean): String =
-        listHead(styles, palette) + listBody(entries, audio = audio) + LIST_END
+    fun list(entries: List<Entry>, styles: List<Style>, look: EntryStyle, css: String = "", audio: (Entry) -> Boolean): String =
+        listHead(styles, look, css) + listBody(entries, audio = audio) + LIST_END
 
     /**
      * The list's page up to its body: the styles and the script. It changes only
-     * with the dictionaries or the colours, so a WebView keeps it loaded and
+     * with the dictionaries or the look, so a WebView keeps it loaded and
      * swaps in each lookup's [listBody] with `lfgShow`, rather than parsing the
-     * page and every dictionary's stylesheet again on each tap.
+     * page and every dictionary's stylesheet again on each tap. [css] is the
+     * [look]'s stylesheet ([lookCss]).
      */
-    fun listHead(styles: List<Style>, palette: Palette, glass: Boolean = false): String = buildString {
-        append("<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>")
-        append(colours(palette, glass)).append(BASE_CSS)
-        for (style in styles) append(scoped(style))
+    fun listHead(styles: List<Style>, look: EntryStyle, css: String = "", glass: Boolean = false): String = buildString {
+        head(styles, look, css, glass)
         append("</style><script>").append(STATE_SCRIPT).append("</script></head><body>")
     }
+
+    /** A page up to the end of its styles, the style element left open: the app's, the look's, then each dictionary's. */
+    private fun StringBuilder.head(styles: List<Style>, look: EntryStyle, css: String, glass: Boolean) {
+        append("<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>")
+        append(colours(look.palette, glass)).append(BASE_CSS).append(css)
+        if (look.strong) append(STRONG_CSS)
+        for (style in styles) append(scoped(style))
+    }
+
+    private val COMMENT = Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL)
+
+    /** A look's stylesheet as the page takes it, from its file's [text]: without the notice at its top. */
+    fun lookCss(text: String): String = text.replace(COMMENT, "").trim()
 
     /**
      * The entries of a lookup, the inside of the list's body. [back] is the
@@ -430,7 +443,7 @@ object EntryHtml {
      */
     fun scope(css: String, dictionary: String): String {
         val prefix = "[data-dictionary=\"" + cssString(dictionary) + "\"]"
-        val text = css.replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "").replace("</", "<\\/")
+        val text = css.replace(COMMENT, "").replace("</", "<\\/")
         val out = StringBuilder()
         var i = 0
         while (i < text.length) {
@@ -565,7 +578,7 @@ object EntryHtml {
     /** The call that folds the dictionaries named [folded], and unfolds the rest. */
     fun foldScript(folded: Set<String>): String = "lfgFold(" + JsonArray(folded.sorted().map { JsonPrimitive(it) }) + ");"
 
-    private val DEFAULT_PALETTE = Palette.of(Palette.PINK, Palette.THEME_DARK, systemDark = true)
+    private val DEFAULT_LOOK = EntryStyle(EntryLook.CARDS, Palette.of(Palette.PINK, Palette.THEME_DARK, systemDark = true))
 
     /**
      * The palette as the CSS variables [BASE_CSS] reads. [glass] is the popup
@@ -584,10 +597,19 @@ object EntryHtml {
     }
 
     /**
+     * After the look, when Android is asked for high contrast ([EntryStyle.strong]): what has a colour whatever the
+     * palette, over any rule of the look's. The graph can lose its own: the accent's kind and number are on the tag under it.
+     */
+    private const val STRONG_CSS = """
+.lfg-graph,.lfg-graph[data-pitch]{color:var(--text)!important}
+.lfg-tags>.lfg-tag{color:var(--bg)!important;background:var(--text)!important;padding:0 .45em}
+"""
+
+    /**
      * The app's own look for an entry, after Hachidori's reader (its
      * extension/render/reader.css): the headword with its buttons beside it,
      * then a card for each dictionary, with filled tags. Its colours are
-     * [colours]' variables.
+     * [colours]' variables. Every other [EntryLook] is a stylesheet over it.
      */
     const val BASE_CSS = """
 html{background:var(--page);color:var(--text);font:16px/1.5 system-ui,sans-serif;-webkit-text-size-adjust:100%}

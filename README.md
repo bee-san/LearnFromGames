@@ -169,7 +169,7 @@ Area by area. All of it works on the Android 13 emulator; what has also run on t
 | Profiles | A language and settings for each, switched from a quick settings tile, the wheel or by game. Keys, backups and game folders shared. |
 | Backup and export | Lines, stats, recaps, waiting cards and settings in one file, with or without screenshots; automatic daily or weekly into a folder of your choice, keeping the last few. Lines as a spreadsheet, and a file GameSentenceMiner can import kept up to date. Keys never go in a backup. |
 | Updates | LFG fetches its new releases by itself and installs them after a tap. Dictionaries with a known next release (Jitendex, JMdict, JMnedict, Jiten) updated daily, keeping their place. Downloads can wait for Wi-Fi. |
-| Look and sound | Light, dark or the system's; pink, mono, amber, teal or purple. Buttons that click; a wheel and lookup you hear; a volume for both, quieter in headphones, never on a card's audio. |
+| Look and sound | Light, dark or the system's; twelve colour schemes, from pink to Solarized. Six looks for dictionary entries, from compact to large. Buttons that click; a wheel and lookup you hear; a volume for both, quieter in headphones, never on a card's audio. |
 | Help | Settings › search finds any setting by name or what you would call it. A diagnostics report to copy or share. Dialogue screenshots saved and sent, to train a better reader. Full screenshots kept for as long as you choose, and cleaned up on request. |
 
 Not yet run on the emulator or the Thor, only checked by unit tests: links in a definition, and giving a card another line.
@@ -555,6 +555,8 @@ The app is GPL-3.0-or-later, as hoshidicts is.
 - screenai_ocr (AuroraWright) is MPL-2.0. The model files it runs are Google's,
   published for Chromium; no licence for them was found, so the app downloads
   them from Chromium's package store and never ships them.
+- The looks for dictionary entries (`app/src/main/assets/looks`) are adapted from
+  [Furoshiki](https://github.com/sommepo/furoshiki)'s popup themes, GPL-2.0-or-later; so are the colours Bunko and Kon.
 - libwebp is BSD-3-Clause. AnkiDroid's API is LGPL-3.0.
 - ML Kit's on-device translation (`com.google.mlkit:translate`) is Google's and is not open source: it comes
   under the [ML Kit terms](https://developers.google.com/ml-kit/terms), which ask that its translations be

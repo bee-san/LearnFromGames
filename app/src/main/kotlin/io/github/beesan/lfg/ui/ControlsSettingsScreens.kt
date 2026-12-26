@@ -240,8 +240,8 @@ fun AppearanceScreen(prefs: Prefs, onChange: ((Prefs) -> Prefs) -> Unit, onBack:
     Group("Colours") {
         Plain {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                // Five to a row: more would not fit the narrow screen.
-                Palette.SCHEMES.chunked(5).forEach { row ->
+                // Four to a row: a longer name such as Solarized fits the narrow screen, with large text too.
+                Palette.SCHEMES.chunked(4).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         row.forEach { (value, label) ->
                             val p = Palette.of(value, if (dark) Palette.THEME_DARK else Palette.THEME_LIGHT, systemDark = dark)
@@ -251,6 +251,9 @@ fun AppearanceScreen(prefs: Prefs, onChange: ((Prefs) -> Prefs) -> Unit, onBack:
                 }
             }
         }
+    }
+    Group("Dictionary entries") {
+        Plain { EntryLookPicker(prefs) { v -> onChange { it.copy(entryLook = v) } } }
     }
     Group("Sounds") {
         Card("Button sounds") { OnOff(prefs.buttonSounds) { on -> onChange { it.copy(buttonSounds = on) } } }
