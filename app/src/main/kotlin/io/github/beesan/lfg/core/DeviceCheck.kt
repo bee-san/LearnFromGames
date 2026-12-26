@@ -88,7 +88,7 @@ object DeviceReport {
                     null -> "not run"
                 }
                 append("  ${part.label}: $word\n")
-                answer?.lines?.forEach { line -> line.trimEnd().split('\n').forEach { append("    $it\n") } }
+                answer?.lines?.filter(String::isNotBlank)?.forEach { line -> line.trimEnd().split('\n').forEach { append("    $it\n") } }
             }
             if (result.note.isNotBlank()) append("  Note: ${result.note.trim()}\n")
         }
