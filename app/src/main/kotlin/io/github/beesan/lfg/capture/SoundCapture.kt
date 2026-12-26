@@ -262,6 +262,7 @@ class SoundService : Service() {
     private var videoRing: VideoRing? = null
     private var videoThread: HandlerThread? = null
     private var videoSize: Pair<Int, Int>? = null
+    private var relay: ScreenRelay? = null
     private var lastFrameUptime = 0L
 
     private val displayListener = object : DisplayManager.DisplayListener {
@@ -342,7 +343,13 @@ class SoundService : Service() {
 
             getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, main)
             // The screen is captured whether or not its frames are kept: its changes spare the reader screenshots.
-            FrameRing.onEnabledChanged = { on -> main.post { videoRing?.keeping = on } }
+            FrameRing.onEnabledChanged = { on ->
+                main.post {
+                    videoRing?.keeping = on
+                    relay?.passOn()
+                }
+            }
+            ScreenPictures.onWanted = { main.post { if (virtualDisplay != null) startVideo() } }
             startVideo()
 
             SoundCapture.setRunning(true)
@@ -381,9 +388,11 @@ class SoundService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun screenBounds() = getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+
     /** Downscaled even dimensions matching the default display's aspect ratio for smooth 10 fps animated AVIFs. */
     private fun videoDimensions(): Pair<Int, Int> {
-        val bounds = getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+        val bounds = screenBounds()
         val srcW = bounds.width().coerceAtLeast(2)
         val srcH = bounds.height().coerceAtLeast(2)
         val scale = if (srcW > FrameRing.MAX_WIDTH) FrameRing.MAX_WIDTH.toFloat() / srcW else 1f
@@ -397,6 +406,7 @@ class SoundService : Service() {
      * none into an [ImageReader] whose frames are copied while animated pictures are on. Either way each
      * frame tells [ScreenChanges] the screen changed. Called again when the screen's size changes: the
      * same virtual display is kept and given the new size, as Android 14 lets a consent make only one.
+     * With pictures for the reader wanted as well ([ScreenPictures]), a [ScreenRelay] goes between it and the encoder.
      */
     private fun startVideo() {
         val granted = projection ?: return
@@ -414,11 +424,17 @@ class SoundService : Service() {
                 ring.keeping = FrameRing.enabled
                 ring.onChange = ScreenChanges::changed
                 videoRing = ring
-                ring.surface
+                val passed = if (!ScreenPictures.wanted) null else screenBounds().let {
+                    ScreenRelay(it.width(), it.height(), ring, handler)
+                }
+                relay = passed
+                // Then it is the relay that sees each change.
+                if (passed != null) ring.onChange = null
+                passed?.surface ?: ring.surface
             } else {
                 imageReaderFor(w, h, handler).surface
             }
-            val (sw, sh) = ring?.let { it.width to it.height } ?: (w to h)
+            val (sw, sh) = relay?.let { it.width to it.height } ?: ring?.let { it.width to it.height } ?: (w to h)
             val display = virtualDisplay?.apply {
                 resize(sw, sh, dpi)
                 setSurface(surface)
@@ -431,6 +447,7 @@ class SoundService : Service() {
             }
             virtualDisplay = display
             videoSize = w to h
+            ScreenPictures.relay = relay
             FrameRing.video = ring
             ScreenChanges.watching = true
         } catch (e: Exception) {
@@ -464,6 +481,9 @@ class SoundService : Service() {
 
     private fun stopSinks() {
         FrameRing.video = null
+        ScreenPictures.relay = null
+        relay?.close()
+        relay = null
         videoRing?.release()
         videoRing = null
         runCatching { imageReader?.close() }
@@ -506,6 +526,7 @@ class SoundService : Service() {
 
     override fun onDestroy() {
         FrameRing.onEnabledChanged = null
+        ScreenPictures.onWanted = null
         stopVideo()
         runCatching { getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener) }
         runCatching { getSystemService(AudioManager::class.java).unregisterAudioPlaybackCallback(players) }

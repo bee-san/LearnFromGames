@@ -5,19 +5,25 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
+import android.graphics.ColorSpace
 import android.graphics.Rect
+import android.hardware.HardwareBuffer
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import android.view.Display
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import io.github.beesan.lfg.core.Box
+import io.github.beesan.lfg.core.CaptureProof
 import io.github.beesan.lfg.core.Perf
 import io.github.beesan.lfg.core.ScreenshotLimit
 import io.github.beesan.lfg.data.Game
 import io.github.beesan.lfg.games.Covers
 import io.github.beesan.lfg.games.Hosts
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -67,8 +73,83 @@ private suspend fun <T : Any> LfgAccessibilityService.screenshot(
 /** The game's own window ([windowId], from Android 14) or a whole screen ([displayId]), not yet copied. */
 internal suspend fun LfgAccessibilityService.uncopiedShot(windowId: Int?, displayId: Int?): LfgAccessibilityService.Uncopied? =
     screenshot(windowId, displayId, drop = { it.close() }) { result ->
-        Uncopied(result, Perf.measure("shot.hash") { thumbnails.hash(result.hardwareBuffer, result.colorSpace) })
+        LfgAccessibilityService.Uncopied(result.hardwareBuffer, result.colorSpace, Perf.measure("shot.hash") { thumbnails.hash(result.hardwareBuffer, result.colorSpace) })
     }.first
+
+/**
+ * What the next picture of [displayId] is to be: screen capture's ([ScreenPictures]) once one has been seen to be
+ * the same as a screenshot, both while that is still to be found out, and else a screenshot.
+ */
+internal fun LfgAccessibilityService.pictureFrom(displayId: Int): LfgAccessibilityService.From {
+    ScreenPictures.wanted = app.settings.prefs.value.fasterReading && displayId == Display.DEFAULT_DISPLAY
+    if (captureBegun != ScreenPictures.begun) {
+        captureBegun = ScreenPictures.begun
+        captureProof.reset()
+    }
+    return when {
+        !ScreenPictures.wanted || ScreenPictures.relay == null || captureProof.state == CaptureProof.State.GIVEN_UP -> LfgAccessibilityService.From.SCREENSHOT
+        captureProof.state == CaptureProof.State.SAME -> LfgAccessibilityService.From.CAPTURE
+        else -> LfgAccessibilityService.From.BOTH
+    }
+}
+
+/** Screen capture's picture of the default screen, as [uncopiedShot] gives a screenshot of it; null when none came. */
+internal suspend fun LfgAccessibilityService.capturedShot(): LfgAccessibilityService.Uncopied? {
+    val relay = ScreenPictures.relay ?: return null
+    val picture = withContext(NonCancellable + shotsDispatcher) {
+        val frame = Perf.measure("shot.capture") { relay.picture() } ?: return@withContext null
+        val buffer = frame.image.hardwareBuffer ?: return@withContext null.also { frame.done() }
+        val hash = Perf.measure("shot.hash") { thumbnails.hash(buffer, captureColours) }
+        LfgAccessibilityService.Uncopied(buffer, captureColours, hash, black = hash != 0L && thumbnails.black) { frame.done() }
+    }
+    captureProof.asked(came = picture != null)
+    logProof()
+    return picture
+}
+
+/**
+ * Holds [screenshot] against screen capture's pictures from [before] and just after it ([CaptureProof]): the first
+ * is taken before the screenshot by the caller, and both are closed here.
+ */
+internal suspend fun LfgAccessibilityService.compareCapture(before: LfgAccessibilityService.Uncopied, screenshot: LfgAccessibilityService.Uncopied) {
+    val after = capturedShot()
+    try {
+        if (after == null) return
+        val found = withContext(Dispatchers.Default) {
+            val (a, s, b) = listOf(before, screenshot, after).map { p -> IntArray(p.width * p.height).takeIf(p::pixelsInto) ?: return@withContext null }
+            CaptureProof.compare(a, s, b)
+        } ?: return
+        captureColours = screenshot.colorSpace
+        captureProof.compared(found, SystemClock.uptimeMillis())
+        logProof()
+    } finally {
+        before.close()
+        after?.close()
+    }
+}
+
+/**
+ * [screenshot] was taken at [takenAt] of a screen that screen capture says has not changed: its newest frame must show
+ * the same. If not, something keeps the screen from it, and what it shows is no longer the game.
+ */
+internal suspend fun LfgAccessibilityService.checkCapture(screenshot: LfgAccessibilityService.Uncopied, takenAt: Long) {
+    val frame = capturedShot() ?: return
+    if (frame.hash == screenshot.hash) return frame.close()
+    // A change is told a moment after it is on the screen.
+    delay(TOLD_MS)
+    if (ScreenChanges.changedAt >= takenAt - TOLD_MS) return frame.close()
+    compareCapture(frame, screenshot)
+}
+
+private const val TOLD_MS = 100L
+
+/** Says once what was found out about screen capture's pictures. */
+internal fun LfgAccessibilityService.logProof() {
+    val said = "${captureProof.state}: ${captureProof.said}"
+    if (said == ScreenPictures.said) return
+    ScreenPictures.said = said
+    Log.i("LfgPictures", said)
+}
 
 /**
  * The game in front: the topmost app window, on any screen, that is not
@@ -294,15 +375,15 @@ internal fun LfgAccessibilityService.titleOf(packageName: String): String = try 
 }
 
 internal fun LfgAccessibilityService.copy(result: AccessibilityService.ScreenshotResult): Bitmap? = try {
-    copyOut(result)
+    copyOut(result.hardwareBuffer, result.colorSpace)
 } finally {
     result.hardwareBuffer.close()
 }
 
-/** A software copy of a screenshot, leaving its buffer open. */
-internal fun LfgAccessibilityService.copyOut(result: AccessibilityService.ScreenshotResult): Bitmap? = try {
+/** A software copy of a picture in graphics memory, leaving its [buffer] open. */
+internal fun copyOut(buffer: HardwareBuffer, colorSpace: ColorSpace?): Bitmap? = try {
     Perf.measure("shot.copy") {
-        Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)?.let { hardware ->
+        Bitmap.wrapHardwareBuffer(buffer, colorSpace)?.let { hardware ->
             hardware.copy(Bitmap.Config.ARGB_8888, false).also { hardware.recycle() }
         }
     }

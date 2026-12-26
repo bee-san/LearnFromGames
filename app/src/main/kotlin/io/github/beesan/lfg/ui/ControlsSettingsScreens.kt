@@ -160,6 +160,11 @@ fun RecognitionScreen(
     onReadTwice: (Boolean) -> Unit = {},
     leaveScenery: Boolean = false,
     onLeaveScenery: (Boolean) -> Unit = {},
+    /** Null where this Android has no way to it. */
+    fasterReading: Boolean? = null,
+    /** Sentence audio or animated pictures are on, so that there is a screen capture to read from. */
+    capturing: Boolean = false,
+    onFasterReading: (Boolean) -> Unit = {},
     japanese: Boolean = true,
     furigana: Boolean = false,
     onFurigana: (Boolean) -> Unit = {},
@@ -175,6 +180,11 @@ fun RecognitionScreen(
         }
         Card("Leave out menus and labels", "Still tappable · kept out of Lines and stats") {
             OnOff(interfaceApart, onChange = onInterfaceApart)
+        }
+        fasterReading?.let { on ->
+            Card("Faster reading", if (capturing) "New lines come sooner · may slow the game down" else "Turn on Sentence audio or Animated picture first") {
+                OnOff(on && capturing, enabled = capturing, onChange = onFasterReading)
+            }
         }
         // Both go by VOCR, which reads Japanese alone.
         if (japanese) {

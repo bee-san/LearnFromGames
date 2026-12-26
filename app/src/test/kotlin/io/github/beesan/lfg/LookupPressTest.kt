@@ -319,4 +319,15 @@ class LookupPressTest {
         assertTrue(gone.missed)
         assertEquals(1_200, gone.changeStartedMs)
     }
+
+    @Test
+    fun `a screen seen still for a moment, by looks that come fast, is not yet one that was still`() {
+        val press = LookupPress()
+        press.looked(1_000, unread = false, same = false)
+        for (at in 1_100L..1_400L step 100) press.looked(at, unread = false, same = true)
+        // A cursor that begins to blink is no page turned.
+        assertEquals(Answer.OPEN, press.press(1_500, lines = true, changedAt = 1_450))
+        for (at in 1_500L..2_000L step 100) press.looked(at, unread = false, same = true)
+        assertEquals(Answer.WAIT, press.press(2_100, lines = true, changedAt = 2_050))
+    }
 }
