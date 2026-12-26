@@ -99,8 +99,10 @@ internal class TextMarksView(context: Context) : View(context) {
                     out += DrawnMark(Box(left, over.top - tall, left + wide, over.top), ruby.reading, Color.WHITE)
                 }
             }
-            val thick = context.dp(2f).coerceAtLeast(2)
+            val thin = context.dp(2f).coerceAtLeast(2)
             for (word in marks.words) {
+                // The one new word of its line is told by more than its colour: its stroke is three times as thick.
+                val thick = if (word.only) thin * 3 else thin
                 val color = when (word.knowing) {
                     Knowing.MATURE -> Ink.DIM
                     Knowing.LEARNING -> LEARNING

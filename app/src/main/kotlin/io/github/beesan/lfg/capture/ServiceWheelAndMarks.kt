@@ -20,7 +20,9 @@ import android.view.accessibility.AccessibilityWindowInfo
 import io.github.beesan.lfg.anki.AnkiStatus
 import io.github.beesan.lfg.anki.CardContent
 import io.github.beesan.lfg.anki.CardResult
+import io.github.beesan.lfg.anki.DictionaryKind
 import io.github.beesan.lfg.ask.Asker
+import io.github.beesan.lfg.core.FoundWord
 import io.github.beesan.lfg.core.Furigana
 import io.github.beesan.lfg.dict.LineWords
 import io.github.beesan.lfg.core.Knowing
@@ -33,7 +35,7 @@ import io.github.beesan.lfg.core.Shortcut
 import io.github.beesan.lfg.core.ShortcutHold
 import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.core.WheelSlice
-import io.github.beesan.lfg.core.WordMark
+import io.github.beesan.lfg.core.markWords
 import io.github.beesan.lfg.lookup.Heard
 import io.github.beesan.lfg.lookup.LookupLine
 import io.github.beesan.lfg.ui.GameSounds
@@ -183,7 +185,7 @@ internal fun LfgAccessibilityService.wheelTile(slice: WheelSlice, line: LookupLi
         }
         WheelAction.KNOWN -> {
             app.settings.update { it.copy(knownWords = !it.knownWords) }
-            overlays.say(if (prefs.knownWords) "Known words off" else "Known words on: grey = mature, amber = learning, highlight = new")
+            overlays.say(if (prefs.knownWords) "Known words off" else "Known words on: grey = mature, amber = learning, highlight = new, thick = the line's only new word")
         }
         WheelAction.CARD -> line?.let { lineCard(it) }
         WheelAction.LAST_CARD -> scope.launch {
@@ -316,23 +318,33 @@ internal suspend fun LfgAccessibilityService.words(line: LookupLine): List<LfgAc
     // The same text splits otherwise in another language, or with another game's character names first.
     val key = "${language.tag}\u0000$vn\u0000${line.text}"
     synchronized(wordsOf) { wordsOf[key] }?.let { return it }
-    val found = LineWords.split(line.text, language) { app.dictionaries.lookup(it, vn, maxResults = 1).firstOrNull() }
-        .map { LfgAccessibilityService.Word(it.start, it.end, it.expression, it.reading) }
+    val split = LineWords.split(line.text, language) { app.dictionaries.lookup(it, vn, maxResults = 1).firstOrNull() }
+    val names = withContext(Dispatchers.IO) { split.flatMap { it.sources }.distinct().filter { app.dictionaries.kindOf(it) == DictionaryKind.NAMES } }
+    val found = split.map { LfgAccessibilityService.Word(it.start, it.end, it.expression, it.reading, name = it.sources.isNotEmpty() && names.containsAll(it.sources)) }
     synchronized(wordsOf) { wordsOf[key] = found }
     return found
 }
 
-/** What is drawn over each line on screen: readings for its kanji, and each word's Anki card. */
-internal suspend fun LfgAccessibilityService.textMarks(lines: List<LookupLine>, furigana: Boolean, known: Boolean): List<LineMarks> = try {
+/**
+ * What is drawn over each line on screen: readings for its kanji, and each word's Anki card. The cards are the
+ * ones kept here ([io.github.beesan.lfg.anki.KnownCards]), read again behind the game when they are old. Only a
+ * word looked for in every field of Anki waits for AnkiDroid: [soFar] is given the marks without it first.
+ */
+internal suspend fun LfgAccessibilityService.textMarks(
+    lines: List<LookupLine>, furigana: Boolean, known: Boolean, soFar: (List<LineMarks>) -> Unit,
+): List<LineMarks> = try {
     val prefs = app.settings.prefs.value
     val ankiOn = known && ankiConnected()
     val target = if (ankiOn) app.anki.target else null
     val everywhere = ankiOn && prefs.knownAllAnki
+    val asksAnki = target != null || everywhere
+    val noteType = if (everywhere) null else target?.modelId
+    if (asksAnki && app.anki.words.stale(noteType)) scope.launch(Dispatchers.IO) { app.anki.words.refresh(noteType) }
     // Your own list: a word on it is known whatever Anki says, and with it words are marked with no AnkiDroid at all.
     val list = if (known) withContext(Dispatchers.IO) { app.knownWords.keys(prefs.learning.tag) } else emptySet()
-    val marking = known && (target != null || everywhere || list.isNotEmpty())
+    val marking = known && (asksAnki || list.isNotEmpty())
     val split = lines.filter { it.geometry != null }.map { line -> line to words(line) }
-    // For each line, its words worth marking, each with whether it is on the list.
+    // For each line, its words worth marking, as each may be written where it is known.
     val worth = if (!marking) emptyList() else split.map { (line, words) ->
         words.filter { w ->
             val surface = line.text.substring(w.start, w.end)
@@ -340,22 +352,34 @@ internal suspend fun LfgAccessibilityService.textMarks(lines: List<LookupLine>, 
             // a word of two letters or more (친구, 학교), or a Han character alone.
             if (prefs.learning.japanese) Furigana.worthKnowing(surface)
             else surface.codePointCount(0, surface.length) >= 2 || surface.any(Furigana::isKanji)
+        }.map { it to KnownWordList.forms(it.expression, it.reading, line.text.substring(it.start, it.end)) }
+    }
+    // Words in no note's first field, which may be in another: AnkiDroid is asked about those of every line at once.
+    val first = withContext(Dispatchers.IO) {
+        worth.map { words ->
+            words.map { (word, forms) ->
+                word to when {
+                    forms.any { KnownWordList.key(it) in list } -> Knowing.MATURE
+                    asksAnki -> app.anki.words.knowing(noteType, forms)
+                    else -> Knowing.NEW
+                }
+            }
         }
-            .map { it to KnownWordList.knows(list, it.expression, it.reading, line.text.substring(it.start, it.end)) }
     }
-    // Anki is asked about the words of every line at once, but for those on the list.
-    val asked = worth.flatten().filter { !it.second }.map { it.first.expression }.toSet()
-    val fromAnki = if (asked.isEmpty() || (target == null && !everywhere)) emptyMap() else {
-        withContext(Dispatchers.IO) { app.anki.knowing(target, asked, everywhere) }
-    }
-    split.mapIndexed { i, (line, words) ->
+    val missing = if (!everywhere) emptySet() else first.flatten().filter { (word, knowing) -> knowing == Knowing.NEW && !word.name }.map { it.first.expression }.toSet()
+    fun marks(fields: Map<String, Knowing>) = split.mapIndexed { i, (line, words) ->
         val rubies = if (!furigana) emptyList() else words.flatMap { word ->
             Furigana.of(line.text.substring(word.start, word.end), word.expression, word.reading).map { Ruby(it.start + word.start, it.end + word.start, it.reading) }
         }
-        val marked = worth.getOrNull(i).orEmpty().map { (word, onList) ->
-            WordMark(word.start, word.end, if (onList) Knowing.MATURE else fromAnki[word.expression] ?: Knowing.NEW)
+        val found = first.getOrNull(i).orEmpty().map { (word, knowing) ->
+            FoundWord(word.start, word.end, word.expression, if (word.expression in missing) fields[word.expression] else knowing, word.name)
         }
-        LineMarks(line.text, rubies, marked)
+        LineMarks(line.text, rubies, markWords(found))
+    }
+    val fields = app.anki.searched(missing)
+    if (fields.size == missing.size) marks(fields) else {
+        soFar(marks(fields))
+        marks(withContext(Dispatchers.IO) { app.anki.searchFields(missing) })
     }
 } catch (e: CancellationException) {
     throw e

@@ -22,12 +22,23 @@ object KnownWordList {
     fun key(word: String): String = word.lowercase(Locale.ROOT)
 
     /**
-     * Whether a word of a line is on the list, whose words are [list] as [key]
-     * makes them: by its dictionary form, as the marks are worked out on, or,
-     * when the line writes it in kana alone, by its reading, so ありがとう on the
-     * list is known where the dictionary's form is 有難う; or as the line writes it, so ネコ on the list is known
-     * where the dictionary gives 猫, ねこ.
+     * What a word of a line may be written as where it is known: its dictionary
+     * form, as the marks are worked out on; and, when the line writes it in kana
+     * alone, its reading, so ありがとう is known where the dictionary's form is
+     * 有難う, and as the line writes it, so ネコ is known where the dictionary
+     * gives 猫, ねこ.
      */
+    fun forms(expression: String, reading: String, surface: String): List<String> =
+        if (surface.any(Furigana::isKanji)) listOf(expression) else listOf(expression, reading, surface).filter { it.isNotEmpty() }.distinct()
+
+    /** Whether a word of a line is on the list, whose words are [list] as [key] makes them, in any of its [forms]. */
     fun knows(list: Set<String>, expression: String, reading: String, surface: String): Boolean =
-        key(expression) in list || (surface.none(Furigana::isKanji) && ((reading.isNotEmpty() && key(reading) in list) || key(surface) in list))
+        forms(expression, reading, surface).any { key(it) in list }
+
+    /** The list with the word on it, by its dictionary form; or without it, in any of its [forms], when it was there. */
+    fun toggled(words: List<String>, expression: String, reading: String, surface: String): List<String> {
+        val forms = forms(expression, reading, surface).mapTo(HashSet(), ::key)
+        val without = words.filter { key(it) !in forms }
+        return if (without.size < words.size) without else words + expression
+    }
 }

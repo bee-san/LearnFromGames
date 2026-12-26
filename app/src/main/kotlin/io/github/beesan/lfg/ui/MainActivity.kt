@@ -430,6 +430,7 @@ class MainActivity : ComponentActivity() {
                                     EntryLink.SENSE -> model.lineLookup.pickSense(index)
                                     EntryLink.FIND -> model.lineLookup.followLink(index)
                                     EntryLink.UPDATE -> model.lineLookup.updateCard(index)
+                                    EntryLink.KNOWN -> model.lineLookup.toggleKnown(index)
                                 }
                             },
                             translation = translation,
@@ -450,7 +451,7 @@ class MainActivity : ComponentActivity() {
                                 // X goes through the headword's kanji and the words its entry points at, as over a game.
                                 onKanji = { model.lineLookup.stepKanji() },
                                 onEntry = { next -> if (next) model.lineLookup.nextEntry() else model.lineLookup.previousEntry() },
-                                onUpdate = { model.lineLookup.updateCard() },
+                                onUpdate = { model.lineLookup.pressSecond() },
                             ),
                         )
                         page == Page.STATS -> saved.SaveableStateProvider(Page.STATS) {
@@ -607,6 +608,7 @@ class MainActivity : ComponentActivity() {
                                     EntryLink.SENSE -> model.lineLookup.pickSense(index)
                                     EntryLink.FIND -> model.lineLookup.followLink(index)
                                     EntryLink.UPDATE -> model.lineLookup.updateCard(index)
+                                    EntryLink.KNOWN -> model.lineLookup.toggleKnown(index)
                                     else -> Unit
                                 }
                             },

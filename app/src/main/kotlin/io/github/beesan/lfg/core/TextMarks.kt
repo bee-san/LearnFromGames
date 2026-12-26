@@ -7,11 +7,31 @@ data class Ruby(val start: Int, val end: Int, val reading: String)
 /** How well Anki knows a word: its card is mature, it has a card still being learnt, or it has none. */
 enum class Knowing { MATURE, LEARNING, NEW }
 
-/** A word of a line, marked by its Anki card. */
-data class WordMark(val start: Int, val end: Int, val knowing: Knowing)
+/**
+ * A word of a line, marked by its Anki card. [only]: it is the one new word of
+ * a line whose others all have a card or are on your list, the line that makes
+ * its best card.
+ */
+data class WordMark(val start: Int, val end: Int, val knowing: Knowing, val only: Boolean = false)
 
 /** What is drawn over one line of a game's text, named by the line's text: Furigana and Known words on the wheel. */
 data class LineMarks(val text: String, val rubies: List<Ruby> = emptyList(), val words: List<WordMark> = emptyList())
+
+/** A word of a line worth marking, before it is: its dictionary form, and how well it is known, null while Anki has not said. */
+class FoundWord(val start: Int, val end: Int, val expression: String, val knowing: Knowing?, /** Someone's or somewhere's name. */ val name: Boolean = false)
+
+/**
+ * The marks of a line's words. A word not known of yet has none, and neither
+ * has a name with no card, which is not a word to learn. The one new word is
+ * told only once every word is known of, and only beside another word: alone,
+ * it has no line to be learnt from. Said twice, it is still one word.
+ */
+fun markWords(words: List<FoundWord>): List<WordMark> {
+    val shown = words.filter { it.knowing != Knowing.NEW || !it.name }
+    val new = shown.filter { it.knowing == Knowing.NEW }.map { it.expression }.distinct()
+    val only = new.singleOrNull()?.takeIf { shown.all { it.knowing != null } && shown.any { it.knowing != Knowing.NEW } }
+    return shown.mapNotNull { word -> word.knowing?.let { WordMark(word.start, word.end, it, only = it == Knowing.NEW && word.expression == only) } }
+}
 
 /** Readings for the kanji of a word, from the dictionary's reading of the whole word. */
 object Furigana {

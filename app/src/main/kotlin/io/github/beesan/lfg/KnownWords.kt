@@ -3,6 +3,7 @@ package io.github.beesan.lfg
 
 import android.content.Context
 import io.github.beesan.lfg.core.KnownWordList
+import io.github.beesan.lfg.dict.Entry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -34,6 +35,14 @@ class KnownWords(context: Context) {
     /** [language]'s list, each word as [KnownWordList.key] makes it, for [KnownWordList.knows]. */
     fun keys(language: String): Set<String> = synchronized(this) {
         byLanguage.getOrPut(language) { words(language).mapTo(HashSet(), KnownWordList::key) }
+    }
+
+    /** Whether [entry]'s word is on [language]'s list. */
+    fun knows(language: String, entry: Entry): Boolean = KnownWordList.knows(keys(language), entry.expression, entry.reading, entry.matched)
+
+    /** Puts [entry]'s word on [language]'s list, or takes it off. */
+    fun toggle(language: String, entry: Entry) = synchronized(this) {
+        replace(language, KnownWordList.toggled(words(language), entry.expression, entry.reading, entry.matched))
     }
 
     /** [language]'s list is [words] from now on; none deletes it. */

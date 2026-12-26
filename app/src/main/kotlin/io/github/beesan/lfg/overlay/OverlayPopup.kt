@@ -102,6 +102,7 @@ internal fun OverlayHost.hintsText(context: Context): String {
         stickWords = prefs().stickWords,
         box = gameInFront && !asking,
         update = state.button == CardButton.IN_ANKI,
+        known = state.button == CardButton.ADD && state.entry != null && state.kanjiFrom == null,
         onName = state.onName != null,
     )
 }
@@ -116,13 +117,14 @@ internal fun OverlayHost.onEntryLink(link: EntryLink, index: Int) {
         EntryLink.SENSE -> controller.pickSense(index)
         EntryLink.FIND -> controller.followLink(index)
         EntryLink.UPDATE -> controller.updateCard(index)
+        EntryLink.KNOWN -> controller.toggleKnown(index)
     }
 }
 
 /** With [pad], the controller's entry has the controller's buttons written on its own: only while the controller drives, never for touch. */
 internal fun OverlayHost.showEntries(view: EntryWebView, state: LookupState, pad: Boolean = false) = view.showList(
     state.entries, styles(), state.buttons.map { it.htmlState() }, state.entryIndex, state.message, Ink.entry,
-    back = state.backTo, picked = state.picked, onName = state.onName, keys = if (pad) padKeys() else null,
+    back = state.backTo, picked = state.picked, onName = state.onName, keys = if (pad) padKeys() else null, kanji = state.kanjiFrom != null,
 )
 
 /** Invisible. A tap inside lands on a character; taps anywhere else never reach it. */
@@ -355,7 +357,7 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
             }
             line.text = text
         }
-        message.text = state.message.takeIf { state.entries.isNotEmpty() } ?: ""
+        message.text = host.entryMessage(state).takeIf { state.entries.isNotEmpty() } ?: ""
         message.visibility = if (message.text.isEmpty()) View.GONE else View.VISIBLE
         val row = if (state.controllerMode) EntryPager.row(state.entries, state.entryIndex) else null
         if (row != null) pager.show(row, EntryPager.count(state.entries, state.entryIndex))

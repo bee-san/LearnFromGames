@@ -136,6 +136,9 @@ class App : Application() {
     }
     val characterNames by lazy { io.github.beesan.lfg.names.CharacterNames(this, database, dictionaries, scope, { settings.prefs.value }) }
 
+    /** Puts an entry's word on the list of known words of the language being learnt, or takes it off. */
+    fun markKnown(entry: io.github.beesan.lfg.dict.Entry) = knownWords.toggle(settings.prefs.value.learning.tag, entry)
+
     override fun onCreate() {
         super.onCreate()
         // A reading service a force-stop took off goes back on, where LFG has the grant for it; Shizuku is looked for.
