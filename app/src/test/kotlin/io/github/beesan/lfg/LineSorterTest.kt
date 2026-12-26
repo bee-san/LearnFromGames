@@ -494,6 +494,31 @@ class LineSorterTest {
     }
 
     @Test
+    fun aLabelReadOtherwiseAsItsMenuIsDrawnAgainIsNoLine() {
+        // Senren Banka's title menu on the Thor: フローチャート was read with the icon beside it, or without.
+        val game = Game()
+        val labels = listOf("つづきから", "ホフローチャート", "エクストラモード", "アフターストーリー", "システム設定", "ゲームの終了")
+        val places = labels.indices.map { Box(100, 100 * it, 700, 100 * it + 60) }
+        val first = game.readAt(labels, places)
+        val again = labels.map { if (it == "ホフローチャート") "フローチャート" else it }
+        assertEquals(first, game.readAt(again, places))
+        assertEquals(first, game.readAt(labels, places))
+        assertEquals(labels, game.menus)
+        assertTrue(game.lines.isEmpty())
+    }
+
+    @Test
+    fun aShortLineWhereALabelWasIsStillALine() {
+        val game = Game()
+        val places = buttons.indices.map { Box(100 * it, 0, 100 * it + 80, 40) } + Box(0, 500, 800, 600)
+        // The first line is lost with the buttons it came with, and its place is a menu's.
+        game.readAt(buttons.toList() + "そうだよ。", places)
+        game.readAt(buttons.toList() + "そうだね。", places)
+        game.readAt(buttons.toList() + "ありがとう", places)
+        assertEquals(listOf("そうだね。", "ありがとう"), game.lines)
+    }
+
+    @Test
     fun helpTextThatChangesWhileAMenuIsUpIsKeptAsALine() {
         // What cannot be told: it arrives alone among labels that stay, as a line does over a row of buttons.
         val game = Game()
