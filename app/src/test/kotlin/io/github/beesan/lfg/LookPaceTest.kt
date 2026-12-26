@@ -205,11 +205,11 @@ class LookPaceTest {
     }
 
     /** A look at a picture of screen capture. */
-    private fun captured(at: Long, work: Long = 40, same: Boolean = false, news: Boolean = false, read: Boolean = false, watched: Boolean = false, settlesAt: Long = LookPace.NOT_SETTLING) {
+    private fun captured(at: Long, work: Long = 40, same: Boolean = false, news: Boolean = false, read: Boolean = false, settlesAt: Long = LookPace.NOT_SETTLING) {
         began = at
         pace.captured(at)
         ended = at + work
-        pace.looked(same, news, read, watched, settlesAt)
+        pace.looked(same, news, read, settlesAt)
     }
 
     @Test
@@ -298,7 +298,7 @@ class LookPaceTest {
                 }
                 now += random.nextLong(0, 60)
                 if (random.nextInt(3) != 0) {
-                    pace.looked(random.nextBoolean(), random.nextInt(4) != 0, random.nextInt(9) == 0, random.nextInt(9) == 0, if (random.nextBoolean()) now + random.nextLong(-400, 400) else LookPace.NOT_SETTLING)
+                    pace.looked(random.nextBoolean(), random.nextInt(4) != 0, random.nextInt(9) == 0, if (random.nextBoolean()) now + random.nextLong(-400, 400) else LookPace.NOT_SETTLING)
                 }
                 val ended = now
                 now = maxOf(now, pace.next(began, ended))
@@ -306,15 +306,6 @@ class LookPaceTest {
             // Two may be close together, when the text has just held still, but never a row of them.
             looks.windowed(20) { it.last() - it.first() }.forEach { assertTrue("seed $seed: 20 looks in $it ms", it >= 1_000) }
         }
-    }
-
-    @Test
-    fun `past something of ours two pictures are never close together`() {
-        pace.capture = true
-        captured(1_000, news = true, watched = true, settlesAt = 1_400)
-        assertEquals(1_340, next)
-        pace.button(1_050)
-        assertEquals(1_340, next)
     }
 
     @Test

@@ -80,9 +80,8 @@ class LookPace(private val limit: ScreenshotLimit) {
     /** When screen capture was last asked for a picture that came. */
     private var capturedAt = ScreenshotLimit.NEVER
 
-    /** The last look's news, whether it was one past something of ours on the game, and when its text will have held still. */
+    /** The last look's news, and when its text will have held still. */
     private var news = false
-    private var watched = false
     private var settlesAt = NOT_SETTLING
 
     /** Looks hurried since text was last read, or the screen last stood still. */
@@ -95,7 +94,7 @@ class LookPace(private val limit: ScreenshotLimit) {
     val mayHurry: Boolean get() = capture && spent < HURRY_MOST
 
     /** The next look is one of those. */
-    val hurried: Boolean get() = mayHurry && news && !watched
+    val hurried: Boolean get() = mayHurry && news
 
     private val lullFrom: Long get() = if (capture) CAPTURE_LULL_MS else LULL_MS
 
@@ -119,18 +118,16 @@ class LookPace(private val limit: ScreenshotLimit) {
 
     /**
      * A look is over: it found the picture as it was when [unchanged], and text not seen before when [news].
-     * [read]: text that had held still was read from it. [watched]: something of ours was over the game, and
-     * the next look has to show that the text held still between the two. [settlesAt]: when the text now
-     * waited on will have held still, if it does.
+     * [read]: text that had held still was read from it. [settlesAt]: when the text now waited on will have
+     * held still, if it does.
      */
-    fun looked(unchanged: Boolean, news: Boolean, read: Boolean = false, watched: Boolean = false, settlesAt: Long = NOT_SETTLING) {
+    fun looked(unchanged: Boolean, news: Boolean, read: Boolean = false, settlesAt: Long = NOT_SETTLING) {
         same = if (unchanged) same + 1 else 0
         quiet = if (news) 0 else quiet + 1
         if (news) lull = lullFrom
         if (hurried) spent++
         if (read || (unchanged && !news)) spent = 0
         this.news = news
-        this.watched = watched
         this.settlesAt = settlesAt
     }
 
@@ -169,12 +166,7 @@ class LookPace(private val limit: ScreenshotLimit) {
         val pause = if (woken) maxOf(pause, wokenPause) else pause
         val captured = capturedAt >= beganAt
         // While text is new or something just happened, the next picture is screen capture's, which Android does not hold back.
-        val soonest = when {
-            // Past something of ours, text that held still is told by two pictures alike: they stay as far apart as screenshots.
-            capture && watched -> maxOf(limit.soonest, capturedAt + ScreenshotLimit.GAP_MS)
-            capture && (hurried || woken) && !limit.refusedSince(beganAt) -> capturedAt + HURRY_MS
-            else -> limit.soonest
-        }
+        val soonest = if (capture && (hurried || woken) && !limit.refusedSince(beganAt)) capturedAt + HURRY_MS else limit.soonest
         val due = when {
             limit.refusedSince(beganAt) -> limit.soonest
             pause > 0L -> endedAt + pause

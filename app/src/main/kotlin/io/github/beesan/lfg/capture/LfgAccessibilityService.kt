@@ -799,11 +799,11 @@ class LfgAccessibilityService : AccessibilityService() {
     /**
      * A look is over: its picture was taken at [takenAt], shows text not read yet when [unread], and is the [same] as
      * the one before when nothing had changed. [news]: it brought text that was not there before, read by now or not.
-     * [read]: it was read, having held still. [watched]: something of ours was over the game.
+     * [read]: it was read, having held still.
      */
-    private fun looked(takenAt: Long, unread: Boolean, same: Boolean, news: Boolean = unread, read: Boolean = false, watched: Boolean = false) {
+    private fun looked(takenAt: Long, unread: Boolean, same: Boolean, news: Boolean = unread, read: Boolean = false) {
         val settlesAt = pipeline.settlesAtMs?.let { it - wallClock(0L) } ?: LookPace.NOT_SETTLING
-        pace.looked(same, news, read, watched, settlesAt)
+        pace.looked(same, news, read, settlesAt)
         ScreenChanges.lull = pace.lull
         lookupPress.looked(takenAt, unread, same)
         openIfRead()
@@ -965,10 +965,10 @@ class LfgAccessibilityService : AccessibilityService() {
             // The game is read while a word is looked up too: text that changes behind the entry is the
             // text the entry should be on (LookupController.setLines moves it there).
             val windowShot = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-            // A picture that must have nothing of ours on it, which has just gone, is always a screenshot: that is made
-            // when it is asked for, and screen capture's newest frame may be from before.
-            val clean = asideSince != 0L || SystemClock.uptimeMillis() - overlays.oursGoneAt < CLEAN_MS
-            val from = if (windowShot) From.SCREENSHOT else pictureFrom(now.displayId).let { if (clean) From.SCREENSHOT else it }
+            // With something of ours over the game, or just gone from it, pictures are always screenshots: one is made when it
+            // is asked for, and screen capture's newest frame may be from before. Watching past ours gains nothing by haste.
+            val ours = asideSince != 0L || SystemClock.uptimeMillis() - overlays.oursGoneAt < OURS_AWAY_MS || overlays.drawnOn(now.displayId).isNotEmpty()
+            val from = if (windowShot) From.SCREENSHOT else pictureFrom(now.displayId).let { if (ours) From.SCREENSHOT else it }
             // The pause was for screen capture's.
             if (pace.capture && from != From.CAPTURE) delay(screenshotLimit.soonest - SystemClock.uptimeMillis())
             pace.capture = from == From.CAPTURE
@@ -989,7 +989,7 @@ class LfgAccessibilityService : AccessibilityService() {
             val captured = if (from == From.CAPTURE && moved) capturedShot() else null
             if (captured != null && !captured.black) pace.captured(shotAtMs)
             // One of each, when nothing waits on this look: is screen capture's the same?
-            val before = if (from == From.BOTH && captureProof.due(shotAtMs) && !pipeline.wantsPicture && !lookupPress.waiting && asideSince == 0L) capturedShot() else null
+            val before = if (from == From.BOTH && captureProof.due(shotAtMs) && !pipeline.wantsPicture && !lookupPress.waiting) capturedShot() else null
             val frame = window ?: captured?.takeIf { !it.black } ?: run {
                 // Not screen capture's after all, or not alone: the screenshot has a time of its own.
                 shotAt = System.nanoTime()
@@ -1049,8 +1049,8 @@ class LfgAccessibilityService : AccessibilityService() {
                         pipeline.readNext()
                     }
                     // A picture not looked at says nothing of the text on it, but it was no reason to look sooner either.
-                    if (lately) pace.looked(unchanged = false, news = false, watched = true)
-                    else looked(shotAtMs, changed || pipeline.unread, same = false, watched = true)
+                    if (lately) pace.looked(unchanged = false, news = false)
+                    else looked(shotAtMs, changed || pipeline.unread, same = false)
                 } catch (e: Exception) {
                     Log.w(TAG, "watching a frame failed", e)
                 } finally {
@@ -1205,7 +1205,7 @@ class LfgAccessibilityService : AccessibilityService() {
         internal const val OURS_GONE_MS = 250L
 
         /** How long after that the game's pictures are not screen capture's. */
-        private const val CLEAN_MS = 1_000L
+        private const val OURS_AWAY_MS = 1_000L
 
         /** After standing aside for a picture that had nothing new, how long before they do again. */
         private const val ASIDE_AGAIN_MS = 10_000L
