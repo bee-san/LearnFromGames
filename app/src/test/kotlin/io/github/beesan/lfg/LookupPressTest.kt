@@ -5,9 +5,11 @@ import io.github.beesan.lfg.capture.sameLetters
 import io.github.beesan.lfg.core.Held
 import io.github.beesan.lfg.core.KeptLine
 import io.github.beesan.lfg.core.LineSorter
+import io.github.beesan.lfg.core.LookPace
 import io.github.beesan.lfg.core.LookupPress
 import io.github.beesan.lfg.core.LookupPress.Answer
 import io.github.beesan.lfg.core.Part
+import io.github.beesan.lfg.core.ScreenshotLimit
 import io.github.beesan.lfg.core.SettleDetector
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -20,7 +22,7 @@ import org.junit.Test
 class LookupPressTest {
     /**
      * A game showing [text] at each moment, read as the service reads one, by a clock of the test's own: a look
-     * every 410 ms, each done 60 ms after its picture; for a press that waits, as soon as Android gives a picture.
+     * as [LookPace] paces them, each done 60 ms after its picture; for a press that waits, as soon as Android gives a picture.
      */
     private class Played(val text: (Long) -> String) {
         private val detector = SettleDetector()
@@ -31,8 +33,10 @@ class LookupPressTest {
         /** The lines read last, as they are on the screen. */
         private var lines = emptyList<String>()
         private var last = ""
+        private val limit = ScreenshotLimit()
+        private val pace = LookPace(limit)
         private var pictureAt = 0L
-        private var nextAt = 0L
+        private var doneAt = 0L
         private var now = 0L
 
         /** What lookup opened on, and when; null while it is closed. */
@@ -44,7 +48,7 @@ class LookupPressTest {
 
         fun until(ms: Long) {
             while (true) {
-                val at = if (press.waiting) maxOf(now, pictureAt + 340) else nextAt
+                val at = if (press.waiting) maxOf(now, limit.soonest) else if (doneAt == 0L) 0L else maxOf(now, pace.next(pictureAt, doneAt))
                 if (press.waiting && press.sinceMs + LookupPress.WAIT_MS <= minOf(at + 60, ms)) {
                     now = press.sinceMs + LookupPress.WAIT_MS
                     endPress()
@@ -60,6 +64,7 @@ class LookupPressTest {
         fun button(ms: Long) {
             until(ms)
             press.button(ms)
+            pace.button(ms)
         }
 
         fun shortcut(ms: Long) {
@@ -87,8 +92,9 @@ class LookupPressTest {
 
         private fun look(at: Long) {
             pictureAt = at
+            limit.asked(at)
             now = at + 60
-            nextAt = now + 350
+            doneAt = now
             val seen = text(at)
             val same = seen == last
             last = seen
@@ -96,7 +102,9 @@ class LookupPressTest {
             if (detector.offer(seen, at)) lines = read(seen, at)
             if (seen.isEmpty()) lines = emptyList()
             if (lines != before) press.read(at)
-            press.looked(at, detector.pending && !sameLetters(detector.showingNow, detector.settledLast), same)
+            val unread = detector.pending && !sameLetters(detector.showingNow, detector.settledLast)
+            press.looked(at, unread, same)
+            pace.looked(same, news = unread || lines != before)
             if (press.ready(lines.isNotEmpty())) {
                 endPress()
                 open()

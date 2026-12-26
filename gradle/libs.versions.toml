@@ -15,6 +15,7 @@ mlkit-language-id = "17.0.6"
 junit = "4.13.2"
 onnxruntime = "1.32.0"
 shizuku = "13.1.5"
+sqlite-jdbc = "3.41.2.2"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
@@ -37,6 +38,7 @@ onnxruntime-jvm = { module = "com.microsoft.onnxruntime:onnxruntime", version.re
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
 shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
 junit = { module = "junit:junit", version.ref = "junit" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

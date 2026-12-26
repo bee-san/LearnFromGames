@@ -40,6 +40,8 @@ data class GameLine(
     @ColumnInfo(name = "crop_path") val cropPath: String? = null,
     /** The line's translation, once asked for. */
     val translation: String? = null,
+    /** The language [translation] is in, as Settings had it; null for one made before this was kept. */
+    @ColumnInfo(name = "translated_into") val translatedInto: String? = null,
     /**
      * A menu label, a HUD's words or a name plate rather than a line
      * ([io.github.beesan.lfg.core.InterfaceText]): kept, but out of the lines

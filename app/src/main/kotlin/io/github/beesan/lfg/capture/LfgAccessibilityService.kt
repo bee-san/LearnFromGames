@@ -17,15 +17,15 @@ import android.view.Display
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import io.github.beesan.lfg.App
-import io.github.beesan.lfg.ask.Recap
-import io.github.beesan.lfg.ask.Recapper
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.GameArrivals
 import io.github.beesan.lfg.core.GameStats
 import io.github.beesan.lfg.core.GameWelcome
+import io.github.beesan.lfg.core.LookPace
 import io.github.beesan.lfg.core.LookupPress
 import io.github.beesan.lfg.core.Perf
 import io.github.beesan.lfg.core.ReadingStats
+import io.github.beesan.lfg.core.ScreenshotLimit
 import io.github.beesan.lfg.core.ShortcutHold
 import io.github.beesan.lfg.core.Updates
 import io.github.beesan.lfg.data.Game
@@ -41,6 +41,7 @@ import io.github.beesan.lfg.overlay.OverlayHost
 import io.github.beesan.lfg.overlay.earlierLine
 import io.github.beesan.lfg.overlay.guideOn
 import io.github.beesan.lfg.overlay.onGuide
+import io.github.beesan.lfg.overlay.tell
 import io.github.beesan.lfg.ui.GameSounds
 import io.github.beesan.lfg.ui.GameWelcomeActivity
 import io.github.beesan.lfg.ui.MainActivity
@@ -69,7 +70,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.ZoneId
 import java.util.concurrent.Executors
@@ -142,7 +142,11 @@ class LfgAccessibilityService : AccessibilityService() {
     internal var pressedOver: String? = null
     internal var pressRunsOut: Job? = null
 
-    /** The next look is wanted now, not when the pause between looks is over. */
+    /** When Android gives a picture next, whichever reading asks for it; and how long the pause between two looks at the game is. */
+    internal val screenshotLimit = ScreenshotLimit()
+    private val pace = LookPace(screenshotLimit)
+
+    /** The pause between looks is cut short: for a press of the shortcut, or as [pace] says now. */
     internal val lookNow = Channel<Unit>(Channel.CONFLATED)
 
     /** Games whose reading is paused from the wheel, until the tile is picked again or the service starts anew. */
@@ -288,7 +292,7 @@ class LfgAccessibilityService : AccessibilityService() {
                             val line = app.database.lines().byId(id) ?: error("That line isn't saved.")
                             // The answer shows as it is written; each piece is drawn on the main thread.
                             val shows: (String) -> Unit = { text -> scope.launch { overlays.onAnswerText(id, what, text) } }
-                            if (what == OverlayHost.Ask.TRANSLATE) app.translator.translate(line, shows) else app.explainer.explain(line, shows).explanation
+                            if (what == OverlayHost.Ask.TRANSLATE) app.translator.translate(line, onText = shows) else app.explainer.explain(line, shows).explanation
                         }
                     }
                     overlays.onAnswer(id, what, result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." })
@@ -310,16 +314,7 @@ class LfgAccessibilityService : AccessibilityService() {
             onRecapAsked = { gameId, name, what ->
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {
-                        runCatching {
-                            when (what) {
-                                OverlayHost.RecapOf.SCENE -> app.recapper.scene(gameId, name) { text -> scope.launch { overlays.onRecapText(what, text) } }
-                                OverlayHost.RecapOf.NEXT -> app.recapper.next(gameId, name) { text -> scope.launch { overlays.onRecapText(what, text) } }
-                                else -> {
-                                    val recap = Json.decodeFromString<Recap>(app.recapper.write(gameId, name).json)
-                                    if (what == OverlayHost.RecapOf.LAST) recap.last else Recapper.storyText(recap)
-                                }
-                            }.ifBlank { error("The recap came back empty. Try again.") }
-                        }
+                        runCatching { app.recapper.tell(what, gameId, name) { text -> scope.launch { overlays.onRecapText(what, text) } } }
                     }
                     overlays.onRecap(what, result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." })
                 }
@@ -512,6 +507,12 @@ class LfgAccessibilityService : AccessibilityService() {
                 else overlays.onSession(latest?.gameName, withContext(Dispatchers.IO) { sessionLine(latest) }, front)
             }
         }
+        // A change on a screen that has long been still is most likely the next line, however the page was turned.
+        ScreenChanges.afterLull = { stillMs ->
+            scope.launch(Dispatchers.Main) {
+                if (front?.displayId == Display.DEFAULT_DISPLAY && pace.changed(SystemClock.uptimeMillis(), stillMs)) lookNow.trySend(Unit)
+            }
+        }
         scope.launch { captureLoop() }
     }
 
@@ -586,6 +587,7 @@ class LfgAccessibilityService : AccessibilityService() {
         if (instance === this) instance = null
         _asking.value = false
         _pipeline.value = null
+        ScreenChanges.afterLull = null
         if (::overlays.isInitialized) overlays.destroy()
         scope.cancel()
         // The Hear tile's sound, up to twenty seconds of it held in memory, goes with the service.
@@ -633,7 +635,13 @@ class LfgAccessibilityService : AccessibilityService() {
             } else if (event.keyCode != first && event.keyCode != second && event.repeatCount == 0) {
                 // A button meant for the game: the word looked up by touch is done with. Not one pointing the wheel.
                 val state = controller.state.value
-                if (!state.controllerMode && !overlays.wheelUp) lookupPress.button(SystemClock.uptimeMillis())
+                if (!state.controllerMode && !overlays.wheelUp) {
+                    val now = SystemClock.uptimeMillis()
+                    lookupPress.button(now)
+                    pace.button(now)
+                    // Not from here: the look could begin before the game has its button.
+                    scope.launch(Dispatchers.Main) { lookNow.trySend(Unit) }
+                }
                 if (!state.controllerMode && state.selected && !overlays.wheelUp) controller.clear()
             }
         } else if (event.action == KeyEvent.ACTION_UP) {
@@ -718,19 +726,30 @@ class LfgAccessibilityService : AccessibilityService() {
         overlays.aside = false
     }
 
-    /** When the last picture was asked for (uptime). */
+    /** When the last picture of the game was asked for (uptime). */
     private var pictureAt = 0L
+
+    /**
+     * The time of day at [uptimeMs]. Text is timed by when its pictures were asked for: they come at an even pace, and
+     * how long each takes to arrive does not.
+     */
+    internal fun wallClock(uptimeMs: Long) = System.currentTimeMillis() - (SystemClock.uptimeMillis() - uptimeMs)
 
     /** The reading whose lines [controller] has. */
     internal var shownReading: Reading? = null
 
     /**
-     * The pause between two looks: [ms], but no longer than it takes a press of the shortcut to come. The look for one
-     * is as soon as Android gives a picture, and that picture has nothing of ours on it. [turnAt]: when the last look
-     * began, whether or not it came to a picture.
+     * The pause between two looks: as long as [pace] says, but no longer than it takes a press of the shortcut to come.
+     * The look for one is as soon as Android gives a picture, and that picture has nothing of ours on it. [turnAt]: when
+     * the last look began, whether or not it came to a picture.
      */
-    private suspend fun untilNextLook(ms: Long, turnAt: Long) {
-        if (!lookupPress.waiting && withTimeoutOrNull(ms) { lookNow.receive() } == null) return
+    private suspend fun untilNextLook(turnAt: Long) {
+        val overAt = SystemClock.uptimeMillis()
+        while (!lookupPress.waiting) {
+            val left = maxOf(pace.next(turnAt, overAt), oursOffAt()) - SystemClock.uptimeMillis()
+            if (left <= 0) return
+            withTimeoutOrNull(left) { lookNow.receive() }
+        }
         val display = front?.displayId
         // Before Android 14 a picture is of the whole screen: furigana, marks and the guide's outline go from it first.
         val whole = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE
@@ -741,18 +760,22 @@ class LfgAccessibilityService : AccessibilityService() {
             overlays.aside = true
         }
         val soonest = maxOf(
-            pictureAt + SHOT_GAP_MS,
-            if (turnAt >= lookupPress.sinceMs) turnAt + SHOT_GAP_MS else 0L,
-            if (whole) overlays.oursGoneAt + OURS_GONE_MS else 0L,
+            screenshotLimit.soonest,
+            if (turnAt >= lookupPress.sinceMs && !screenshotLimit.refusedSince(turnAt)) turnAt + ScreenshotLimit.GAP_MS else 0L,
+            oursOffAt(),
         )
         delay(soonest - SystemClock.uptimeMillis())
     }
 
+    /** When a picture shows for certain nothing of ours that has just left the screen: one of the whole screen taken before that is thrown away. */
+    internal fun oursOffAt(): Long = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) overlays.oursGoneAt + OURS_GONE_MS else 0L
+
     /**
      * A look is over: its picture was taken at [takenAt], shows text not read yet when [unread], and is the [same] as
-     * the one before when nothing had changed.
+     * the one before when nothing had changed. [news]: it brought text that was not there before, read by now or not.
      */
-    private fun looked(takenAt: Long, unread: Boolean, same: Boolean) {
+    private fun looked(takenAt: Long, unread: Boolean, same: Boolean, news: Boolean = unread) {
+        pace.looked(same, news)
         lookupPress.looked(takenAt, unread, same)
         openIfRead()
     }
@@ -768,7 +791,6 @@ class LfgAccessibilityService : AccessibilityService() {
         var lastDisplay = Display.INVALID_DISPLAY
         var missed = 0
         var ticks = 0
-        var stillLooks = 0
         var welcomeAsked: Pair<String, Long>? = null
         var noGameSince = 0L
         // Whether the last picture was read as the game's screen as it is.
@@ -777,8 +799,8 @@ class LfgAccessibilityService : AccessibilityService() {
         while (scope.isActive) {
             // A screen that has not changed for a while, or has gone on with no text in it, is looked at half
             // as often, until it does or has.
-            ReadingSpeed.recorder?.resting = stillLooks >= RESTING_AFTER
-            untilNextLook(if (stillLooks >= RESTING_AFTER) INTERVAL_MS * 2 else INTERVAL_MS, turnAt)
+            ReadingSpeed.recorder?.resting = pace.resting
+            untilNextLook(turnAt)
             turnAt = SystemClock.uptimeMillis()
             // Whatever became of the clean picture, the mark and the entry are not kept away for long.
             if (asideSince != 0L && SystemClock.uptimeMillis() - asideSince > ASIDE_MS) endAside()
@@ -893,7 +915,6 @@ class LfgAccessibilityService : AccessibilityService() {
             if (quiet) {
                 Perf.add("quiet", 0)
                 ReadingSpeed.recorder?.quiet()
-                stillLooks++
                 looked(SystemClock.uptimeMillis(), pipeline.unread, same = true)
                 continue
             }
@@ -905,6 +926,11 @@ class LfgAccessibilityService : AccessibilityService() {
             val shotAtMs = SystemClock.uptimeMillis()
             pictureAt = shotAtMs
             val window = if (windowShot) uncopiedShot(now.windowId, null) else null
+            // Asked for a moment too soon: the window's picture is worth another try, not one of the whole screen.
+            if (screenshotLimit.refusedSince(turnAt)) {
+                ReadingSpeed.recorder?.refused()
+                continue
+            }
             val whole = window == null
             // No picture of the whole screen is any use while a box is being drawn on it, or the wheel is over it.
             if (whole && overlays.covering) continue
@@ -929,7 +955,6 @@ class LfgAccessibilityService : AccessibilityService() {
                 continue
             }
             if (drawn.isNotEmpty()) {
-                stillLooks = 0
                 try {
                     // A game whose picture never matches its last clean one would have them blink for ever.
                     val lately = asideForNothing != 0L && SystemClock.uptimeMillis() - asideForNothing < asideWait
@@ -953,7 +978,9 @@ class LfgAccessibilityService : AccessibilityService() {
                         // It has held still already: read on the first clean picture.
                         pipeline.readNext()
                     }
-                    if (!lately) looked(shotAtMs, changed || pipeline.unread, same = false)
+                    // A picture not looked at says nothing of the text on it, but it was no reason to look sooner either.
+                    if (lately) pace.looked(unchanged = false, news = false)
+                    else looked(shotAtMs, changed || pipeline.unread, same = false)
                 } catch (e: Exception) {
                     Log.w(TAG, "watching a frame failed", e)
                 } finally {
@@ -962,11 +989,12 @@ class LfgAccessibilityService : AccessibilityService() {
                 continue
             }
             pipeline.endWatch()
+            val before = pipeline.latest.value
             try {
                 val still = withContext(Dispatchers.Default) {
                     Perf.measure("frame") {
                         pipeline.onFrame(
-                            frame.hash, frame, now.game, now.displayId, System.currentTimeMillis(),
+                            frame.hash, frame, now.game, now.displayId, wallClock(shotAtMs),
                             if (whole) 0 else now.bounds.left, if (whole) 0 else now.bounds.top,
                             // A picture of the game's own window has nothing else in it.
                             if (whole) now.covered else emptyList(),
@@ -977,7 +1005,6 @@ class LfgAccessibilityService : AccessibilityService() {
                         )
                     }
                 }
-                stillLooks = if (still) stillLooks + 1 else 0
                 pictureRead = true
                 // The clean picture showed nothing new to wait for: the mark and the entry come back as they were.
                 // When it was read, they come back with its lines, where those are taken up.
@@ -994,7 +1021,7 @@ class LfgAccessibilityService : AccessibilityService() {
                     marksAsideFrom = null
                     overlays.textMarksAside = false
                 }
-                looked(shotAtMs, pipeline.unread, still)
+                looked(shotAtMs, pipeline.unread, still, news = pipeline.unread || pipeline.latest.value !== before)
             } catch (e: Exception) {
                 Log.w(TAG, "reading a frame failed", e)
             } finally {
@@ -1090,12 +1117,6 @@ class LfgAccessibilityService : AccessibilityService() {
         private const val PREFS = "service"
         private const val KEY_AWAITING = "awaiting"
 
-        // Android answers a service's screenshot request at most once per 333 ms.
-        internal const val INTERVAL_MS = 350L
-
-        /** From one screenshot asked for to the next, when one is wanted as soon as may be: a little over that, or it is refused. */
-        private const val SHOT_GAP_MS = 340L
-
         /** However still screen capture says the screen is, a picture is taken at least this often. */
         private const val QUIET_MOST_MS = 2_000L
 
@@ -1117,8 +1138,6 @@ class LfgAccessibilityService : AccessibilityService() {
         /** Timings go to the log (tag LfgPerf) every this many looks at the screen. */
         private const val PERF_EVERY = 60
 
-        /** Looks at an unchanged screen (about ten seconds of them) before the pace halves. */
-        private const val RESTING_AFTER = 28
         internal const val BARS_GRACE_MS = 8_000L
 
         /** Text items that make a window an ordinary app's: a game's own menus seldom show this many as items. */

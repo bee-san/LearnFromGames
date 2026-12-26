@@ -12,8 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.beesan.lfg.App
+import io.github.beesan.lfg.core.EntryStyle
 import io.github.beesan.lfg.core.PadKeys
-import io.github.beesan.lfg.core.Palette
 import io.github.beesan.lfg.core.Perf
 import io.github.beesan.lfg.dict.Entry
 import io.github.beesan.lfg.dict.EntryHtml
@@ -169,11 +169,11 @@ class EntryWebView(
         }
     }
 
-    fun show(entry: Entry?, styles: List<EntryHtml.Style>, message: String?, palette: Palette) {
+    fun show(entry: Entry?, styles: List<EntryHtml.Style>, message: String?, look: EntryStyle) {
         this.entry = entry
         listHead = null
-        ground(palette)
-        val html = EntryHtml.page(entry, styles, message, audio = entry != null && audio?.has(entry) == true, palette = palette, glass = glass)
+        ground(look)
+        val html = EntryHtml.page(entry, styles, message, audio = entry != null && audio?.has(entry) == true, look = look, css = context.lookCss(look.look), glass = glass)
         load(html)
     }
 
@@ -186,23 +186,23 @@ class EntryWebView(
      * entry has the controller's buttons written on its own.
      */
     fun showList(
-        entries: List<Entry>, styles: List<EntryHtml.Style>, states: List<String>, current: Int, message: String?, palette: Palette,
+        entries: List<Entry>, styles: List<EntryHtml.Style>, states: List<String>, current: Int, message: String?, look: EntryStyle,
         back: String? = null, picked: Map<Int, Set<Int>> = emptyMap(),
         /** The dictionary of the [current] entry whose name the pad stopped at, marked there; null for none. */
         onName: String? = null, keys: PadKeys? = null,
         /** The entries are a kanji's, not words': none of them can be marked as known. */
         kanji: Boolean = false,
     ) {
-        ground(palette)
+        ground(look)
         val scroll = entries === listed && current != listedCurrent
         listed = entries
         listedCurrent = current
         if (entries.isEmpty()) {
             listHead = null
-            load(EntryHtml.page(null, styles, message, palette = palette, glass = glass))
+            load(EntryHtml.page(null, styles, message, look = look, css = context.lookCss(look.look), glass = glass))
             return
         }
-        val head = Perf.measure("entry.head") { EntryHtml.listHead(styles, palette, glass) }
+        val head = Perf.measure("entry.head") { EntryHtml.listHead(styles, look, context.lookCss(look.look), glass) }
         val body = Perf.measure("entry.html") { EntryHtml.listBody(entries, back) { audio?.has(it) == true } }
         val known = if (kanji) null else app?.let { app -> entries.map { app.knownWords.knows(app.settings.prefs.value.learning.tag, it) } }
         val state = EntryHtml.foldScript(FoldedDictionaries.get(context)) + EntryHtml.pickedScript(picked) + EntryHtml.padScript(keys) + EntryHtml.knownScript(known) +
@@ -242,10 +242,10 @@ class EntryWebView(
      * swaps its entries in (about 30 ms) instead of starting the page from
      * nothing (200-570 ms on the emulator). Does nothing once a page is up.
      */
-    fun prewarm(styles: List<EntryHtml.Style>, palette: Palette) {
+    fun prewarm(styles: List<EntryHtml.Style>, look: EntryStyle) {
         if (shown != null) return
-        ground(palette)
-        val head = Perf.measure("entry.head") { EntryHtml.listHead(styles, palette, glass) }
+        ground(look)
+        val head = Perf.measure("entry.head") { EntryHtml.listHead(styles, look, context.lookCss(look.look), glass) }
         listHead = head
         listBody = ""
         pageBody = ""
@@ -258,7 +258,7 @@ class EntryWebView(
         if (loaded) evaluateJavascript("window.scrollTo(0,0)", null)
     }
 
-    private fun ground(palette: Palette) = setBackgroundColor(if (glass) android.graphics.Color.TRANSPARENT else palette.bg)
+    private fun ground(look: EntryStyle) = setBackgroundColor(if (glass) android.graphics.Color.TRANSPARENT else look.palette.bg)
 
     private var listHead: String? = null
     private var listBody: String? = null
@@ -326,9 +326,10 @@ fun EntryList(
     modifier: Modifier = Modifier,
     scroller: EntryScroller? = null,
 ) {
+    val look = entryStyle()
     AndroidView(
         factory = { EntryWebView(it, media, onLink).also { view -> scroller?.view = view } },
-        update = { it.showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, Lfg.palette, back = state.backTo, picked = state.picked, onName = state.onName, kanji = state.kanjiFrom != null) },
+        update = { it.showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, look, back = state.backTo, picked = state.picked, onName = state.onName, kanji = state.kanjiFrom != null) },
         modifier = modifier,
     )
 }
@@ -341,9 +342,10 @@ fun EntryWeb(
     media: (String, String) -> ByteArray?,
     modifier: Modifier = Modifier,
 ) {
+    val look = entryStyle()
     AndroidView(
         factory = { EntryWebView(it, media) },
-        update = { it.show(entry, styles, message, Lfg.palette) },
+        update = { it.show(entry, styles, message, look) },
         modifier = modifier,
     )
 }
