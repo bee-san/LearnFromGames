@@ -292,7 +292,7 @@ class LfgAccessibilityService : AccessibilityService() {
                             val line = app.database.lines().byId(id) ?: error("That line isn't saved.")
                             // The answer shows as it is written; each piece is drawn on the main thread.
                             val shows: (String) -> Unit = { text -> scope.launch { overlays.onAnswerText(id, what, text) } }
-                            if (what == OverlayHost.Ask.TRANSLATE) app.translator.translate(line, shows) else app.explainer.explain(line, shows).explanation
+                            if (what == OverlayHost.Ask.TRANSLATE) app.translator.translate(line, onText = shows) else app.explainer.explain(line, shows).explanation
                         }
                     }
                     overlays.onAnswer(id, what, result.getOrNull(), result.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." })
