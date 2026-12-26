@@ -619,6 +619,10 @@ class MainActivity : ComponentActivity() {
                         )
                         page == Page.RECOGNITION -> RecognitionScreen(
                             reader, ScreenAi.available(), { model.downloadScreenAi() }, prefs.interfaceApart, model::setInterfaceApart,
+                            readTwice = prefs.readTwice,
+                            onReadTwice = { on -> model.updatePrefs { it.copy(readTwice = on) } },
+                            leaveScenery = prefs.leaveScenery,
+                            onLeaveScenery = { on -> model.updatePrefs { it.copy(leaveScenery = on) } },
                             japanese = prefs.learning.japanese,
                             furigana = prefs.furigana,
                             onFurigana = { on -> model.updatePrefs { it.copy(furigana = on) } },

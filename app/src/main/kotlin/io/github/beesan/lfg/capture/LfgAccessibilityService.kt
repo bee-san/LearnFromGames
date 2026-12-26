@@ -247,6 +247,8 @@ class LfgAccessibilityService : AccessibilityService() {
             matchLength = { app.dictionaries.matchLength(it) },
             spaced = { app.settings.prefs.value.learning.spaced },
             japanese = { app.settings.prefs.value.learning.japanese },
+            vote = { app.settings.prefs.value.readTwice },
+            seenOnly = { app.settings.prefs.value.leaveScenery },
         )
         controller = LookupController(
             scope, { text, gameId -> app.dictionaries.lookup(text, app.characterNames.vnFor(gameId)) }, app.cards, app.anki, app.lines, app.wordAudio, { prepareLine(it) },
