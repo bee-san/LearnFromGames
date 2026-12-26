@@ -109,6 +109,10 @@ internal suspend fun LfgAccessibilityService.drillWindows(displayId: Int, langua
             changes += 3
             if (round % STOP_EVERY == 0) {
                 overlays.onOwnApp(emptySet())
+                // The lines are back: LFG taps its own window to bring the controller to the game, and an entry closes
+                // at a tap outside it. That is as meant, so the word is looked up again once it is over.
+                delay(CONTROLLER_MS)
+                controller.select(0, language.practice.indexOf(language.practiceWord).coerceAtLeast(0))
                 // The word is looked up on another thread: its mark is not late for that.
                 withTimeoutOrNull(LOOKUP_MOST_MS) { while (!controller.state.value.selected) delay(20) }
                 stop(shown = true)
@@ -139,7 +143,7 @@ internal suspend fun LfgAccessibilityService.drillWindows(displayId: Int, langua
 /** The pixels of a screen, asked for again when Android says it is too soon. */
 private suspend fun LfgAccessibilityService.pixels(displayId: Int): IntArray? {
     repeat(4) {
-        delay(LfgAccessibilityService.INTERVAL_MS)
+        delay(screenshotLimit.soonest - SystemClock.uptimeMillis())
         val bitmap: Bitmap = displayScreenshot(displayId) ?: return@repeat
         val out = IntArray(bitmap.width * bitmap.height)
         bitmap.getPixels(out, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
@@ -154,6 +158,9 @@ private const val STOP_EVERY = 6
 
 /** From one change to the next: quicker than anyone turns pages. */
 private const val QUICK_MS = 60L
+
+/** The longest [io.github.beesan.lfg.overlay.OverlayHost.bringController] takes. */
+private const val CONTROLLER_MS = 800L
 
 /** The longest Android has to catch up. */
 private const val SETTLE_MOST_MS = 1_500L

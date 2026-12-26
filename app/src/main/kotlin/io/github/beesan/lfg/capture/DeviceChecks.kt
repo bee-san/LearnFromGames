@@ -241,7 +241,7 @@ class DeviceChecks(private val app: App) {
         DeviceRun.notReading = true
         try {
             repeat(SHOTS) {
-                delay(LfgAccessibilityService.INTERVAL_MS + 50)
+                delay(withContext(Dispatchers.Main) { service.screenshotLimit.soonest } - SystemClock.uptimeMillis())
                 val from = System.nanoTime()
                 val picture = service.uncopiedShot(null, Display.DEFAULT_DISPLAY)
                 val got = System.nanoTime()
