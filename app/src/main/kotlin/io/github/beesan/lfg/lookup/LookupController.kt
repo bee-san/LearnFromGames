@@ -647,7 +647,7 @@ class LookupController(
         if (state.kanjiFrom != null || (state.buttons.getOrNull(index) ?: CardButton.ADD) != CardButton.ADD) return
         scope.launch {
             withContext(Dispatchers.IO) { markKnown(entry) }
-            _state.update { it.copy(knownTurns = it.knownTurns + 1) }
+            _state.update { it.copy(knownTurns = it.knownTurns + 1, message = null) }
         }
     }
 
