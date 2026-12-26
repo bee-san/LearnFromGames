@@ -4,7 +4,7 @@ package io.github.beesan.lfg.ask
 import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.data.GameLine
-import io.github.beesan.lfg.data.LfgDatabase
+import io.github.beesan.lfg.data.LineDao
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,7 +16,9 @@ import java.util.concurrent.ConcurrentHashMap
  * A line's translation, by the model Settings picked, with the lines read
  * before it in the same game as context (GameSentenceMiner sends about ten).
  * A translation is kept on its line, so asking again costs nothing until
- * "Translate again".
+ * "Translate again". A line that comes back in the same game (はい, a menu's
+ * prompt) takes the translation it had, at no cost either; another game's
+ * is never taken, since the same words can mean something else there.
  *
  * With no internet the line is translated on the device instead, by [offline] where there is
  * one and its models are here, and kept the same way. Each translation the model does make
@@ -24,11 +26,13 @@ import java.util.concurrent.ConcurrentHashMap
  * With no key at all, every line is translated on the device ([Prefs.translateReady]).
  */
 class Translator(
-    private val db: LfgDatabase,
+    private val lines: LineDao,
     private val offline: OfflineTranslator? = null,
     private val prefs: () -> Prefs,
     /** The characters the lines name, for the prompt. */
     private val extra: PromptContext = PromptContext.None,
+    /** Asks the model. */
+    private val ask: suspend (key: String, model: String, system: String, prompt: String, onText: ((String) -> Unit)?) -> String = OpenRouter::ask,
     /** A line has a new translation; it had [before] (null for none): its cards take the new one. */
     private val onTranslated: suspend (lineId: String, before: String?) -> Unit = { _, _ -> },
 ) {
@@ -38,17 +42,19 @@ class Translator(
     private val prepared: MutableSet<String> = ConcurrentHashMap.newKeySet<String>()
 
     /**
-     * The line's translation, by the model, or on the device with no key. [onText] has the model's as it is written;
-     * the device's comes whole. Throws [OpenRouter.Failure] with a message to show.
+     * The line's translation: the one its text already has in this game, else by the model, or on the device with no key.
+     * [again] asks afresh whatever there is, as for a line that has one. [onText] has the model's as it is written;
+     * the others come whole. Throws [OpenRouter.Failure] with a message to show.
      */
-    suspend fun translate(line: GameLine, onText: ((String) -> Unit)? = null): String {
+    suspend fun translate(line: GameLine, again: Boolean = !line.translation.isNullOrBlank(), onText: ((String) -> Unit)? = null): String {
         val p = prefs()
+        if (!again) reuse(line, p)?.let { return it }
         // The language the line was read as, which the one being learnt now may not be.
         val language = Language.orJapanese(line.language)
-        if (!p.aiReady) return onDevice(line, language, p).also { keep(line, it) }
-        val before = if (p.translateContext > 0) db.lines().before(line.gameId, line.timestamp, p.translateContext, line.id).reversed() else emptyList()
+        if (!p.aiReady) return onDevice(line, language, p).also { keep(line, it, p) }
+        val before = if (p.translateContext > 0) lines.before(line.gameId, line.timestamp, p.translateContext, line.id).reversed() else emptyList()
         val text = try {
-            OpenRouter.ask(
+            ask(
                 p.openRouterKey, p.model, system(p.translateInto, language), fullPrompt(extra, line, before.map { it.lineText }, language),
                 onText,
             ).also { prepareOffline(language, p) }
@@ -57,9 +63,17 @@ class Translator(
             // It is marked as Google's, which its terms ask for, and which says it is not the model Settings picked.
             (if (e.offline) offline?.translate(line.lineText, language, p.translateInto) else null)?.let { "$it $OFFLINE_MARK" } ?: throw e
         }
-        keep(line, text)
+        keep(line, text, p)
         return text
     }
+
+    /**
+     * The translation a line of the same text already has in this game, in the language Settings has now, kept on [line]
+     * too; null for none. With a key, one made on the device is not taken: the model's is better.
+     */
+    private suspend fun reuse(line: GameLine, p: Prefs): String? =
+        lines.translationOf(line.gameId, line.lineText, line.language, p.translateInto.trim(), without = OFFLINE_MARK.takeIf { p.aiReady })
+            ?.also { keep(line, it, p) }
 
     /**
      * [line] translated on the device, for want of a key. Its models are fetched first when they are missing, waiting
@@ -82,19 +96,21 @@ class Translator(
         return "$text $OFFLINE_MARK"
     }
 
-    private suspend fun keep(line: GameLine, text: String) {
-        db.lines().setTranslation(line.id, line.lineText, text)
+    private suspend fun keep(line: GameLine, text: String, p: Prefs) {
+        lines.setTranslation(line.id, line.lineText, text, p.translateInto.trim())
         onTranslated(line.id, line.translation)
     }
 
     /**
-     * The line's translation for a card's SentenceTranslation field, made now if it has none: by the model when
-     * there is a key, else on the device, fetching its models first when they are missing (which waits for a
-     * network, and for Wi-Fi when downloads are Wi-Fi only). Null only when the device has no model for the language.
+     * The line's translation for a card's SentenceTranslation field, made now if neither it nor the same text elsewhere
+     * in the game has one: by the model when there is a key, else on the device, fetching its models first when they are
+     * missing (which waits for a network, and for Wi-Fi when downloads are Wi-Fi only). Null only when the device has no
+     * model for the language.
      */
     suspend fun forCard(line: GameLine): String? {
         line.translation?.takeIf { it.isNotBlank() }?.let { return it }
         val p = prefs()
+        reuse(line, p)?.let { return it }
         if (p.aiReady) {
             try {
                 return translate(line)
@@ -107,7 +123,7 @@ class Translator(
         val language = Language.orJapanese(line.language)
         if (!offline.ready(language, p.translateInto) && !offline.prepare(language, p.translateInto, p.wifiOnly)) return null
         val text = offline.translate(line.lineText, language, p.translateInto)?.let { "$it $OFFLINE_MARK" } ?: return null
-        keep(line, text)
+        keep(line, text, p)
         return text
     }
 

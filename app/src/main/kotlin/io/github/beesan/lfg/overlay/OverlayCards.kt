@@ -370,15 +370,12 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
             val busy = recaps.values.any { it.busy }
             val chosen = recapOf.takeIf { mine }
             val answer = chosen?.let { recaps[it] }
-            val (text, color) = when {
-                !p.aiReady -> "Recaps use the model in Settings › Translation, with your OpenRouter key." to Ink.DIM
-                game == null -> "Nothing has been read in this game yet." to Ink.DIM
+            val (text, tone) = when {
+                !p.aiReady -> "Recaps use the model in Settings › Translation, with your OpenRouter key." to Tone.DIM
+                game == null -> "Nothing has been read in this game yet." to Tone.DIM
                 chosen == null -> "Which recap? The current scene, the last session, or the story so far. " +
-                    "Each uses only what you've read, so nothing ahead is spoiled." to Ink.DIM
-                answer?.error != null -> answer.error to Ink.ACCENT
-                answer?.writing != null -> answer.writing!! to Ink.TEXT
-                answer?.text != null -> answer.text to Ink.TEXT
-                else -> "Writing…" to Ink.DIM
+                    "Each uses only what you've read, so nothing ahead is spoiled." to Tone.DIM
+                else -> recapSays(answer)
             }
             val usable = p.aiReady && game != null
             val said = if (p.aiReady && game != null) recapTalkUi(game.gameId) else null
@@ -415,7 +412,7 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
                     }
                 },
                 body = text,
-                bodyColor = color,
+                bodyColor = tone.ink,
                 turns = turns,
                 asks = asks,
                 prompt = if (said?.full == true) said.fullMessage else null,
@@ -433,20 +430,16 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
         WheelAction.NEXT -> {
             val game = gameLineNow()
             val answer = recaps[OverlayHost.RecapOf.NEXT]?.takeIf { game != null && recapGame == game.gameId }
-            val (text, color) = when {
-                !p.aiReady -> "This uses the model in Settings › Translation, with your OpenRouter key." to Ink.DIM
-                game == null -> "Nothing has been read in this game yet." to Ink.DIM
-                answer?.writing != null && nextWaiting == null -> answer.writing!! to Ink.TEXT
-                answer?.busy == true || nextWaiting != null -> "Thinking…" to Ink.DIM
-                answer?.error != null -> answer.error to Ink.ACCENT
-                answer?.text != null -> answer.text to Ink.TEXT
-                else -> "Thinking…" to Ink.DIM
+            val (text, tone) = when {
+                !p.aiReady -> "This uses the model in Settings › Translation, with your OpenRouter key." to Tone.DIM
+                game == null -> "Nothing has been read in this game yet." to Tone.DIM
+                else -> nextSays(answer, waiting = nextWaiting != null)
             }
             val usable = p.aiReady && game != null
             CardContent(
                 title = "What am I meant to do?",
                 body = text,
-                bodyColor = color,
+                bodyColor = tone.ink,
                 pills = if (usable) listOf(CardPill("Again", enabled = answer?.busy != true) { askRecapOf(game, OverlayHost.RecapOf.NEXT) }) else emptyList(),
                 hints = keys(if (usable) "$confirm: Again    $close: Close    ▲ ▼: Scroll" else "$close: Close"),
             )

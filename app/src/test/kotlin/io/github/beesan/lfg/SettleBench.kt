@@ -1,5 +1,7 @@
 package io.github.beesan.lfg
 
+import io.github.beesan.lfg.core.LookPace
+import io.github.beesan.lfg.core.ScreenshotLimit
 import io.github.beesan.lfg.core.SettleDetector
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -11,9 +13,9 @@ import kotlin.random.Random
  * Runs only when LFG_PAGES names a file of pages, one to a line, their rows parted by tabs.
  *
  * Each page follows the one before it and types itself out at several speeds, with and without a
- * rest after a full stop, while the screen is looked at every 350 ms from a random moment. Rows too
- * short to be the story's (a name plate) are there from the start. For the detector without the release
- * and with it: how long the whole page waited to be read, how many readings a page took, and how
+ * rest after a full stop, while the screen is looked at as [LookPace] has it, each look taking [WORK_MS],
+ * from a random moment. Rows too short to be the story's (a name plate) are there from the start. For the detector
+ * without the release and with it: how long the whole page waited to be read, how many readings a page took, and how
  * many pages were read before they were whole.
  */
 class SettleBench {
@@ -43,6 +45,11 @@ class SettleBench {
     private fun signature(rows: List<String>, times: List<IntArray>, t: Int) =
         rows.indices.map { r -> rows[r].take(times[r].count { it <= t }) }.filter { it.isNotEmpty() }.joinToString("\n")
 
+    private companion object {
+        /** From a picture asked for to the end of the look, on a handheld that reads in about 40 ms. */
+        const val WORK_MS = 60L
+    }
+
     @Test
     fun report() {
         val file = System.getenv("LFG_PAGES")?.let(::File)
@@ -53,22 +60,27 @@ class SettleBench {
             val tallies = listOf(false, true).map { early ->
                 val tally = Tally()
                 val d = SettleDetector(atSentenceEnd = early)
+                val limit = ScreenshotLimit()
+                val pace = LookPace(limit)
                 var clock = 0L
                 val phase = Random(1)
                 for (rows in pages) {
                     val times = times(rows, perChar, rest)
                     val done = times.maxOf { it.maxOrNull() ?: 0 }
                     // The page starts somewhere between two looks.
-                    val start = clock + phase.nextInt(350)
+                    val start = clock + phase.nextInt(ScreenshotLimit.GAP_MS.toInt())
                     var firstWhole = true
                     var settled = false
                     var look = clock
                     while (!settled) {
-                        look += 350
+                        limit.asked(look)
+                        look = pace.next(look, look + WORK_MS)
                         if (look < start) continue
                         val t = (look - start).toInt()
                         val whole = t >= done
-                        if (d.offer(signature(rows, times, t), look)) {
+                        val read = d.offer(signature(rows, times, t), look)
+                        pace.looked(unchanged = false, news = read || d.pending)
+                        if (read) {
                             tally.reads++
                             if (whole) {
                                 settled = true
@@ -81,7 +93,7 @@ class SettleBench {
                     }
                     tally.pages++
                     // The player reads for a while; the looks go on.
-                    clock = look + 350 * 4
+                    clock = look + ScreenshotLimit.GAP_MS * 4
                     d.offer(signature(rows, times, done), clock)
                 }
                 tally

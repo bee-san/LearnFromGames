@@ -2,6 +2,7 @@
 package io.github.beesan.lfg.capture
 
 import android.os.SystemClock
+import io.github.beesan.lfg.core.LookPace
 
 /**
  * When the default screen last changed, as screen capture ([SoundService]) sees it: Android
@@ -23,7 +24,14 @@ internal object ScreenChanges {
     var changedAt = 0L
         private set
 
+    /** Told of a change on a screen that had been still for [LookPace.LULL_MS] or longer, and how long; on whatever thread saw it. */
+    @Volatile
+    var afterLull: ((stillMs: Long) -> Unit)? = null
+
     fun changed() {
-        changedAt = SystemClock.uptimeMillis()
+        val now = SystemClock.uptimeMillis()
+        val still = now - changedAt
+        changedAt = now
+        if (still >= LookPace.LULL_MS) afterLull?.invoke(still)
     }
 }

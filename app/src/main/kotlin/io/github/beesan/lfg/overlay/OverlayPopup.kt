@@ -39,7 +39,7 @@ internal fun OverlayHost.renderPopup(host: Pair<Context, WindowManager>, span: B
     val context = host.first
     val margin = context.dp(OverlayHost.SHADE_DP)
     val under = shade ?: Win(
-        View(context).apply { background = ShadeDrawable(context.dp(OverlayHost.POPUP_RADIUS_DP).toFloat(), margin.toFloat(), Ink.palette.dark) },
+        View(context).apply { background = ShadeDrawable(context.dp(Ink.entry.look.corner).toFloat(), margin.toFloat(), Ink.entry.palette.dark) },
         host.second, OverlayHost.PASSIVE_FLAGS,
     ).also { shade = it }
     val view = popupView ?: OverlayPopupView(this, context).also { popupView = it }
@@ -121,7 +121,7 @@ internal fun OverlayHost.onEntryLink(link: EntryLink, index: Int) {
 
 /** With [pad], the controller's entry has the controller's buttons written on its own: only while the controller drives, never for touch. */
 internal fun OverlayHost.showEntries(view: EntryWebView, state: LookupState, pad: Boolean = false) = view.showList(
-    state.entries, styles(), state.buttons.map { it.htmlState() }, state.entryIndex, state.message, Ink.palette,
+    state.entries, styles(), state.buttons.map { it.htmlState() }, state.entryIndex, state.message, Ink.entry,
     back = state.backTo, picked = state.picked, onName = state.onName, keys = if (pad) padKeys() else null,
 )
 
@@ -306,13 +306,16 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
         settings.textZoom = 112
     }
     /** The earlier line a word was picked in, with the word marked: it is not on screen to be seen. */
-    private val line = context.label(16f, Ink.TEXT)
-    private val message = context.label(12.5f, Ink.DIM)
+    private val line = context.label(16f, Ink.entry.palette.text)
+    private val message = context.label(12.5f, Ink.entry.palette.dim)
     private val pager = EntryPagerView(context)
 
     init {
         orientation = VERTICAL
-        background = rounded(seeThrough(Ink.BG, host.prefs().popupSeeThrough), Ink.BORDER_STRONG, context.dp(OverlayHost.POPUP_RADIUS_DP).toFloat())
+        val look = Ink.entry
+        // Nothing shows through when high contrast is asked for.
+        val glass = if (look.strong) 0 else host.prefs().popupSeeThrough
+        background = rounded(seeThrough(look.palette.bg, glass), look.palette.borderStrong, context.dp(look.look.corner).toFloat())
         val pad = context.dp(1f)
         setPadding(pad, pad, pad, context.dp(4f))
         clipToOutline = true
@@ -347,8 +350,8 @@ internal class OverlayPopupView(private val host: OverlayHost, context: Context)
             val text = android.text.SpannableString(away.text.replace('\n', ' '))
             val end = state.markEnd.coerceIn(state.spanStart, text.length)
             if (state.spanStart in 0 until end) {
-                text.setSpan(android.text.style.BackgroundColorSpan(Ink.WASH), state.spanStart, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                text.setSpan(android.text.style.ForegroundColorSpan(Ink.ACCENT), state.spanStart, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                text.setSpan(android.text.style.BackgroundColorSpan(Ink.entry.palette.wash), state.spanStart, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                text.setSpan(android.text.style.ForegroundColorSpan(Ink.entry.palette.accent), state.spanStart, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             line.text = text
         }

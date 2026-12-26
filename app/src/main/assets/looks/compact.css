@@ -1,0 +1,36 @@
+/* SPDX-FileCopyrightText: Readers contributors
+   SPDX-FileCopyrightText: LearnFromGames contributors
+   SPDX-License-Identifier: GPL-2.0-or-later
+   Compact: small type, a dictionary's name and its senses run on in lines, no boxes.
+   Adapted from Furoshiki's Dense (shared/popup/themes/dense.css), 2026-12-26: LFG's page
+   and buttons, and the app's colours in place of its own. */
+html{font-size:13.5px;line-height:1.35}
+body{padding:8px 9px}
+.lfg-head{align-items:center;column-gap:.55em;padding:0}
+.lfg-term{font-size:1.45em;font-weight:700}
+.lfg-graph{margin-bottom:0}
+.lfg-actions{gap:5px}
+.lfg-button{width:36px;height:36px;border-radius:6px}
+.lfg-back{min-height:36px;margin:0 0 4px;border-radius:6px}
+.lfg-meta{gap:2px 5px;margin:.15em 0}
+.lfg-pitch-tag,.lfg-freq{font-size:.8em;line-height:1.45;border-radius:3px}
+.lfg-path{margin:0;font-size:.85em}
+.lfg-entry+.lfg-entry{border-top:1px solid var(--border-strong);margin-top:6px;padding-top:5px}
+.lfg-dict{border:0;border-radius:0;background:none;box-shadow:none;margin-top:2px;padding:0}
+.lfg-dict[data-folded]{display:inline-block;margin-right:.7em;padding:0}
+.lfg-fold{display:inline-flex;gap:1px;min-height:26px;margin:0 .35em 0 0;padding:0 3px 0 0;vertical-align:middle}
+.lfg-dict[data-folded]>.lfg-fold{margin:0;padding:0 3px 0 0}
+.lfg-fold:active,.lfg-fold[data-on]{border-radius:3px;box-shadow:0 0 0 2px var(--soft)}
+.lfg-fold[data-on]{box-shadow:0 0 0 2px var(--soft),0 0 0 3.5px var(--accent)}
+.lfg-source{display:inline;background:none;padding:0;margin-right:.35em;font-size:.82em;line-height:1.35;letter-spacing:0}
+.lfg-fold>.lfg-source{margin:0}
+.lfg-chevron{width:14px;height:14px}
+.lfg-senses{display:inline;margin:0;padding:0;counter-reset:sense}
+.lfg-senses>li{display:inline;margin:0;counter-increment:sense;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.lfg-senses>li:only-child{margin:0}
+.lfg-senses>li:not(:only-child)::before{content:counter(sense) ".\00a0";color:var(--accent);font-weight:700}
+.lfg-senses>li+li{margin-left:.5em}
+.lfg-senses>li[data-picked]{border-radius:3px;box-shadow:0 0 0 1.5px var(--accent)}
+.lfg-tag{font-size:.74em;border-radius:3px;padding:0 .35em}
+.gloss-list,.gloss-list>li{display:inline;padding:0;white-space:normal}
+.gloss-list>li:not(:last-child)::after{content:"; "}
