@@ -517,7 +517,7 @@ class LfgAccessibilityService : AccessibilityService() {
         }
         // A change on a screen that has long been still is most likely the next line, however the page was turned.
         ScreenChanges.afterLull = { stillMs ->
-            scope.launch {
+            scope.launch(Dispatchers.Main) {
                 if (front?.displayId == Display.DEFAULT_DISPLAY && pace.changed(SystemClock.uptimeMillis(), stillMs)) lookNow.trySend(Unit)
             }
         }
@@ -647,7 +647,8 @@ class LfgAccessibilityService : AccessibilityService() {
                     val now = SystemClock.uptimeMillis()
                     lookupPress.button(now)
                     pace.button(now)
-                    lookNow.trySend(Unit)
+                    // Not from here: the look could begin before the game has its button.
+                    scope.launch(Dispatchers.Main) { lookNow.trySend(Unit) }
                 }
                 if (!state.controllerMode && state.selected && !overlays.wheelUp) controller.clear()
             }

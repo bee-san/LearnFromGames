@@ -58,16 +58,19 @@ class LookPace(private val limit: ScreenshotLimit) {
     private var same = 0
     private var quiet = 0
 
-    /** When a pause was last cut short, when the look it was cut short for is due, and whether it was the long one. */
+    /** When a pause was last cut short, when the look it was cut short for is due, and how long the pause was to be. */
     private var wokenAt = ScreenshotLimit.NEVER
     private var wokenFor = ScreenshotLimit.NEVER
-    private var wokenLong = false
+    private var wokenPause = 0L
 
     /** How long the screen must have been still for a change on it to end the long pause. */
     private var lull = LULL_MS
 
     /** The screen has not changed for so long that it is looked at half as often. */
     val resting: Boolean get() = same >= QUIET_AFTER
+
+    /** The pause after a look's work, or 0 while the next look is as soon as can be. */
+    private val pause: Long get() = if (resting) LONG_MS else if (quiet >= QUIET_AFTER) PAUSE_MS else 0L
 
     /** A look is over: it found the picture as it was when [unchanged], and text not seen before when [news]. */
     fun looked(unchanged: Boolean, news: Boolean) {
@@ -94,7 +97,7 @@ class LookPace(private val limit: ScreenshotLimit) {
     private fun wake(now: Long, due: Long) {
         // The look a button just before this one asked for is not put off by it.
         val awaited = wokenFor > now
-        wokenLong = resting || (awaited && wokenLong)
+        wokenPause = if (awaited) maxOf(wokenPause, pause) else pause
         wokenAt = now
         wokenFor = if (awaited) minOf(wokenFor, due) else due
         same = 0
@@ -104,10 +107,11 @@ class LookPace(private val limit: ScreenshotLimit) {
     /** When the next look is due, after one from [beganAt] to [endedAt]. Asked again after [button] or [changed]. */
     fun next(beganAt: Long, endedAt: Long): Long {
         val woken = wokenAt >= endedAt
+        val pause = if (woken) maxOf(pause, wokenPause) else pause
         val due = when {
             limit.refusedSince(beganAt) -> limit.soonest
-            resting || (woken && wokenLong) -> endedAt + LONG_MS
-            quiet >= QUIET_AFTER || !limit.askedSince(beganAt) -> endedAt + PAUSE_MS
+            pause > 0L -> endedAt + pause
+            !limit.askedSince(beganAt) -> endedAt + PAUSE_MS
             // Where a look takes long, as much time is left to the game as it took.
             else -> endedAt + minOf(endedAt - beganAt, PAUSE_MS)
         }

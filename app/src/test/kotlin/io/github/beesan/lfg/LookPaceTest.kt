@@ -107,6 +107,22 @@ class LookPaceTest {
     }
 
     @Test
+    fun `a button over a picture that moves is given the same moment`() {
+        look(1_000, news = true)
+        gaps(LookPace.QUIET_AFTER + 5)
+        // 350 ms after the work; a look in the very moment of the button would show the page before.
+        assertEquals(ended + 350, next)
+        pace.button(ended + 290)
+        assertEquals(ended + 350, next)
+        look(next)
+        gaps(LookPace.QUIET_AFTER + 5)
+        pace.button(ended + 200)
+        assertEquals(ended + 200 + LookPace.TURN_MS, next)
+        look(next)
+        assertEquals(began + 340, next)
+    }
+
+    @Test
     fun `a button during a look makes the next one come fast`() {
         rested()
         began = next
