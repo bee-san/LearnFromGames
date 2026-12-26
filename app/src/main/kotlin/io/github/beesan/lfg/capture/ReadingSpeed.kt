@@ -333,6 +333,7 @@ object ReadingSpeed {
 
     fun keep(context: Context, result: SpeedResult) {
         _last.value = result.text
+        (context.applicationContext as App).deviceChecks.onSpeed(result)
         runCatching { File(context.filesDir, FILE).writeText(result.text) }
     }
 

@@ -6,6 +6,7 @@ import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.core.view.WindowCompat
+import io.github.beesan.lfg.core.DeviceCheck
 import io.github.beesan.lfg.core.SetupFlow
 import io.github.beesan.lfg.core.otherScreen
 import io.github.beesan.lfg.core.SetupStep
@@ -168,7 +169,7 @@ class MainActivity : ComponentActivity() {
             var detourFrom by rememberSaveable { mutableStateOf<Page?>(null) }
             var goingBack by remember { mutableStateOf(false) }
             LaunchedEffect(page) {
-                if (!goingBack && page in setOf(Page.GOALS, Page.TRANSLATION, Page.CONTROLS) && shownBefore != page) {
+                if (!goingBack && (page in setOf(Page.GOALS, Page.TRANSLATION, Page.CONTROLS) || (shownBefore == Page.DEVICE_CHECK_STEP && page != Page.DEVICE_CHECK)) && shownBefore != page) {
                     detour = page
                     detourFrom = shownBefore
                 }
@@ -209,6 +210,17 @@ class MainActivity : ComponentActivity() {
                 if (granted) recordConsent.launch(SoundCapture.consentIntent(this))
             }
             val asked by requested.collectAsState()
+            // The device check's page of one check, and what its pages ask of this activity.
+            var deviceCheck by rememberSaveable { mutableStateOf(DeviceCheck.DISPLAYS) }
+            val checkActions = DeviceCheckActions(
+                onCopy = { copyReport(model.app.deviceChecks.report()) },
+                onShare = { shareReport(model.app.deviceChecks.report()) },
+                onStandIn = { DeviceCheckActivity.start(this, it) },
+                onSpeed = { ReadingSpeedActivity.start(this) },
+                onAnkiInfo = { openAnkiDroidInfo() },
+                onListen = { microphone.launch(android.Manifest.permission.RECORD_AUDIO) },
+                onOpen = { page = it },
+            )
             LaunchedEffect(asked) {
                 asked?.let { page = it }
                 requested.value = null
@@ -257,6 +269,8 @@ class MainActivity : ComponentActivity() {
                     Page.LINE -> lineFrom
                     Page.LINES, Page.RECAP, Page.ASK, Page.STATS, Page.SETTINGS, Page.SEARCH -> Page.HOME
                     Page.WHEEL_EDIT -> Page.WHEEL
+                    Page.DEVICE_CHECK_STEP -> Page.DEVICE_CHECK
+                    Page.DEVICE_CHECK -> Page.HELP
                     Page.SOURCES -> Page.DICTIONARIES
                     Page.ANKI_FIELDS -> Page.ANKI
                     Page.VN_SEARCH -> vnSearchFrom
@@ -655,6 +669,8 @@ class MainActivity : ComponentActivity() {
                                 onBack = ::back,
                             )
                         }
+                        page == Page.DEVICE_CHECK -> DeviceCheckScreen(model.app.deviceChecks, checkActions, { deviceCheck = it; page = Page.DEVICE_CHECK_STEP }, ::back)
+                        page == Page.DEVICE_CHECK_STEP -> DeviceCheckStepScreen(deviceCheck, model.app.deviceChecks, prefs, model.app.anki::status, nameBuilds, checkActions, ::back)
                         page == Page.HELP -> {
                             val report by model.diagnostics.collectAsStateWithLifecycle()
                             // Gathered again when a reading speed test ends, which may be on the other screen.
@@ -671,6 +687,7 @@ class MainActivity : ComponentActivity() {
                                 onCheck = checkForUpdate,
                                 onUpdate = takeUpdate,
                                 onSpeed = { ReadingSpeedActivity.start(this@MainActivity) },
+                                onDeviceCheck = { page = Page.DEVICE_CHECK },
                                 japanese = prefs.learning.japanese,
                                 shizuku = model.shizuku.collectAsStateWithLifecycle().value,
                                 shizukuBusy = model.shizukuBusy.collectAsStateWithLifecycle().value,

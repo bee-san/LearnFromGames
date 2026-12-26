@@ -65,6 +65,13 @@
             android:exported="false"
             android:theme="@style/Theme.Lfg" />
 
+        <!-- The device check's page that stands in for a game: presses and LFG's windows are tried over it. -->
+        <activity
+            android:name=".ui.DeviceCheckActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation"
+            android:exported="false"
+            android:theme="@style/Theme.Lfg" />
+
         <service
             android:name=".capture.LfgAccessibilityService"
             android:exported="true"

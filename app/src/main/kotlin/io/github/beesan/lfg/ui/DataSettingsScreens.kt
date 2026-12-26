@@ -273,6 +273,8 @@ fun HelpScreen(
     onUpdate: () -> Unit,
     /** Opens the reading speed test ([ReadingSpeedActivity]), which is in Japanese. */
     onSpeed: () -> Unit,
+    /** Opens the device check ([DeviceCheckScreen]). */
+    onDeviceCheck: () -> Unit,
     japanese: Boolean,
     /** Shizuku, for the two grants it gives once ([ShizukuGrants]). */
     shizuku: ShizukuGrants.State = ShizukuGrants.State.ABSENT,
@@ -317,6 +319,9 @@ fun HelpScreen(
         // The lines it puts up are Japanese.
         Card("Reading speed", if (japanese) "Times how fast LFG reads, in about 2 minutes" else "Only for Japanese so far") {
             LfgButton("Start test", onSpeed, enabled = japanese)
+        }
+        Card("Device check", "Tries LFG on this device, step by step") {
+            LfgButton("Open…", onDeviceCheck)
         }
     }
     Hint("Send it with what happened: github.com/bee-san/LearnFromGames/issues")

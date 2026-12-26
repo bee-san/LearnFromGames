@@ -86,6 +86,18 @@ class MediaAttacher(
     /** When the first line after [startMs] (and its shortest clip) began to appear, if it is remembered. */
     fun appearedAfter(startMs: Long): Long? = synchronized(appearances) { appearances.firstOrNull { it > startMs + MIN_CLIP_MS } }
 
+    /**
+     * The voice of a line read earlier, cut as a card's is, for the device check: the line saved at [createdAt], and
+     * the one after it at [nextAt], or null while there is none. Null when no voice is found.
+     */
+    fun voiceOf(createdAt: Long, nextAt: Long?): ShortArray? {
+        fun began(savedAt: Long) = synchronized(appearances) { appearances.lastOrNull { it <= savedAt } }?.takeIf { savedAt - it < BEGAN_MOST_MS } ?: savedAt
+        val start = began(createdAt)
+        val end = minOf((nextAt?.let(::began) ?: (System.currentTimeMillis() + NEXT_LINE_GUARD_MS)) - NEXT_LINE_GUARD_MS, start + MAX_CLIP_MS)
+        val raw = SoundCapture.clip(start - LEAD_IN_MS, end) ?: return null
+        return voice.trim(raw, SoundCapture.SAMPLE_RATE).takeIf { it.size >= SoundCapture.SAMPLE_RATE / 4 }
+    }
+
     private suspend fun finish(pending: Waiting, endMs: Long) {
         try {
             // The next line is noticed a moment after it appears, and its voice starts with it: stop short of that.
@@ -151,6 +163,9 @@ class MediaAttacher(
 
         const val TAG = "LfgMedia"
         const val MAX_WAIT_MS = 20_000L
+
+        /** The longest a line takes from appearing to being saved. */
+        const val BEGAN_MOST_MS = 10_000L
         const val MAX_CLIP_MS = 30_000L
         const val MIN_CLIP_MS = 300L
         const val NEXT_LINE_GUARD_MS = 450L
