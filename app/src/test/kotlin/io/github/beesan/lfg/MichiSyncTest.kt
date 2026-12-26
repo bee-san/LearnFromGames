@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.beesan.lfg
 
+import android.content.SharedPreferences
 import io.github.beesan.lfg.data.MichiCard
 import io.github.beesan.lfg.data.MichiDao
 import io.github.beesan.lfg.data.MichiGame
 import io.github.beesan.lfg.data.MichiLine
 import io.github.beesan.lfg.data.MichiSent
+import io.github.beesan.lfg.michi.Michi
 import io.github.beesan.lfg.michi.MichiAddress
 import io.github.beesan.lfg.michi.MichiAnswer
 import io.github.beesan.lfg.michi.MichiClient
@@ -23,7 +25,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,7 +38,7 @@ import java.sql.ResultSet
 /** What goes to Michi, when, and what happens when it does not get there. */
 class MichiSyncTest {
     private val db = Tables()
-    private val memory = Memory(MichiLink("https://michi.example.com", "michi_key", on = true))
+    private val memory = Memory(MichiLink("https://michi.example.com", on = true))
     private var apps = true
     private var clock = NOW
 
@@ -114,7 +115,7 @@ class MichiSyncTest {
         db.line("a", "g", "ひみつの言葉")
         db.card(1, "a", "added")
         run()
-        for (secret in listOf("ひみつ", "言葉", "TERM", "READING", "PAYLOAD", "frame.webp", "michi_key", "PACKAGE")) assertFalse(secret, secret in sent.single())
+        for (secret in listOf("ひみつ", "言葉", "TERM", "READING", "PAYLOAD", "frame.webp", "PACKAGE")) assertFalse(secret, secret in sent.single())
     }
 
     @Test
@@ -260,10 +261,10 @@ class MichiSyncTest {
     }
 
     @Test
-    fun `switched off, or without a key, nothing is sent at all`() {
+    fun `switched off, or without an address, nothing is sent at all`() {
         db.game("g", "One")
         db.line("a", "g", "はい")
-        for (link in listOf(MichiLink("https://michi.example.com", "k", on = false), MichiLink("https://michi.example.com", "", on = true), MichiLink())) {
+        for (link in listOf(MichiLink("https://michi.example.com", on = false), MichiLink("", on = true), MichiLink())) {
             memory.link = link
             assertEquals(MichiSync.Result.STOPPED, run())
             assertEquals(MichiSync.Result.STOPPED, run(asked = true))
@@ -277,7 +278,7 @@ class MichiSyncTest {
     fun `switched off halfway, the rest stays`() {
         db.game("g", "One")
         db.lines(4_500, "g")
-        onSend = { memory.link = MichiLink(memory.link.address, memory.link.key, on = false) }
+        onSend = { memory.link = memory.link.copy(on = false) }
         assertEquals(MichiSync.Result.STOPPED, run(asked = true))
         assertEquals(1, sent.size)
     }
@@ -302,21 +303,21 @@ class MichiSyncTest {
         db.line("a", "g", "はい")
         run()
         names()
-        memory.link = MichiLink("https://other.example.com", "k", on = true)
+        memory.link = MichiLink("https://other.example.com", on = true)
         run()
         assertEquals(listOf("games g", "game_lines a"), names())
-        // As after a restore, or the key saved again.
+        // As after a restore, or "Send everything again".
         memory.sentTo = ""
         run()
         assertEquals(listOf("games g", "game_lines a"), names())
     }
 
     @Test
-    fun `a key changed during a send notes nothing as sent`() {
+    fun `an address changed during a send notes nothing as sent`() {
         db.game("g", "One")
         db.line("a", "g", "はい")
         onSend = {
-            memory.link = MichiLink("https://michi.example.com", "another", on = true)
+            memory.link = MichiLink("https://another.example.com", on = true)
             onSend = {}
         }
         assertEquals(MichiSync.Result.STOPPED, run())
@@ -366,12 +367,60 @@ class MichiSyncTest {
         for (typed in bad) assertNull(typed, good(typed))
     }
 
+    /** Settings of Android's, in memory. */
+    private class Kept(vararg first: Pair<String, Any>) : SharedPreferences {
+        val values = first.toMap(HashMap<String, Any?>())
+        private val editor = object : SharedPreferences.Editor {
+            private fun with(name: String?, value: Any?) = apply { values[name!!] = value }
+            override fun putString(name: String?, value: String?) = with(name, value)
+            override fun putStringSet(name: String?, value: MutableSet<String>?) = with(name, value)
+            override fun putInt(name: String?, value: Int) = with(name, value)
+            override fun putLong(name: String?, value: Long) = with(name, value)
+            override fun putFloat(name: String?, value: Float) = with(name, value)
+            override fun putBoolean(name: String?, value: Boolean) = with(name, value)
+            override fun remove(name: String?) = apply { values.remove(name) }
+            override fun clear() = apply { values.clear() }
+            override fun commit() = true
+            override fun apply() = Unit
+        }
+
+        override fun getAll() = values
+        override fun getString(name: String?, other: String?) = values[name] as String? ?: other
+        override fun getStringSet(name: String?, other: MutableSet<String>?) = other
+        override fun getInt(name: String?, other: Int) = values[name] as Int? ?: other
+        override fun getLong(name: String?, other: Long) = values[name] as Long? ?: other
+        override fun getFloat(name: String?, other: Float) = values[name] as Float? ?: other
+        override fun getBoolean(name: String?, other: Boolean) = values[name] as Boolean? ?: other
+        override fun contains(name: String?) = name in values
+        override fun edit() = editor
+        override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+        override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+    }
+
     @Test
-    fun `a key that cannot be one is refused before it is used`() {
-        assertNull(MichiAddress.keyProblem(" michi_abc-123 \n"))
-        assertNotNull(MichiAddress.keyProblem("michi abc"))
-        assertNotNull(MichiAddress.keyProblem("michi\nabc"))
-        assertNotNull(MichiAddress.keyProblem("みち"))
+    fun `settings v0_1_28 saved still load, without their key`() {
+        val address = "https://michi.example.com"
+        val secrets = Kept("openRouterKey" to "or", "michiAddress" to address, "michiKey" to "michi_key", "michiOn" to true, "michiSentTo" to address)
+        val store = Kept("sentAt" to 5L, "trouble" to "Michi doesn't accept this key. Make a new one in Michi and enter it here.", "again" to false, "leftOut" to "")
+        assertEquals(MichiLink(address, on = true), Michi.linkIn(secrets, store))
+        // The key is gone, and what was said of it. What was sent stays known, so nothing goes twice.
+        assertEquals(mapOf<String, Any?>("openRouterKey" to "or", "michiAddress" to address, "michiOn" to true, "michiSentTo" to address), secrets.values)
+        assertEquals(mapOf<String, Any?>("sentAt" to 5L, "leftOut" to ""), store.values)
+        // Later starts leave what went wrong since alone.
+        store.values["trouble"] = "No answer."
+        assertEquals(MichiLink(address, on = true), Michi.linkIn(secrets, store))
+        assertEquals("No answer.", store.values["trouble"])
+        // Off stays off, with the key taken out by hand too; and nothing saved is nothing.
+        assertEquals(MichiLink(address), Michi.linkIn(Kept("michiAddress" to address, "michiKey" to "michi_key", "michiOn" to false), Kept()))
+        assertEquals(MichiLink(address), Michi.linkIn(Kept("michiAddress" to address, "michiKey" to "", "michiOn" to false), Kept()))
+        assertEquals(MichiLink(), Michi.linkIn(Kept(), Kept()))
+    }
+
+    @Test
+    fun `an address is all it takes`() {
+        assertTrue(MichiLink("https://michi.example.com").ready)
+        assertFalse(MichiLink("https://michi.example.com").on)
+        assertFalse(MichiLink().ready)
     }
 
     /** A web server of one answer at a time: [reply] is the status and the body, after [wait]. */
@@ -400,7 +449,9 @@ class MichiSyncTest {
             val head = generateSequence { from.readLine()?.takeIf { it.isNotEmpty() } }.toList()
             fun header(name: String) = head.firstOrNull { it.startsWith("$name:", ignoreCase = true) }?.substringAfter(':')?.trim()
             repeat(header("Content-Length")?.toInt() ?: 0) { from.read() }
-            seen += head.first().removeSuffix(" HTTP/1.1") + " " + header("Authorization")
+            seen += head.first().removeSuffix(" HTTP/1.1")
+            // Whatever it holds: LFG has no key to send.
+            head.filter { it.startsWith("Authorization", ignoreCase = true) || it.startsWith("Cookie", ignoreCase = true) }.forEach { seen += it }
             Thread.sleep(wait)
             val (code, said) = reply
             val body = said.toByteArray()
@@ -418,22 +469,30 @@ class MichiSyncTest {
         val client = MichiClient(connectMs = 2_000, readMs = 500)
         val body = "{\"rows\":[]}".toByteArray()
         val server = Server()
-        fun trouble() = client.send(server.address, "michi_key", body) as MichiAnswer.Trouble
+        fun trouble() = client.send(server.address, body) as MichiAnswer.Trouble
         server.use {
             server.reply = 200 to "{\"added\": 1, \"updated\": 0, \"skipped\": 0, \"problems\": [\"a\"], \"note\": \"\", \"new\": {}}"
-            assertEquals(MichiAnswer.Taken(listOf("a")), client.send(server.address, "michi_key", body))
-            assertEquals("POST /api/v1/ingest/lfg Bearer michi_key", server.seen.last())
+            assertEquals(MichiAnswer.Taken(listOf("a")), client.send(server.address, body))
+            assertEquals(listOf("POST /api/v1/ingest/lfg"), server.seen.toList())
             // The same answer is not one to the other question.
-            assertFalse((client.check(server.address, "michi_key") as MichiAnswer.Trouble).again)
-            assertEquals("GET /api/v1/ingest/status Bearer michi_key", server.seen.last())
-            server.reply = 200 to "{\"sources\": []}"
-            assertEquals(MichiAnswer.Taken(), client.check(server.address, "michi_key"))
+            assertFalse((client.check(server.address) as MichiAnswer.Trouble).again)
+            assertEquals(listOf("POST /api/v1/ingest/lfg", "GET /api/v1/ingest/status"), server.seen.toList())
+            for ((lfg, there) in listOf(
+                "" to MichiAnswer.There(),
+                "{\"source\": \"lfg\", \"status\": \"never\", \"detail\": null, \"last_run\": null}" to MichiAnswer.There(),
+                "{\"source\": \"telly\", \"status\": \"error\", \"detail\": \"Not ours.\"}, {\"source\": \"lfg\", \"status\": \"ok\", \"detail\": \"3 entries on 1 day.\"}" to MichiAnswer.There("3 entries on 1 day."),
+                "{\"source\": \"lfg\", \"status\": \"error\", \"detail\": \"No rows.\"}" to MichiAnswer.There("No rows.", wrong = true),
+            )) {
+                server.reply = 200 to "{\"sources\": [$lfg]}"
+                assertEquals(there, client.check(server.address))
+            }
             server.reply = 200 to "<html>Welcome</html>"
             assertFalse(trouble().again)
-            server.reply = 401 to "{\"error\": \"…\"}"
-            assertTrue(trouble().let { !it.again && "key" in it.why })
-            server.reply = 400 to "{\"error\": \"“rows” is 3, for michi_key.\"}"
-            assertEquals(MichiAnswer.Trouble("Michi refused this: “rows” is 3, for ….", again = false), trouble())
+            server.reply = 401 to "{\"error\": \"This call needs a device token.\"}"
+            assertEquals(MichiAnswer.Trouble("This Michi is an older one that still asks for a key. Update Michi.", again = false), trouble())
+            assertEquals(trouble(), client.check(server.address))
+            server.reply = 400 to "{\"error\": \"“rows” is 3.\"}"
+            assertEquals(MichiAnswer.Trouble("Michi refused this: “rows” is 3.", again = false), trouble())
             for (code in listOf(400, 403, 404, 405, 409, 413, 421, 429)) {
                 server.reply = code to ""
                 assertFalse("$code", trouble().again)
@@ -442,35 +501,70 @@ class MichiSyncTest {
                 server.reply = code to "oops"
                 assertTrue("$code", trouble().again)
             }
-            // A redirect is not followed: the key goes nowhere else.
+            // A redirect is not followed: what is sent goes nowhere else.
             for (code in listOf(301, 302, 303, 307, 308)) {
                 server.seen.clear()
                 server.reply = code to ""
                 assertFalse("$code", trouble().again)
-                assertEquals(listOf("POST /api/v1/ingest/lfg Bearer michi_key"), server.seen.toList())
+                assertEquals(listOf("POST /api/v1/ingest/lfg"), server.seen.toList())
             }
             server.wait = 900
             assertTrue(trouble().again)
         }
         assertTrue(trouble().again)
-        assertTrue((client.check("https://michi.invalid", "michi_key") as MichiAnswer.Trouble).again)
+        assertTrue((client.check("https://michi.invalid") as MichiAnswer.Trouble).again)
     }
 
     @Test
     fun `the status says what is going on`() {
-        val on = MichiLink("https://michi.example.com", "k", on = true)
+        val on = MichiLink("https://michi.example.com", on = true)
         fun said(status: MichiStatus, link: MichiLink = on, sending: Boolean = false) = michiStatus(link, status, sending) { "today" }
         assertEquals("Off · nothing is sent" to false, said(MichiStatus(sentAt = 5, trouble = "x"), MichiLink()))
         assertEquals("Sending…" to false, said(MichiStatus(), sending = true))
         assertEquals("Nothing sent yet" to false, said(MichiStatus()))
         assertEquals("Last sent today" to false, said(MichiStatus(sentAt = 5)))
         assertEquals("No answer. LFG tries again by itself." to true, said(MichiStatus(5, "No answer.", again = true)))
-        assertEquals("Wrong key. Then press Send now." to true, said(MichiStatus(5, "Wrong key.")))
+        assertEquals("Update Michi. Then press Send now." to true, said(MichiStatus(5, "Update Michi.")))
     }
 
     @Test
-    fun `the key is in no text made of the settings`() {
-        assertFalse("secret" in "${MichiLink("https://michi.example.com", "secret", on = true)}")
+    fun `the test says what Michi has`() {
+        assertEquals(Michi.Test(true, "Michi is there. It has nothing from LFG yet."), Michi.Test.of(MichiAnswer.There()))
+        assertEquals(Michi.Test(true, "Michi is there. From LFG so far: 3 entries on 1 day."), Michi.Test.of(MichiAnswer.There("3 entries on 1 day.")))
+        assertEquals(Michi.Test(false, "Michi is there, but something went wrong with what LFG sent last. No rows."), Michi.Test.of(MichiAnswer.There("No rows.", wrong = true)))
+        assertEquals(Michi.Test(false, "No answer."), Michi.Test.of(MichiAnswer.Trouble("No answer.", again = true)))
+    }
+
+    @Test
+    fun `sending, retrying and sending again work without a key`() {
+        db.game("g", "One")
+        db.line("a", "g", "はい")
+        val taken = 200 to "{\"added\": 1, \"updated\": 0, \"skipped\": 0, \"problems\": [], \"note\": \"\"}"
+        val client = MichiClient(connectMs = 2_000, readMs = 2_000)
+        Server().use { server ->
+            memory.link = MichiLink(server.address, on = true)
+            val sync = MichiSync(memory, db, OWN, { true }, send = { link, body -> client.send(link.address, body) }, check = { client.check(it.address) }, clock = { NOW })
+            fun run(asked: Boolean = false) = runBlocking { sync.run(asked) }
+            server.reply = 503 to ""
+            assertEquals(MichiSync.Result.LATER, run())
+            server.reply = taken
+            assertEquals(MichiSync.Result.DONE, run())
+            assertEquals(MichiStatus(sentAt = NOW), memory.status)
+            assertEquals(MichiSync.Result.DONE, run())
+            assertEquals(2, server.seen.size)
+            memory.sentTo = ""
+            assertEquals(MichiSync.Result.DONE, run(asked = true))
+            // Only these: Server would list a header with a key too.
+            assertEquals(List(3) { "POST /api/v1/ingest/lfg" }, server.seen.toList())
+            // An older Michi: it stops, says so, and goes on once that is updated.
+            db.line("b", "g", "はい")
+            server.reply = 401 to ""
+            assertEquals(MichiSync.Result.STOPPED, run())
+            assertTrue("older" in memory.status.trouble)
+            server.reply = taken
+            assertEquals(MichiSync.Result.DONE, run(asked = true))
+            assertEquals("", memory.status.trouble)
+        }
     }
 
     internal class Memory(override var link: MichiLink) : MichiMemory {

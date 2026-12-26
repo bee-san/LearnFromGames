@@ -59,7 +59,7 @@ interface MichiDao {
     @Query("DELETE FROM michi_sent WHERE id IN (:ids)")
     suspend fun drop(ids: List<String>)
 
-    /** Everything is new again: for another Michi, or another key. */
+    /** Everything is new again: for another Michi, or one that lost what it had. */
     @Query("DELETE FROM michi_sent")
     suspend fun forget()
 

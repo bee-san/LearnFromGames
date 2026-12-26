@@ -111,7 +111,7 @@ Set daily goals for time, characters and cards. Two home screen widgets show tod
 
 ### Sending your reading to Michi
 
-Michi is a study tracker you run yourself. In Settings › Michi, enter its address and a device key made in Michi, press **Save**, then **Test connection**, and turn on **Send reading to Michi**. It is off until you do.
+Michi is a study tracker you run yourself. In Settings › Michi, enter its address, press **Save**, and turn on **Send reading to Michi**. It is off until you do. **Test connection** says whether Michi answers and what it already has from LFG.
 
 LFG sends your whole history the first time, then what is new: about ten minutes after you stop reading, and twice a day. When Michi can't be reached, it tries again later with longer and longer pauses. **Send now** doesn't wait.
 
@@ -123,7 +123,9 @@ LFG sends your whole history the first time, then what is new: about ten minutes
 
 Only Japanese lines that Stats counts are sent. Menus, names, the tutorial and other languages stay on the device, and so do other apps when **Apps in reading time** is off.
 
-The address has to start with `https`, except for a Michi on the same device (`http://localhost`). The key is kept with LFG's other keys: it isn't shown again, and no backup holds it. Saving a key again sends everything again, which adds nothing twice and fills a Michi that lost its data.
+The address has to start with `https`, except for a Michi on the same device (`http://localhost`). No backup holds it. LFG sends no key: whoever can reach your Michi can add to it, so keep it on a private network such as Tailscale. If LFG says that Michi still asks for a key, update Michi.
+
+**Send everything again** fills a Michi that lost its data. It adds nothing twice.
 
 ## 8. Dictionaries　辞書
 

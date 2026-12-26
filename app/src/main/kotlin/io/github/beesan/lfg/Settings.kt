@@ -277,7 +277,7 @@ class Settings(context: Context) {
     private val app = context.applicationContext
     private val store = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    /** The OpenRouter and Steam keys, and Michi's ([io.github.beesan.lfg.michi.Michi]), in a file of their own so a backup of the settings never holds them. */
+    /** The OpenRouter and Steam keys, and where Michi is ([io.github.beesan.lfg.michi.Michi]), in a file of their own so a backup of the settings never holds them. */
     private val secrets = context.getSharedPreferences("secrets", Context.MODE_PRIVATE)
     private val _prefs = MutableStateFlow(read(store))
     val prefs: StateFlow<Prefs> = _prefs

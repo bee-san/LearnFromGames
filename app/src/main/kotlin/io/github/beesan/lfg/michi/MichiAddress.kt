@@ -30,13 +30,9 @@ sealed interface MichiAddress {
                     val port = if (uri.port < 0 || (scheme == "https" && uri.port == 443)) "" else ":${uri.port}"
                     Good("$scheme://$host$port" + uri.rawPath.orEmpty().trimEnd('/').removeSuffix(API).trimEnd('/'))
                 }
-                scheme == "http" -> Bad("Start the address with https, so the key can't be read on the way")
+                scheme == "http" -> Bad("Start the address with https, so nothing can be read on the way")
                 else -> Bad(LIKE)
             }
         }
-
-        /** What is wrong with a key as typed, or null. One with a line break in it would end up, key and all, in an error message. */
-        fun keyProblem(typed: String): String? =
-            if (typed.trim().all { it in '!'..'~' }) null else "A key has no spaces or special letters. Copy it again."
     }
 }
