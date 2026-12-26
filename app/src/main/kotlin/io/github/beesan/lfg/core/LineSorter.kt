@@ -64,6 +64,9 @@ class Sorted(val parts: List<List<Part>>, val menu: Boolean)
  *   piece shorter than [LONG] is that piece whatever was read of it; a
  *   longer one must keep two thirds of its characters. The story's line is
  *   the piece that changed;
+ * - a menu's label read differently: short, ending no sentence, in the place of
+ *   a short piece of interface text with two thirds of its characters, while
+ *   [BUSY] or more of the interface text around it stays;
  * - grown: it starts with a piece of [BASE] characters or more that was on
  *   screen. If that piece ended a sentence outside any open 「 『 or （, the
  *   page has grown by a sentence, as a box that fills click by click does:
@@ -203,6 +206,20 @@ class LineSorter {
             }
             parts[i] = story.firstNotNullOfOrNull { more(it, text, rows) } ?: rest(text, 0, rows, emptySet()).takeIf { it.isNotEmpty() && it[0] !is Part.New }
             if (parts[i] == null) (if (i in drawn) drawnOpen else open) += i
+        }
+
+        // A menu drawn again has a label read a character or two otherwise, in its place among labels that stay.
+        // It is that label. What ends a sentence is left alone: a short line may be told where a menu was.
+        if (places != null && menuStays) open.removeAll { i ->
+            val text = texts[i]
+            val limit = text.size / 3
+            if (!InterfaceText.short(pieces[i]) || endsLine(text)) return@removeAll false
+            val was = last.firstOrNull { shown ->
+                shown.flagged && shown.place != null && shown.parts.size == 1 && InterfaceText.short(shown.text) && samePlace(places[i], shown.place) &&
+                    apart(text.points, 0, text.size, shown.squeezed.points, 0, shown.squeezed.size, limit) <= limit
+            } ?: return@removeAll false
+            parts[i] = listOf(Part.Same(0, pieces[i].length, was.parts[0].id))
+            true
         }
 
         // Words in the picture itself (a book's spine, a sign) and labels are read differently from one look

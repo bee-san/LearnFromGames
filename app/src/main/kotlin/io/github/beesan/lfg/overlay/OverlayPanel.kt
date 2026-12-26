@@ -19,16 +19,6 @@ import io.github.beesan.lfg.ui.LineRowUi
 import io.github.beesan.lfg.ui.MainActivity
 import io.github.beesan.lfg.ui.TalkUi
 
-/** A row of the lines' screen: a kept line, or text on screen that is not kept. */
-internal class PanelRow(
-    val key: String,
-    val time: Long,
-    val text: String,
-    val saved: GameLine? = null,
-    /** Its place among the state's lines while it is on screen, else -1. */
-    val onScreen: Int = -1,
-)
-
 /**
  * The lines' screen of a two-screen handheld: [LinesPanel] in a window of
  * its own. What it shows is worked out here, from the lookup, the lines
@@ -43,6 +33,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
         LinesPanel(ui, actions, host.styles(), host.media, entries)
     }
 
+    private val listed = PanelRows()
     private var rows: List<PanelRow> = emptyList()
 
     /** The line touched last, which the sheet's Translate and Explain are about; until it is, the newest. */
@@ -235,33 +226,9 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
 
     /** This game's newest lines, oldest first. */
     private fun rowsNow(): List<PanelRow> {
-        val screen = host.state.lines.withIndex().filter { it.value.geometry != null }
-        val game = screen.firstOrNull()?.value?.gameName ?: host.state.lines.firstOrNull()?.gameName ?: host.session?.first
-        val kept = host.history.filter { it.gameName == game }.take(OverlayHost.HISTORY_SHOWN)
-        val out = ArrayList<PanelRow>()
-        // Oldest first before sorting by time: pieces kept from one look at the screen share a time, and stay top to bottom.
-        for (line in kept.asReversed()) {
-            val at = screen.firstOrNull { it.value.lineId == line.id }
-            // On screen: its text as the screen has it, which the picked word's place is counted in.
-            out += PanelRow(line.id, line.createdAt, at?.value?.text ?: line.lineText, saved = line, onScreen = at?.index ?: -1)
-        }
-        out.sortBy { it.time }
-        // Text on screen that is not a kept line (a menu, an ordinary app) comes last, while none of it is.
-        if (out.none { it.onScreen >= 0 }) {
-            val now = System.currentTimeMillis()
-            screen.take(OverlayHost.UNKEPT_SHOWN).forEach {
-                // Kept as a menu's text, it has a row all the same, which Translate and Explain can be asked about.
-                val kept = it.value.row?.takeIf { row -> row.id == it.value.lineId } ?: it.value.lineId?.let { id ->
-                    GameLine(
-                        id = id, gameId = it.value.gameId.orEmpty(), gameName = it.value.gameName, lineText = it.value.text, timestamp = now / 1000.0,
-                        screenshotPath = it.value.framePath, createdAt = now, lastModified = now, source = it.value.source,
-                        charCount = it.value.text.codePointCount(0, it.value.text.length), interfaceText = true,
-                    )
-                }
-                out += PanelRow("s:${it.index}:${it.value.text}", now, it.value.text, saved = kept, onScreen = it.index)
-            }
-        }
-        return out
+        val lines = host.state.lines
+        val game = (lines.firstOrNull { it.geometry != null } ?: lines.firstOrNull())?.gameName ?: host.session?.first
+        return listed.of(lines, host.history, game, System.currentTimeMillis())
     }
 
     private inner class Actions : PanelActions {
