@@ -9,8 +9,8 @@ import io.github.beesan.lfg.core.Language
  * does; and those words as an AI prompt is told them, so readings come from the dictionaries and not the model.
  */
 object LineWords {
-    /** A word of the line: where it is, and its dictionary form and reading. */
-    class Word(val start: Int, val end: Int, val expression: String, val reading: String)
+    /** A word of the line: where it is, its dictionary form and reading, and the dictionaries that have it. */
+    class Word(val start: Int, val end: Int, val expression: String, val reading: String, val sources: List<String> = emptyList())
 
     /** [text] cut into words; [lookup] gives the best entry for the text starting at a place, or null. */
     suspend fun split(text: String, language: Language, lookup: suspend (String) -> Entry?): List<Word> {
@@ -30,7 +30,7 @@ object LineWords {
                 i++
                 continue
             }
-            found += Word(i, i + length, entry.expression, entry.reading)
+            found += Word(i, i + length, entry.expression, entry.reading, entry.sources)
             i += length
         }
         return found

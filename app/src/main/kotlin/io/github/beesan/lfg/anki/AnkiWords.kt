@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.beesan.lfg.anki
 
+import io.github.beesan.lfg.core.Knowing
 import java.security.MessageDigest
+import java.util.Locale
 
 /**
- * How a word is found in every note of Anki, of any note type, for Known
- * words: what is said to AnkiDroid, and how what comes back is read. No
- * Android in it, so tests can run it.
+ * How a word is found in Anki's notes, for Known words: what is said to
+ * AnkiDroid, and how what comes back is read. No Android in it, so tests can
+ * run it.
  *
  * Two ways, the first cheap. A note's first field is kept with a checksum
- * that Anki indexes (`notes.csum`, the first 4 bytes of the SHA-1 of the field
- * without its HTML), and AnkiDroid's `notes_v2` takes a query on it straight
- * to the database: every word of a screen is one query. A word not found so
- * is then looked for in every field of every note with one search for all of
+ * (`notes.csum`, the first 4 bytes of the SHA-1 of the field without its
+ * HTML), and AnkiDroid's `notes_v2` gives that and the field notes are sorted
+ * by without the rest: those of every note are read at once and kept
+ * ([KnownCards]). With "Check all AnkiDroid decks" on, a word not found so is
+ * then looked for in every field of every note with one search for all of
  * them, `"*:re:…"`, which Anki runs as `regexp_fields(?, n.flds)` over each
  * note: slower, as it reads them all, so only for what the first missed.
  */
@@ -27,6 +30,26 @@ object AnkiWords {
 
     /** The SQL `notes_v2` is asked: notes whose first field may be one of [words]; [firstField] then says which. */
     fun byChecksum(words: Collection<String>): String = "csum in (${words.map(::checksum).distinct().joinToString(",")})"
+
+    /** What a word is looked for by: its checksum as it is written, and in small letters. */
+    fun checksums(word: String): List<Long> = listOf(checksum(word), checksum(word.lowercase(Locale.ROOT))).distinct()
+
+    /** A note as `notes_v2` gives it without its fields: the one it is sorted by, and its first one's checksum. */
+    class Note(val id: Long, val sortField: String, val checksum: Long)
+
+    /** The word of each of [notes], by its checksum, with how well it is known: [mature] are the notes with a mature card. */
+    fun index(notes: Sequence<Note>, mature: Set<Long>): Map<Long, Knowing> {
+        val words = HashMap<Long, Knowing>()
+        for (note in notes) {
+            val knowing = if (note.id in mature) Knowing.MATURE else Knowing.LEARNING
+            // The sort field, most often the first one, is read as text: a reading in brackets or a space round it is no part of the word.
+            val word = plain(note.sortField)
+            for (sum in if (word.isEmpty()) listOf(note.checksum) else checksums(word) + note.checksum) {
+                if (words[sum] != Knowing.MATURE) words[sum] = knowing
+            }
+        }
+        return words
+    }
 
     private val style = Regex("(?is)<style.*?>.*?</style>|<script.*?>.*?</script>")
     private val tag = Regex("<[^>]*>")
@@ -83,6 +106,9 @@ object AnkiWords {
         val re = "^$AROUND(?:$alternatives)$AROUND$"
         return "\"*:re:${re.replace("\"", "\\\"")}\""
     }
+
+    /** The search for every note of [noteType], or of any with null, with a card of at least [days] days' interval. */
+    fun mature(noteType: Long?, days: Int): String = (if (noteType == null) "" else "mid:$noteType ") + "prop:ivl>=$days"
 
     /** The search for those of [noteIds] with a card of at least [days] days' interval: the mature ones. */
     fun mature(noteIds: Collection<Long>, days: Int): String = "nid:${noteIds.joinToString(",")} prop:ivl>=$days"

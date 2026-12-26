@@ -2,6 +2,7 @@
 package io.github.beesan.lfg.anki
 
 import io.github.beesan.lfg.core.Knowing
+import io.github.beesan.lfg.core.Perf
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -270,39 +271,50 @@ class AnkiBridge(private val context: Context) {
         return api.updateNoteFields(noteId, fields)
     }
 
-    /** What [knowing] found, by where it looked and the word ([knowingKey]), with when. */
+    /**
+     * The words with a card: mature once one has an interval of three weeks, learning while none has.
+     * Known words goes by these, so it never waits for AnkiDroid.
+     */
+    val words = KnownCards(File(context.cacheDir, "anki-words"), ::readWords, android.os.SystemClock::elapsedRealtime)
+
+    /** The words of the notes of [noteType], or of all with null, as AnkiDroid has them now. */
+    private fun readWords(noteType: Long?): Map<Long, Knowing>? = Perf.measure("anki.words") {
+        val resolver = context.contentResolver
+        val mature = HashSet<Long>()
+        resolver.query(FlashCardsContract.Note.CONTENT_URI, arrayOf(FlashCardsContract.Note._ID), AnkiWords.mature(noteType, MATURE_DAYS), null, null)
+            ?.use { cursor -> while (cursor.moveToNext()) mature += cursor.getLong(0) }
+        val projection = arrayOf(FlashCardsContract.Note._ID, FlashCardsContract.Note.SFLD, FlashCardsContract.Note.CSUM)
+        val notes = resolver.query(FlashCardsContract.Note.CONTENT_URI_V2, projection, if (noteType == null) "id > 0" else "mid = $noteType", null, null)
+        notes?.use { cursor ->
+            val each = generateSequence { if (cursor.moveToNext()) AnkiWords.Note(cursor.getLong(0), cursor.getString(1).orEmpty(), cursor.getLong(2)) else null }
+            AnkiWords.index(each, mature)
+        }
+    }
+
+    /** What [searchFields] found for each word, with when. */
     private val knowings = HashMap<String, Pair<Long, Knowing>>()
 
-    private fun knowingKey(everywhere: Boolean, target: AnkiTarget?, expression: String) =
-        (if (everywhere) "*" else target?.modelId.toString()) + '\u0000' + expression
-
-    private val _added = kotlinx.coroutines.flow.MutableStateFlow(0)
-
-    /** Goes up each time a note is added here, so Known words marks its word again at once. */
-    val added: kotlinx.coroutines.flow.StateFlow<Int> = _added
+    /** What [searchFields] found for [expressions] in the last few minutes; one it was not asked about is left out. */
+    fun searched(expressions: Collection<String>): Map<String, Knowing> {
+        val now = android.os.SystemClock.uptimeMillis()
+        val found = HashMap<String, Knowing>()
+        synchronized(knowings) {
+            for (expression in expressions) knowings[expression]?.takeIf { now - it.first < KNOWING_MS }?.let { found[expression] = it.second }
+        }
+        return found
+    }
 
     /**
-     * How well Anki knows each of [expressions]: mature once a card has an
-     * interval of three weeks, learning while it has a card that has not, new
-     * with none. [everywhere], by every note in Anki whose first field, or else
-     * any field, holds the word ([AnkiWords]); otherwise by the first field of
-     * the notes of [target]'s note type, the one cards go to. Remembered for a
-     * few minutes, as a line is asked about again each time it is read; all the
-     * words not remembered are asked about together.
+     * How well Anki knows each of [expressions], by every field of every note: for words that are no note's
+     * first field ([words]). Slow, as AnkiDroid reads the whole collection for it; all the words are asked
+     * about together, and remembered for a few minutes, as a line is asked about again each time it is read.
      */
-    fun knowing(target: AnkiTarget?, expressions: Collection<String>, everywhere: Boolean): Map<String, Knowing> {
-        if (!everywhere && target == null) return emptyMap()
+    fun searchFields(expressions: Collection<String>): Map<String, Knowing> {
         val now = android.os.SystemClock.uptimeMillis()
-        val known = HashMap<String, Knowing>()
-        val asking = ArrayList<String>()
-        synchronized(knowings) {
-            for (expression in expressions.distinct()) {
-                val kept = knowings[knowingKey(everywhere, target, expression)]?.takeIf { now - it.first < KNOWING_MS }?.second
-                if (kept != null) known[expression] = kept else asking += expression
-            }
-        }
+        val known = HashMap(searched(expressions))
+        val asking = expressions.distinct().filter { it !in known }
         if (asking.isEmpty()) return known
-        val notes = if (everywhere) notesAnywhere(asking) else notesOf(target!!, asking)
+        val notes = notesWithField(asking)
         val mature = matureOf(notes.values.flatten())
         synchronized(knowings) {
             for (expression in asking) {
@@ -312,45 +324,27 @@ class AnkiBridge(private val context: Context) {
                     ids.any { it in mature } -> Knowing.MATURE
                     else -> Knowing.LEARNING
                 }
-                knowings[knowingKey(everywhere, target, expression)] = now to found
+                knowings[expression] = now to found
                 known[expression] = found
             }
         }
         return known
     }
 
-    /** The notes of [target]'s note type whose first field is each of [words], as AnkiDroid's duplicate check finds them. */
-    private fun notesOf(target: AnkiTarget, words: List<String>): Map<String, List<Long>> {
-        val out = HashMap<String, List<Long>>()
-        for (chunk in words.chunked(KNOWING_BATCH)) {
-            val found = api.findDuplicateNotes(target.modelId, chunk) ?: continue
-            for (i in 0 until found.size()) {
-                val word = chunk.getOrNull(found.keyAt(i)) ?: continue
-                out[word] = found.valueAt(i).mapNotNull { it?.id }
-            }
-        }
-        return out
+    /** Whether a note of any note type has [word] as its first field: a card of it that is not one of LFG's kind. */
+    fun hasCard(word: String): Boolean {
+        val projection = arrayOf(FlashCardsContract.Note._ID, FlashCardsContract.Note.FLDS)
+        return context.contentResolver.query(FlashCardsContract.Note.CONTENT_URI_V2, projection, AnkiWords.byChecksum(listOf(word)), null, null)?.use { cursor ->
+            // A checksum can be shared: the field itself must be the word.
+            generateSequence { if (cursor.moveToNext()) cursor.getString(1).orEmpty() else null }.any { AnkiWords.firstField(it) == word }
+        } == true
     }
 
-    /**
-     * The notes of any note type holding each of [words]: first by their first
-     * field's checksum, which Anki indexes; then, for the words that found none,
-     * in any field, with one search over every note ([AnkiWords.anyField]).
-     */
-    private fun notesAnywhere(words: List<String>): Map<String, MutableSet<Long>> {
+    /** The notes of any note type holding each of [words] in any field, with one search over every note ([AnkiWords.anyField]). */
+    private fun notesWithField(words: List<String>): Map<String, MutableSet<Long>> {
         val out = HashMap<String, MutableSet<Long>>()
         val projection = arrayOf(FlashCardsContract.Note._ID, FlashCardsContract.Note.FLDS)
         for (chunk in words.chunked(KNOWING_BATCH)) {
-            val byKey = chunk.associateBy { it.lowercase() }
-            context.contentResolver.query(FlashCardsContract.Note.CONTENT_URI_V2, projection, AnkiWords.byChecksum(chunk), null, null)?.use { cursor ->
-                while (cursor.moveToNext()) {
-                    // A checksum can be shared: the field itself must be the word.
-                    val word = cursor.getString(1)?.let { byKey[AnkiWords.firstField(it).lowercase()] }
-                    if (word != null) out.getOrPut(word) { HashSet() } += cursor.getLong(0)
-                }
-            }
-        }
-        for (chunk in words.filter { it !in out }.chunked(KNOWING_BATCH)) {
             val byKey = chunk.associateBy { it.lowercase() }
             // Null when nothing matches, as AnkiDroid answers a search that finds no note. An AnkiDroid that cannot
             // take the search leaves these words to their first fields alone.
@@ -387,9 +381,9 @@ class AnkiBridge(private val context: Context) {
     fun addNote(target: AnkiTarget, fields: Array<String>, tags: Set<String>): Long? =
         api.addNote(target.modelId, target.deckId, fields, tags)?.also {
             // Which field holds the word depends on the note type: every field's text is forgotten, which is the word's among them.
-            val words = fields.mapTo(HashSet()) { AnkiWords.plain(it) }
-            synchronized(knowings) { knowings.keys.removeAll { it.substringAfter('\u0000') in words } }
-            _added.value++
+            val texts = fields.mapTo(HashSet()) { AnkiWords.plain(it) }
+            synchronized(knowings) { knowings.keys.removeAll(texts) }
+            words.add(target.modelId, AnkiWords.plain(fields.first()))
         }
 
     companion object {
