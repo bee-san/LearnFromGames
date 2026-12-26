@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,10 +25,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.beesan.lfg.App
 import io.github.beesan.lfg.Prefs
@@ -85,7 +88,7 @@ private val SAMPLE = Entry(
     ),
 )
 
-/** An entry that is only looked at: touches go to the page under it, and a screen reader passes it by. */
+/** An entry that is only looked at: touches go to the page under it, and a screen reader hears what the look is instead. */
 private class EntryPreview(context: Context) : FrameLayout(context) {
     // With a handler for its links, the page is the list the popup shows, with its buttons; nothing reaches the handler.
     val entry = EntryWebView(context, { _, _ -> null }) { _, _ -> }.apply { settings.textZoom = 112 }
@@ -114,32 +117,38 @@ internal fun EntryLookPicker(prefs: Prefs, onPick: (String) -> Unit) {
     var reached by remember { mutableStateOf<String?>(null) }
     val shown = reached ?: prefs.entryLook
     val style = EntryStyle.of(shown, prefs.colours, Lfg.palette, strong = context.highContrast())
-    // On a handheld's small screen the entry and all the looks fit together.
-    val height = minOf(230, LocalConfiguration.current.screenHeightDp * 36 / 100).dp
+    // Half of what can be seen of the page, so that the entry and all the names fit on a handheld's small screen too.
+    val density = LocalDensity.current
+    val seen = LocalPageScroll.current?.viewportSize ?: 0
+    val height = with(density) { (seen / 2).toDp() }.coerceIn(120.dp, 230.dp)
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val margin = with(density) { 12.dp.toPx() }
+    // The entry comes into sight with the names; where they do not fit together (large text), as much of it as there is room for.
+    fun show() = scope.launch {
+        val bottom = size.height + margin
+        inSight.bringIntoView(Rect(0f, (bottom - seen).coerceAtLeast(-margin), size.width.toFloat(), bottom))
+    }
     val shape = RoundedCornerShape(style.look.corner.dp)
-    Column(Modifier.fillMaxWidth().bringIntoViewRequester(inSight), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(inSight).onSizeChanged { size = it }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         AndroidView(
             factory = { EntryPreview(it) },
             update = { it.show(style) },
             onRelease = { it.entry.destroy() },
-            modifier = Modifier.fillMaxWidth().height(height).clip(shape).border(1.dp, Lfg.BorderStrong, shape),
-        )
-        Text(
-            if (EntryLook.named(shown) == null) "${style.look.label}, in the app's colours" else style.look.about,
-            color = Lfg.Dim, fontSize = 13.sp, lineHeight = 18.sp,
+            modifier = Modifier.fillMaxWidth().height(height).clip(shape).border(1.dp, Lfg.BorderStrong, shape)
+                .semantics { contentDescription = "${style.look.label}: ${style.look.about}" },
         )
         Segmented(
             listOf(EntryLook.MATCH to "Match colours") + EntryLook.entries.map { it.id to it.label },
             current = EntryLook.named(prefs.entryLook)?.id ?: EntryLook.MATCH,
             onFocus = { value ->
                 reached = value
-                // The entry above stays in sight, not only the name the pad is on.
-                if (value != null) scope.launch { inSight.bringIntoView() }
+                if (value != null) show()
             },
         ) { value ->
             // Touched after the pad was used, the pad's place is no longer what is looked at.
             reached = null
             onPick(value)
+            show()
         }
     }
 }

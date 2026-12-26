@@ -35,6 +35,6 @@ body{padding:12px 16px 16px}
 .lfg-senses>li[data-picked]::marker,.lfg-senses>li[data-picked] .lfg-tag{color:var(--text)}
 .lfg-tag{background:none;color:var(--dim);border-radius:0;padding:0;margin-right:.6em;font-size:.75em;font-weight:500}
 @media (min-width:400px){
-.lfg-dict{display:grid;grid-template-columns:7.5em minmax(0,1fr);column-gap:1.2em;align-items:start}
+.lfg-dict{display:grid;grid-template-columns:6.5em minmax(0,1fr);column-gap:1em;align-items:start}
 .lfg-senses{margin:0}
 }

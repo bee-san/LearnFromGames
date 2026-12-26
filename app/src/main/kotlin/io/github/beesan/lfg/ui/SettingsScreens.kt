@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -24,7 +25,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +58,9 @@ enum class Page {
     CHARACTER_NAMES, VN_SEARCH, MEDIA, APPS, PRACTICE, BOX_DRAW, WHEEL, WHEEL_EDIT, SEARCH, LANGUAGE, PROFILES,
 }
 
+/** The scrolling of the [Page] this is on, which says how much of the page can be seen at once. */
+internal val LocalPageScroll = compositionLocalOf<ScrollState?> { null }
+
 @Composable
 internal fun Page(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     val scroll = rememberScrollState()
@@ -66,8 +72,10 @@ internal fun Page(title: String, onBack: () -> Unit, actions: @Composable () -> 
         HorizontalDivider(color = Lfg.Border)
         Column(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll).firstFocus().padding(top = 16.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp), content = content,
-        )
+            verticalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            CompositionLocalProvider(LocalPageScroll provides scroll) { content() }
+        }
     }
 }
 
