@@ -105,6 +105,10 @@ class EntryWebView(
         settings.blockNetworkLoads = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
+        // Used with a controller, Android offers each window the focus as it opens. A WebView then focuses its
+        // page's first link, focusable or not: a white box round the word's first kanji. The pad's places are
+        // the page's own marks (lfgAt), never Android's focus.
+        settings.setNeedInitialFocus(false)
         isFocusable = false
         isFocusableInTouchMode = false
         isVerticalScrollBarEnabled = false
