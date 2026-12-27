@@ -12,8 +12,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Where to send, and whether to. */
-data class MichiLink(val address: String = "", val on: Boolean = false) {
+/** Where to send, whether to, and whether the [text] of lines goes too. */
+data class MichiLink(val address: String = "", val on: Boolean = false, val text: Boolean = false) {
     val ready: Boolean get() = address.isNotEmpty()
 }
 
@@ -40,8 +40,9 @@ interface MichiMemory {
 
 /**
  * Sends Michi (a study tracker the person hosts) what the stats are made of: when each line of Japanese was read, in
- * which game and how many characters it has, and when each card was made. Never a line's text: Michi takes the number
- * in its place.
+ * which game and how many characters it has, and when each card was made. A line's text goes only with [MichiLink.text],
+ * for Michi to count its words. The number of characters goes with it all the same, so reading adds up as it did. Michi
+ * knows a line by its ID and counts it once, also when it comes again with its text.
  *
  * Rows, not the database file. The file holds all that was ever read, looked up, asked and translated, would go whole
  * each time, and may have 50 MB at most. What a file can do and rows cannot is take away a line that was deleted: LFG
@@ -127,10 +128,13 @@ class MichiSync(
         private suspend fun lines(now: Long): Result? {
             var after = 0L
             while (true) {
-                val page = dao.lines(after, now / 1000.0, own, appsCount(), MOST_ROWS)
+                val page = dao.lines(after, now / 1000.0, own, appsCount(), link.text, MOST_ROWS)
                 for (line in page) {
-                    val json = if (line.counts) MichiRows.line(line.id, line.gameId, line.timestamp, ReadingStats.characters(line.text)) else MichiRows.noLine(line.id, line.gameId, line.timestamp)
-                    add(Row(json.toString(), "game_lines ${line.id}:", "line:${line.id}", if (line.counts) "${line.modified}" else null))?.let { return it }
+                    val json =
+                        if (line.counts) MichiRows.line(line.id, line.gameId, line.timestamp, ReadingStats.characters(line.text), line.text.takeIf { link.text })
+                        else MichiRows.noLine(line.id, line.gameId, line.timestamp)
+                    val mark = if (link.text) "${line.modified}${MichiDao.WITH_TEXT}" else "${line.modified}"
+                    add(Row(json.toString(), "game_lines ${line.id}:", "line:${line.id}", mark.takeIf { line.counts }))?.let { return it }
                 }
                 after = page.lastOrNull()?.place ?: return null
             }
@@ -159,7 +163,7 @@ class MichiSync(
         /** Sends the rows gathered, and notes them. */
         private suspend fun flush(): Result? {
             if (rows.isEmpty()) return null
-            // Switched off, or given another address, since it began.
+            // Switched off, the text alone too, or given another address, since it began.
             if (changed()) return Result.STOPPED
             if (!asked && busy()) return Result.LATER
             calls++
@@ -180,7 +184,7 @@ class MichiSync(
 
         private fun moved() = memory.link.address != link.address
 
-        private fun changed() = moved() || !memory.link.on
+        private fun changed() = moved() || !memory.link.on || (link.text && !memory.link.text)
 
         private fun trouble(said: MichiAnswer.Trouble): Result {
             if (changed()) return Result.STOPPED
@@ -205,12 +209,14 @@ object MichiRows {
         put("title", title)
     }
 
-    fun line(id: String, gameId: String, timestamp: Double, chars: Int): JsonObject = buildJsonObject {
+    /** [text] is null when it is not to be sent. */
+    fun line(id: String, gameId: String, timestamp: Double, chars: Int, text: String?): JsonObject = buildJsonObject {
         put("table", "game_lines")
         put("id", id)
         put("game_id", gameId)
         put("timestamp", timestamp)
         put("chars", chars)
+        text?.let { put("line_text", it) }
         put("language", "ja")
     }
 
