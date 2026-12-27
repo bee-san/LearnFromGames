@@ -65,6 +65,7 @@ On 2026-11-22 the Thor was running a build of a local branch with 49 commits tha
 - Never read `shared_prefs/secrets.xml`. A test that needs an OpenRouter key types a made-up one into the app (`input text`) and deletes it in Settings › Translation afterwards.
 - No internet for a test: `adb shell cmd connectivity airplane-mode enable`, and `disable` after.
 - A new dependency needs one build without `--offline` before `--offline` works again.
+- **A bug seen with a controller may need Android out of touch mode**, which the emulator starts in. On Android 13 a game cannot leave it for the other windows, only an app of Android's own can: use the pad's D-pad in Android's Settings (as in a handheld's launcher), start the game with `am start`, touch nothing, and see that `dumpsys window` says `mInTouchMode=false`. Outside it a WebView focuses its page's first link as its window opens, `isFocusable = false` or not, which put a white box round the word on the first lookup and drew the entry tiny when it came back; `setNeedInitialFocus(false)` in `EntryWebView` stops that.
 
 ## Reading
 
