@@ -113,7 +113,7 @@ Set daily goals for time, characters and cards. Two home screen widgets show tod
 
 Michi is a study tracker you run yourself. In Settings › Michi, enter its address, press **Save**, and turn on **Send reading to Michi**. It is off until you do. **Test connection** says whether Michi answers and what it already has from LFG.
 
-LFG sends your whole history the first time, then what is new: about ten minutes after you stop reading, and twice a day. When Michi can't be reached, it tries again later with longer and longer pauses. **Send now** doesn't wait.
+LFG sends your whole history the first time, then what is new: every half hour while you read, about ten minutes after you stop, and twice a day for anything left. With nothing new, it sends nothing. Without a network, or on a low battery, it waits. When Michi can't be reached, it tries again later with longer and longer pauses. **Send now** doesn't wait.
 
 | | Sent | Never sent |
 |---|---|---|
