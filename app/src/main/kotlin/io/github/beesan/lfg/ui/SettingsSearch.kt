@@ -123,7 +123,7 @@ object SettingsIndex {
             setting("Deck", "Pick which AnkiDroid deck cards go to", "flashcards deck custom")
             setting("Field mapping", "Choose which field each part of a card goes into", "map fields custom expression sentence picture audio glossary")
             setting("One dictionary in a field", "A field that holds one dictionary's entry alone", "single glossary dictionary field main definition")
-            setting("Find automatically", "Looks for a Kiku, Lapis or Senren note type and the deck with most of its notes", "find again detect search refresh")
+            setting("Find automatically", "Looks for a Kiku, Lapis or Senren note type and its deck", "find again detect search refresh")
             setting("Highlight known words", "Marks words in the game's text by their Anki card or your list", "known words highlight mark colour color overlay")
             setting("Check all AnkiDroid decks", "Known words checks any deck or note type", "look in all of anki known words mature learning colour every all decks note types")
             setting("Your known words", "Words you know, pasted in, show as known with or without AnkiDroid", "known words list paste import vocabulary mature")
@@ -160,11 +160,11 @@ object SettingsIndex {
             setting("Wheel size", "Scales the whole wheel bigger or smaller", "scale big small")
             setting("Dim the game", "How dark the game is behind the wheel", "darken background")
         },
-        page(Page.RECOGNITION, "Text recognition", "ScreenAI, which reads the screen", "ocr reader") {
-            setting("ScreenAI", "Reads the text on screen. Downloaded here.", "ocr download google")
+        page(Page.RECOGNITION, "Text recognition", "Reads the text on screen", "ocr reader") {
+            setting("ScreenAI", "The text reader. Downloaded here.", "ocr download google")
             setting("Leave out menus and labels", "They stay tappable, but out of Lines, stats and recaps", "ocr interface hud filter hide")
-            setting("Faster reading", "On Android 13, reads from screen capture, so new lines come sooner", "speed quick slow lag delay latency screen capture recording ocr")
-            setting("Read unclear text twice", "Text the two readers don't agree on is read again, for fewer mistakes", "ocr accuracy wrong misread vote vocr")
+            setting("Faster reading", "New lines come sooner, but it may slow the game down", "speed quick slow lag delay latency screen capture recording ocr")
+            setting("Read unclear text twice", "Fewer mistakes, but some lines take a little longer", "ocr accuracy wrong misread vote vocr")
             setting("Leave out scenery", "Signs and shapes in the picture aren't read", "ocr background noise junk filter vocr")
             setting("Show furigana", "Readings over kanji in games", "furigana ruby reading kanji overlay")
         },
@@ -187,8 +187,8 @@ object SettingsIndex {
         },
         page(Page.CHARACTER_NAMES, "Character names", "A visual novel's cast from VNDB, for character lookups in that game", "vn people") {
             setting("Your games", "Choose the visual novel you're reading by hand", "vn manual link search choose pick add vndb")
-            setting("Find visual novels automatically", "By Steam ID or title, then asked over the game", "automatic auto link ask by themselves")
-            setting("Names with honorifics", "さん, くん and about 270 more endings look up as one word", "san kun chan sama suffix")
+            setting("Find visual novels automatically", "LFG asks you over the game", "automatic auto link ask by themselves")
+            setting("Names with honorifics", "さん, くん and other endings look up as one word", "san kun chan sama suffix")
             setting("Show spoilers", "On cards, and the whole main cast to Ask", "hide traits descriptions ask characters")
         },
         page(Page.MEDIA, "Sound and pictures", "Sentence audio, spoken lines and animated pictures", "media image screenshot") {
@@ -225,9 +225,9 @@ object SettingsIndex {
             setting("Shizuku", "Keeps reading on, and skips the screen recording question", "adb root sui permission accessibility restricted settings record")
         },
         page(Page.GOALS, "Reading goals", "How much to read, and how many cards to make, each day", "daily goal target streak") {
-            setting("Time per day", "Reading time, as Stats counts it", "minutes hours daily goal")
-            setting("Characters per day", "Characters read, as Stats counts them: no punctuation or spaces", "daily goal")
-            setting("Cards per day", "Cards made, added or waiting for AnkiDroid", "daily goal anki mining")
+            setting("Time per day", "How long to read each day", "minutes hours daily goal")
+            setting("Characters per day", "How many characters to read each day", "daily goal")
+            setting("Cards per day", "How many cards to make each day", "daily goal anki mining")
             setting("Today widget", "The widget's layout: auto, small, wide or large", "home screen launcher size")
         },
     ).flatten()

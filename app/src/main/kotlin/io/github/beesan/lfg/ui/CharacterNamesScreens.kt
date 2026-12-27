@@ -77,9 +77,7 @@ fun GameNamesRow(game: Game, installed: InstalledDictionary?, build: CharacterNa
             vn != null -> {
                 val name = actions.title(vn) ?: vn
                 val how = when (game.vndbHow) {
-                    Game.HOW_STEAM -> "Linked by Steam"
-                    Game.HOW_TITLE -> "Linked by title, platform and a Japanese release"
-                    Game.HOW_SUGGESTED -> "Linked when you said yes"
+                    Game.HOW_STEAM, Game.HOW_TITLE -> "Linked automatically"
                     else -> "Chosen by you"
                 }
                 Text("$name · VNDB $vn", color = Lfg.Text, fontSize = 14.sp)
@@ -114,7 +112,7 @@ fun GameNamesRow(game: Game, installed: InstalledDictionary?, build: CharacterNa
             game.vndbSuggested.isNotEmpty() -> {
                 val suggested = game.vndbSuggested
                 Text("${actions.title(suggested) ?: suggested} · VNDB $suggested", color = Lfg.Text, fontSize = 14.sp)
-                Text("Only the title matched, so LFG didn't link it automatically. This game may not be a visual novel.", color = Lfg.Dim, fontSize = 13.sp)
+                Text("This game may not be a visual novel.", color = Lfg.Dim, fontSize = 13.sp)
                 Buttons {
                     LfgButton("Use it", { actions.onAccept(game) }, primary = true)
                     LfgButton("Search…", { actions.onSearch(game) })
@@ -194,7 +192,7 @@ fun VnSearchScreen(
         }
     }
     Text(
-        "LFG never changes a visual novel you've chosen. Picking one builds its character dictionary on this device from VNDB.",
+        "LFG never changes a visual novel you've chosen.",
         color = Lfg.Dim, fontSize = 13.sp,
     )
     if (game != null && game.vndb != Game.VNDB_NONE) LfgButton("Not a visual novel", onDecline)
@@ -229,17 +227,17 @@ fun CharacterNamesScreen(
         }
     }
     Group("Visual novels") {
-        Card("Find visual novels automatically", "By Steam ID or title, then asked over the game") {
+        Card("Find visual novels automatically", "LFG asks you over the game") {
             Switch(prefs.namesAuto) { v -> onChange { it.copy(namesAuto = v) } }
         }
-        Card("Names with honorifics", "七瀬さん as one word · bigger dictionary") {
+        Card("Names with honorifics", "七瀬さん as one word · takes more space") {
             Switch(prefs.namesHonorifics) { v -> onChange { it.copy(namesHonorifics = v) } }
         }
         Card("Show spoilers", "On cards, and the whole main cast to Ask") {
             Switch(prefs.namesSpoilers) { v -> onChange { it.copy(namesSpoilers = v) } }
         }
     }
-    Hint("Changes rebuild character names next time you play")
+    Hint("Changes show next time you play")
 }
 
 @Composable

@@ -10,7 +10,7 @@ import java.nio.ByteOrder
 import java.nio.channels.FileChannel
 
 /** A .vjdict file that cannot be read, in words for the Dictionaries screen. */
-class VjdictException(message: String) : IOException(message)
+class VjdictException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
 /**
  * Rubi's own dictionary file (bee-san/Rubi_for_vita, docs/local-dictionaries.md),
@@ -36,14 +36,14 @@ class Vjdict(file: File) : Closeable {
 
     init {
         try {
-            if (size < HEADER || magicVersion(bytes.bytes(0, 8)) == 0) throw damaged("it is not a .vjdict file")
+            if (size < HEADER || magicVersion(bytes.bytes(0, 8)) == 0) throw refused("it is not a .vjdict file")
             version = bytes.u32(8).toInt()
             if (version != magicVersion(bytes.bytes(0, 8))) throw damaged("its header disagrees with itself")
             count = bytes.u32(16)
             dataOffset = bytes.u64(32)
             if (bytes.u32(12) != HEADER || bytes.u32(20) != RECORD) throw damaged("its header is not one Rubi writes")
-            if (bytes.u64(40) != size) throw damaged("it is ${size} bytes, not the ${bytes.u64(40)} its header says; it may be cut short")
-            if (size >= 1L shl 39) throw damaged("it is too large")
+            if (bytes.u64(40) != size) throw damaged("it is ${size} bytes, not the ${bytes.u64(40)} its header says")
+            if (size >= 1L shl 39) throw refused("it is too large")
             if (version == 1) {
                 if (bytes.u64(24) != HEADER || dataOffset != HEADER + count * RECORD || dataOffset > size) throw damaged("its index is out of place")
                 pages = 0
@@ -161,7 +161,7 @@ class Vjdict(file: File) : Closeable {
                 }
             }
         }
-        if (n == 0) throw damaged("it has no entries")
+        if (n == 0) throw refused("it has no entries")
         val postings = n.toLong()
         // In file order, each entry once; an entry's keys may give it different rules, so they are joined.
         packed = packed.copyOf(n)
@@ -382,6 +382,10 @@ class Vjdict(file: File) : Closeable {
             return -1
         }
 
-        private fun damaged(why: String) = VjdictException("This .vjdict file cannot be read: $why.")
+        private fun refused(why: String) = VjdictException("This .vjdict file cannot be read: $why.")
+
+        /** [why] is for the log, as the cause. */
+        private fun damaged(why: String) =
+            VjdictException("This .vjdict file cannot be read. It is damaged or cut short: get it again, then add it.", IOException(why))
     }
 }

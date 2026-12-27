@@ -86,7 +86,7 @@ fun GamesScreen(
                     LfgButton("Rename", { onUpdate(game.copy(title = title.trim())) }, enabled = title.trim().isNotEmpty() && title.trim() != game.title)
                 }
                 Text(
-                    if (game.detected.isEmpty()) game.packageName else "In ${apps[game.packageName] ?: game.packageName}" + (if (game.namedBy.isEmpty()) "" else " · via ${game.namedBy}"),
+                    if (game.detected.isEmpty()) game.packageName else "In ${apps[game.packageName] ?: game.packageName}",
                     color = Lfg.Dim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }

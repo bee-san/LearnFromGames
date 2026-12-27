@@ -374,7 +374,7 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
                 !p.aiReady -> "Recaps use the model in Settings › Translation, with your OpenRouter key." to Tone.DIM
                 game == null -> "Nothing has been read in this game yet." to Tone.DIM
                 chosen == null -> "Which recap? The current scene, the last session, or the story so far. " +
-                    "Each uses only what you've read, so nothing ahead is spoiled." to Tone.DIM
+                    "No spoilers past what you've read." to Tone.DIM
                 else -> recapSays(answer)
             }
             val usable = p.aiReady && game != null

@@ -53,7 +53,7 @@ object GuideFormat {
     private fun parse(text: String): JsonElement = try {
         json.parseToJsonElement(text)
     } catch (_: Exception) {
-        throw GuideException("The guide's file isn't JSON.")
+        throw GuideException("The guide's file is damaged.")
     }
 
     private fun JsonElement?.string(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content

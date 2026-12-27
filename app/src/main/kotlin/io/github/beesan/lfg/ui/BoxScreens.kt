@@ -136,7 +136,7 @@ fun GameBoxes(
         }
         BoxTile(
             game, io.github.beesan.lfg.overlay.PickFor.CHOICE, choice, shown,
-            if (choice != null) "Route guide choices · watched alongside Box 1" else "Not drawn · where route choices show",
+            if (choice != null) "Route guide choices" else "Not drawn · where route choices show",
             onDraw, onRemove,
         )
         Buttons { LfgButton("Add box…", { onDraw(game, others.size + 2) }) }

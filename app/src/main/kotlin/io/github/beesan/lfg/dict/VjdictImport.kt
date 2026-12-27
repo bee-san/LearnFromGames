@@ -156,7 +156,7 @@ object VjdictImport {
 
     private fun indexJson(dict: Vjdict, title: String, revision: String, attribution: String?): ByteArray {
         val description = buildString {
-            append("Converted on this device from a Rubi .vjdict file (format ${dict.version}).")
+            append("From a Rubi .vjdict file.")
             if (dict.frequencyList.isNotEmpty()) append(" Frequency ranks: ${plain(dict.frequencyList)}.")
         }
         val json = JsonBytes().raw("{\"title\":").string(title).raw(",\"format\":3,\"revision\":").string(revision)

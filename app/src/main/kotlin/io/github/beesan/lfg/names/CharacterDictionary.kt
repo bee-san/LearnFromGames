@@ -312,7 +312,7 @@ object CharacterDictionary {
 
     internal fun index(vnId: String, gameTitle: String, title: String, revision: String): ByteArray {
         val description = (if (gameTitle.isEmpty()) "Character names dictionary" else "Character names from $gameTitle") +
-            " ($vnId on VNDB), built on this device from VNDB's data by a port of bee-san's Japanese Character Name Dictionary builder."
+            " ($vnId on VNDB)."
         val json = JsonBytes().raw("{\"title\":").string(title).raw(",\"revision\":").string(revision).raw(",\"format\":3")
             .raw(",\"author\":").string(AUTHOR)
             .raw(",\"attribution\":").string(ATTRIBUTION)

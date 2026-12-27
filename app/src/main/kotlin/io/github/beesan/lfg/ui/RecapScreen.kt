@@ -89,7 +89,7 @@ fun RecapScreen(
             if (game == null) Text("Nothing has been read yet. Play a game, then come back for its recap.", color = Lfg.Dim, fontSize = 15.sp)
             else {
                 Text(game.title, color = Lfg.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text("Based only on what you've read so far, so nothing ahead is spoiled.", color = Lfg.Dim, fontSize = 14.sp)
+                Text("No spoilers past what you've read.", color = Lfg.Dim, fontSize = 14.sp)
             }
             if (!hasKey) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -141,9 +141,8 @@ fun RecapScreen(
                     }
                 }
 
-                val lineCountText = if (state.lineCount == 1) "1 line" else "%,d lines".format(state.lineCount)
                 Text(
-                    "Written by ${state.model} from $lineCountText, ${time.format(Date(state.writtenAt))}",
+                    "Written by ${state.model}, ${time.format(Date(state.writtenAt))}",
                     color = Lfg.Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp),
                 )
             } else if (!state.currentRecap.isNullOrBlank()) {

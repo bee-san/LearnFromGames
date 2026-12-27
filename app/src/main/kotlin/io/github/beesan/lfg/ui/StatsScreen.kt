@@ -64,17 +64,17 @@ private fun goalTime(minutes: Int) = when {
 @Composable
 fun GoalsScreen(prefs: Prefs, onChange: ((Prefs) -> Prefs) -> Unit, onBack: () -> Unit) = Page("Reading goals", onBack) {
     Group("Each day") {
-        Card("Time per day", "As Stats counts it") {
+        Card("Time per day") {
             Stepper(if (prefs.goalMinutes == 0) "Off" else goalTime(prefs.goalMinutes), prefs.goalMinutes, ReadingGoals.MINUTE_STEPS) { v ->
                 onChange { it.copy(goalMinutes = v) }
             }
         }
-        Card("Characters per day", "No punctuation or spaces") {
+        Card("Characters per day") {
             Stepper(if (prefs.goalChars == 0) "Off" else "%,d".format(prefs.goalChars), prefs.goalChars, ReadingGoals.CHAR_STEPS) { v ->
                 onChange { it.copy(goalChars = v) }
             }
         }
-        Card("Cards per day", "Made, added or waiting") {
+        Card("Cards per day") {
             Stepper(if (prefs.goalCards == 0) "Off" else "${prefs.goalCards}", prefs.goalCards, ReadingGoals.CARD_STEPS) { v ->
                 onChange { it.copy(goalCards = v) }
             }

@@ -369,6 +369,7 @@ class DictionaryRepository(
         val found = try {
             withContext(Dispatchers.IO) { VjdictImport.find(file, name, context.cacheDir) }
         } catch (e: Exception) {
+            android.util.Log.w(TAG, "a picked dictionary could not be read", e)
             return e.message ?: "Couldn't read the file."
         } ?: return addFromZip(file)
         val zip = File(context.cacheDir, "vjdict-${System.currentTimeMillis()}.zip")
@@ -381,6 +382,7 @@ class DictionaryRepository(
             status("Importing…")
             addFromZip(zip)
         } catch (e: Exception) {
+            android.util.Log.w(TAG, "a picked dictionary could not be converted", e)
             e.message ?: "Couldn't convert the dictionary."
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
