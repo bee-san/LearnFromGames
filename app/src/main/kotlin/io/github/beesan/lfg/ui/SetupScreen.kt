@@ -227,7 +227,7 @@ private fun ReadingStep(setup: SetupState, actions: SetupActions) {
         if (onAlready) LfgButton("Next", actions.onNext, primary = true, modifier = Modifier.firstFocus())
         return
     }
-    Question("Let LFG read your screen", "LFG needs this to see the words in your games. Everything stays on your device unless you ask for a translation.") {
+    Question("Let LFG read your screen", "LFG needs this to see the words in your games. Everything stays on your device unless you choose to send it.") {
         LfgButton("Turn on", actions.onTurnOn, primary = true, modifier = Modifier.firstFocus())
         if (setup.shizukuReady) LfgButton("Use Shizuku", actions.onShizuku)
     }

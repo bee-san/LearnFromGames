@@ -12,9 +12,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Settings › Michi: where to send, whether to, and how it went. The address is the device's own and not a profile's. It
- * is kept with the keys, so no backup holds it: a backup someone else made can never have this device send them what is
- * read on it. Nothing here is ever logged.
+ * Settings › Michi: where to send, whether to, with the text of lines or without, and how it went. The address is the
+ * device's own and not a profile's. It is kept with the keys, so no backup holds it: a backup someone else made can
+ * never have this device send them what is read on it. Nothing here is ever logged.
  */
 class Michi(private val app: App) : MichiMemory {
     private val secrets = app.getSharedPreferences(SECRETS, Context.MODE_PRIVATE)
@@ -143,8 +143,14 @@ class Michi(private val app: App) : MichiMemory {
         set(link.copy(on = on && link.ready))
     }
 
+    /** Whether the text of lines goes too. On, the lines Michi has without theirs go once more. */
+    fun switchText(on: Boolean) {
+        status = status.copy(trouble = "", again = false)
+        set(link.copy(text = on && link.ready))
+    }
+
     private fun set(next: MichiLink) {
-        secrets.edit().putString(ADDRESS, next.address).putBoolean(ON, next.on).apply()
+        secrets.edit().putString(ADDRESS, next.address).putBoolean(ON, next.on).putBoolean(TEXT, next.text).apply()
         _links.value = next
         _tested.value = null
         MichiWorker.schedule(app, next.on)
@@ -159,6 +165,7 @@ class Michi(private val app: App) : MichiMemory {
         /** The key v0.1.28 asked for. */
         private const val OLD_KEY = "michiKey"
         private const val ON = "michiOn"
+        private const val TEXT = "michiText"
         private const val SENT_TO = "michiSentTo"
 
         /** Long before the device started. */
@@ -171,7 +178,7 @@ class Michi(private val app: App) : MichiMemory {
         private const val READING_MS = 2 * 60_000L
 
         /**
-         * The address and the switch as they were left. v0.1.28 kept a key with them: that is forgotten, and with it
+         * The address and the switches as they were left. v0.1.28 kept a key with them: that is forgotten, and with it
          * what went wrong last, which may be about the key and would keep sending stopped.
          */
         internal fun linkIn(secrets: SharedPreferences, store: SharedPreferences): MichiLink {
@@ -179,7 +186,7 @@ class Michi(private val app: App) : MichiMemory {
                 store.edit().remove("trouble").remove("again").apply()
                 secrets.edit().remove(OLD_KEY).apply()
             }
-            return MichiLink(secrets.getString(ADDRESS, "").orEmpty(), secrets.getBoolean(ON, false))
+            return MichiLink(secrets.getString(ADDRESS, "").orEmpty(), secrets.getBoolean(ON, false), secrets.getBoolean(TEXT, false))
         }
 
         /** The database was replaced by a backup's, whose notes of what was sent say nothing of this device's Michi. Written before it returns: LFG ends straight after. */
