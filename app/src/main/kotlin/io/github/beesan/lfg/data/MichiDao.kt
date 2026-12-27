@@ -16,7 +16,7 @@ import androidx.room.Query
 data class MichiSent(
     /** `line:<id>`, `card:<id>@<created_at>` or `game:<id>`. */
     @PrimaryKey val id: String,
-    /** A line's `last_modified`, a game's title; a card has only one version. */
+    /** A line's `last_modified`, with [MichiDao.WITH_TEXT] behind it if its text went too; a game's title; a card has only one version. */
     val mark: String,
 )
 
@@ -42,9 +42,12 @@ data class MichiGame(val id: String, val title: String)
  */
 @Dao
 interface MichiDao {
-    /** Lines new or changed, in the order they were kept, from the one after [after]. Those from the future wait until the clock is right. */
+    /**
+     * Lines new or changed, in the order they were kept, from the one after [after]. Those from the future wait until the
+     * clock is right. With [text], also those that went without theirs; without it, none for having gone with theirs.
+     */
     @Query(LINES)
-    suspend fun lines(after: Long, now: Double, own: String, apps: Boolean, limit: Int): List<MichiLine>
+    suspend fun lines(after: Long, now: Double, own: String, apps: Boolean, text: Boolean, limit: Int): List<MichiLine>
 
     @Query(CARDS)
     suspend fun cards(after: Long, now: Long, limit: Int): List<MichiCard>
@@ -65,6 +68,8 @@ interface MichiDao {
 
     /** Named so that MichiSyncTest runs these very queries. */
     companion object {
+        const val WITH_TEXT = "+text"
+
         private const val JAPANESE = "(LOWER(COALESCE(l.language, '')) IN ('', 'ja') OR LOWER(l.language) LIKE 'ja-%')"
 
         /**
@@ -74,12 +79,14 @@ interface MichiDao {
         private const val LINE_COUNTS =
             "(l.interface_text = 0 AND l.source != 'practice' AND $JAPANESE AND COALESCE(g.package, '') != :own AND (:apps OR COALESCE(g.app, 0) = 0))"
 
+        private const val SENT_AS_IS = "CAST(l.last_modified AS TEXT)"
+
         const val LINES =
             "SELECT l.rowid AS place, l.id AS id, l.game_id AS gameId, l.line_text AS text, l.timestamp AS timestamp, " +
                 "l.last_modified AS modified, $LINE_COUNTS AS counts " +
                 "FROM game_lines l LEFT JOIN games g ON g.id = l.game_id LEFT JOIN michi_sent s ON s.id = 'line:' || l.id " +
                 "WHERE l.rowid > :after AND l.timestamp <= :now " +
-                "AND CASE WHEN $LINE_COUNTS THEN s.mark IS NOT CAST(l.last_modified AS TEXT) ELSE s.id IS NOT NULL END " +
+                "AND CASE WHEN $LINE_COUNTS THEN s.mark IS NOT $SENT_AS_IS || '$WITH_TEXT' AND (:text OR s.mark IS NOT $SENT_AS_IS) ELSE s.id IS NOT NULL END " +
                 "ORDER BY l.rowid LIMIT :limit"
 
         /** As the stats count cards: made, or waiting for AnkiDroid. A card given another line was made before. */

@@ -16,6 +16,7 @@ import io.github.beesan.lfg.michi.MichiMemory
 import io.github.beesan.lfg.michi.MichiStatus
 import io.github.beesan.lfg.michi.MichiSync
 import io.github.beesan.lfg.ui.michiStatus
+import io.github.beesan.lfg.ui.michiTextDetail
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -116,6 +117,153 @@ class MichiSyncTest {
         db.card(1, "a", "added")
         run()
         for (secret in listOf("ひみつ", "言葉", "TERM", "READING", "PAYLOAD", "frame.webp", "PACKAGE")) assertFalse(secret, secret in sent.single())
+    }
+
+    /** The text of each line sent since last asked, by its ID; null for a line without. */
+    private fun texts(): Map<String?, String?> =
+        sent.flatMap(::rows).filter { it.of("table") == "game_lines" }.associate { it.of("id") to it.of("line_text") }.also { sent.clear() }
+
+    private fun text(on: Boolean) {
+        memory.link = memory.link.copy(text = on)
+    }
+
+    @Test
+    fun `the text is off until it is switched on`() {
+        assertFalse(MichiLink("https://michi.example.com", on = true).text)
+        db.game("g", "One")
+        db.line("a", "g", "ひみつの言葉")
+        run()
+        assertFalse("line_text" in sent.single())
+        assertEquals(mapOf<String?, String?>("a" to null), texts())
+    }
+
+    @Test
+    fun `switched on, the text goes with the same count of characters`() {
+        db.game("g", "One")
+        db.line("a", "g", "「はい、\n\"行こう\"！」")
+        db.line("menu", "g", "はじめから", menu = true)
+        db.line("korean", "g", "네", language = "ko")
+        db.line("practice", "g", "れんしゅう", source = "practice")
+        db.card(1, "a", "added")
+        text(on = true)
+        run()
+        val body = sent.single()
+        assertEquals("5", rows(body).first { it.of("table") == "game_lines" }.of("chars"))
+        // Nothing more than the text of lines that count.
+        for (secret in listOf("はじめから", "네", "れんしゅう", "TERM", "READING", "PAYLOAD", "frame.webp", "PACKAGE")) assertFalse(secret, secret in body)
+        assertEquals(mapOf<String?, String?>("a" to "「はい、\n\"行こう\"！」"), texts())
+        run()
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun `lines sent before go once more with their text, as the same lines`() {
+        db.game("g", "One")
+        db.line("a", "g", "はい")
+        db.line("b", "g", "いいえ")
+        db.card(1, "a", "added")
+        run()
+        val first = rows(sent.single()).filter { it.of("table") == "game_lines" }
+        sent.clear()
+        text(on = true)
+        run()
+        val again = rows(sent.single())
+        // Neither the game nor the card, and each line as it was but for the text: Michi tells it by its ID.
+        assertEquals(first, again.map { JsonObject(it - "line_text") })
+        assertEquals(mapOf<String?, String?>("a" to "はい", "b" to "いいえ"), texts())
+        run()
+        assertTrue(sent.isEmpty())
+        // One that changed goes again, as it did without its text.
+        db.run("UPDATE game_lines SET line_text = 'うん', last_modified = last_modified + 1 WHERE id = 'b'")
+        run()
+        assertEquals(mapOf<String?, String?>("b" to "うん"), texts())
+    }
+
+    @Test
+    fun `switched off again, no more text goes, and nothing twice`() {
+        db.game("g", "One")
+        db.line("a", "g", "はい")
+        text(on = true)
+        run()
+        assertEquals(mapOf<String?, String?>("a" to "はい"), texts())
+        text(on = false)
+        run()
+        assertTrue(sent.isEmpty())
+        db.line("b", "g", "いいえ")
+        run()
+        assertEquals(mapOf<String?, String?>("b" to null), texts())
+        db.run("UPDATE game_lines SET line_text = 'うん', last_modified = last_modified + 1 WHERE id = 'a'")
+        run()
+        assertEquals(mapOf<String?, String?>("a" to null), texts())
+        // Everything again is without it too.
+        memory.sentTo = ""
+        run()
+        assertEquals(mapOf<String?, String?>("a" to null, "b" to null), texts())
+        // And on once more, those that went without.
+        db.line("c", "g", "ええ")
+        text(on = true)
+        run()
+        assertEquals(mapOf<String?, String?>("a" to "うん", "b" to "いいえ", "c" to "ええ"), texts())
+    }
+
+    @Test
+    fun `text switched off halfway stops it, and the rest goes without`() {
+        db.game("g", "One")
+        db.lines(4_500, "g")
+        text(on = true)
+        onSend = { text(on = false) }
+        assertEquals(MichiSync.Result.STOPPED, run(asked = true))
+        assertEquals(1, sent.size)
+        val with = texts()
+        assertTrue(with.values.none { it == null })
+        assertEquals(MichiSync.Result.DONE, run())
+        val without = texts()
+        assertTrue(without.values.all { it == null })
+        assertEquals(4_500, with.size + without.size)
+    }
+
+    @Test
+    fun `a text Michi did not get goes again`() {
+        db.game("g", "One")
+        db.line("a", "g", "はい")
+        run()
+        text(on = true)
+        answers += MichiAnswer.Trouble("No answer.", again = true)
+        assertEquals(MichiSync.Result.LATER, run())
+        sent.clear()
+        run()
+        assertEquals(mapOf<String?, String?>("a" to "はい"), texts())
+    }
+
+    @Test
+    fun `a line that no longer counts is taken out without its text`() {
+        db.game("g", "One")
+        db.line("a", "g", "はじめから")
+        text(on = true)
+        run()
+        sent.clear()
+        db.run("UPDATE game_lines SET interface_text = 1 WHERE id = 'a'")
+        run()
+        assertEquals("1", rows(sent.single()).single().of("interface_text"))
+        assertEquals(mapOf<String?, String?>("a" to null), texts())
+    }
+
+    @Test
+    fun `the text needs sending itself to be on`() {
+        db.game("g", "One")
+        db.line("a", "g", "はい")
+        for (link in listOf(MichiLink("https://michi.example.com", on = false, text = true), MichiLink("", on = true, text = true))) {
+            memory.link = link
+            assertEquals(MichiSync.Result.STOPPED, run(asked = true))
+        }
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun `next to the switch is where the text goes`() {
+        val link = MichiLink("https://michi.example.com")
+        for (it in listOf(link, link.copy(on = true, text = true))) assertTrue("What you read on screen then goes to https://michi.example.com" in michiTextDetail(it))
+        assertEquals("Save an address first", michiTextDetail(MichiLink()))
     }
 
     @Test
@@ -406,6 +554,8 @@ class MichiSyncTest {
         // The key is gone, and what was said of it. What was sent stays known, so nothing goes twice.
         assertEquals(mapOf<String, Any?>("openRouterKey" to "or", "michiAddress" to address, "michiOn" to true, "michiSentTo" to address), secrets.values)
         assertEquals(mapOf<String, Any?>("sentAt" to 5L, "leftOut" to ""), store.values)
+        // The text is its own switch: nothing that was on before turns it on.
+        assertFalse(Michi.linkIn(secrets, store).text)
         // Later starts leave what went wrong since alone.
         store.values["trouble"] = "No answer."
         assertEquals(MichiLink(address, on = true), Michi.linkIn(secrets, store))
@@ -414,6 +564,7 @@ class MichiSyncTest {
         assertEquals(MichiLink(address), Michi.linkIn(Kept("michiAddress" to address, "michiKey" to "michi_key", "michiOn" to false), Kept()))
         assertEquals(MichiLink(address), Michi.linkIn(Kept("michiAddress" to address, "michiKey" to "", "michiOn" to false), Kept()))
         assertEquals(MichiLink(), Michi.linkIn(Kept(), Kept()))
+        assertEquals(MichiLink(address, on = true, text = true), Michi.linkIn(Kept("michiAddress" to address, "michiOn" to true, "michiText" to true), Kept()))
     }
 
     @Test
@@ -614,8 +765,8 @@ class MichiSyncTest {
                 "id" to id, "line" to line, "state" to state, "at" to NOW_LINES + 1500,
             ) { it.executeUpdate() }
 
-        override suspend fun lines(after: Long, now: Double, own: String, apps: Boolean, limit: Int) =
-            with(MichiDao.LINES, "after" to after, "now" to now, "own" to own, "apps" to apps, "limit" to limit) {
+        override suspend fun lines(after: Long, now: Double, own: String, apps: Boolean, text: Boolean, limit: Int) =
+            with(MichiDao.LINES, "after" to after, "now" to now, "own" to own, "apps" to apps, "text" to text, "limit" to limit) {
                 it.executeQuery().map { MichiLine(getLong("place"), getString("id"), getString("gameId"), getString("text"), getDouble("timestamp"), getLong("modified"), getBoolean("counts")) }
             }
 

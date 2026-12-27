@@ -37,6 +37,10 @@ internal fun michiStatus(link: MichiLink, status: MichiStatus, sending: Boolean,
     else -> "Last sent ${time(status.sentAt)}" to false
 }
 
+/** What switching on the text of lines means, said next to the switch whether it is on or off. */
+internal fun michiTextDetail(link: MichiLink): String =
+    if (link.ready) "What you read on screen then goes to ${link.address}, past lines too. Michi counts the words in it." else "Save an address first"
+
 /** Sending the reading history to a Michi, the study tracker: where it is, the switch, and what goes. */
 @Composable
 fun MichiScreen(michi: Michi, onBack: () -> Unit) = Page("Michi", onBack) {
@@ -78,6 +82,9 @@ fun MichiScreen(michi: Michi, onBack: () -> Unit) = Page("Michi", onBack) {
         Card("Send reading to Michi", if (link.ready) "When you stop reading, and twice a day" else "Save an address first") {
             OnOff(link.on, enabled = link.ready, label = "Send reading to Michi", onChange = michi::switch)
         }
+        Card("Send the text of lines", michiTextDetail(link)) {
+            OnOff(link.text, enabled = link.ready, label = "Send the text of lines", onChange = michi::switchText)
+        }
         Plain {
             val (said, wrong) = michiStatus(link, status, sending > 0) { SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(it)) }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -91,7 +98,7 @@ fun MichiScreen(michi: Michi, onBack: () -> Unit) = Page("Michi", onBack) {
         }
     }
     Group("What is sent") {
-        Card("Lines", "Time, game and number of characters · never the text")
+        Card("Lines", if (link.text) "Time, game, number of characters and the text" else "Time, game and number of characters · not the text")
         Card("Cards", "Time, line and whether Anki has it · never the word")
         Card("Games and apps", "Titles of those the lines are from")
     }

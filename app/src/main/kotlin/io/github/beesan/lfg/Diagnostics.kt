@@ -73,7 +73,7 @@ object Diagnostics {
                 "translation ${if (prefs.aiReady) "on" else "off"}",
         )
         line("Faster reading", (if (prefs.fasterReading) "on" else "off") + ", pictures " + io.github.beesan.lfg.capture.ScreenPictures.describe())
-        line("Michi", if (app.michi.link.on) "on" else "off")
+        line("Michi", app.michi.link.let { if (!it.on) "off" else if (it.text) "on, with the text of lines" else "on" })
         val usage = app.pictures.usage(app.getDatabasePath("lfg.db"))
         line(
             "Storage",

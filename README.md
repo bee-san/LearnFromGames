@@ -65,7 +65,7 @@ LFG looks at the screen the way you do. Nothing hooks into the game.
 | --- | --- |
 | Cocoon, ES-DE, RetroArch, Eden, Steam | Reading, lookups, your lines |
 
-Draw a box round a game's dialogue and only that is read. Lines leave the device only for AI translation, explanations and recaps, once you add an OpenRouter key; without one, Translate runs on the device. Your stats leave it only if you turn on [Michi](#sending-your-reading-to-michi).
+Draw a box round a game's dialogue and only that is read. Lines leave the device only for AI translation, explanations and recaps, once you add an OpenRouter key, and for your own [Michi](#sending-your-reading-to-michi), if you turn on sending their text; without a key, Translate runs on the device. Your stats leave it only if you turn on Michi.
 
 ## 5. Controls　操作方法
 
@@ -118,9 +118,11 @@ LFG sends your whole history the first time, then what is new: about ten minutes
 
 | | Sent | Never sent |
 |---|---|---|
-| Lines | An ID, the time, the number of characters, the game, and that it is Japanese | The text, its translation, pictures and sound |
+| Lines | An ID, the time, the number of characters, the game, and that it is Japanese. The text only with **Send the text of lines** | Its translation, pictures and sound |
 | Cards | A number, the time, the line, the game, and whether AnkiDroid has it | The word, and what is on the card |
 | Games and apps | An ID and the title | |
+
+**Send the text of lines** is a switch of its own, and off until you turn it on. What you read on screen then goes to the Michi address set there, so that Michi can count your new words by itself. The lines it already has go once more, with their text; Michi knows them by their ID, so no line counts twice. Turn it off and no more text is sent, but the words Michi has counted stay there. Michi keeps the words and how often they came, not the lines, and needs its dictionary for it. If that was installed later, press **Send again**.
 
 Only Japanese lines that Stats counts are sent. Menus, names, the tutorial and other languages stay on the device, and so do other apps when **Apps in reading time** is off.
 
@@ -159,7 +161,7 @@ flowchart LR
     F --> J[Stats]
 ```
 
-Reading and lookup run on the device. The network is used for the first-run downloads (the starter dictionaries from GitHub, jitendex.org's releases and api.jiten.moe; ScreenAI's files from Chromium's package store), for a daily look at each dictionary's publisher for a newer release, and, only when you turn them on, for translation, recaps and Ask (questions about a game, answered with OpenRouter’s web search) through OpenRouter, for game names from Steam's Web API, and for sending your stats to your own Michi.
+Reading and lookup run on the device. The network is used for the first-run downloads (the starter dictionaries from GitHub, jitendex.org's releases and api.jiten.moe; ScreenAI's files from Chromium's package store), for a daily look at each dictionary's publisher for a newer release, and, only when you turn them on, for translation, recaps and Ask (questions about a game, answered with OpenRouter’s web search) through OpenRouter, for game names from Steam's Web API, and for sending your stats, and the text of lines if you want, to your own Michi.
 
 ## Everything it has
 
@@ -172,7 +174,7 @@ Area by area. All of it works on the Android 13 emulator; what has also run on t
 | Dictionaries and lines | Add, order and remove Yomitan dictionaries; Rubi's .vjdict files can be added too. Full entry rendering with pitch accent and frequency. Each dictionary can be marked monolingual, bilingual, names or not on cards: a card's main definition is then the first of each, as Hoshi Reader does, and a name's entry (JMnedict, a game's cast) goes last, apart. A note's field can be given one dictionary, whose entry it then holds alone. Meanings tapped in the entry (or stepped through with L2 and R2) become the card's main definition, with the whole entry in its glossary. Word audio from local-audio-yomichan's `android.db`: a play button, Y in a game, and the card's ExpressionAudio field. Cards from a stored line after the session. Lines has a search: every kept line with what is typed, in the game read last or in all of them. |
 | Sound, then motion | Sentence audio added to a card when the next line appears, trimmed to the voice by Silero VAD. Android's voice for a card without one. Animated WebP of the line appearing. |
 | Stats | Reading time, characters, speed and streak over 7 days, 30 days, 12 months or all time, against the period before, and a bar for each day or month. Daily goals for hours and characters: today against each, the days that met them, a goal streak, and a goal line on the chart. Two home screen widgets: today against the goals as rings (time, characters and, with a cards-a-day goal, cards; at 4 × 4 the week as small rings too), and the last seven days as bars ([picture](docs/widgets.png)). On [Rubi](https://github.com/bee-san/Rubi_for_vita)'s reading-time rule. |
-| Michi | Reading times, characters, cards and game titles sent to a [Michi](#sending-your-reading-to-michi) of your own, if wanted. Never the text. |
+| Michi | Reading times, characters, cards and game titles sent to a [Michi](#sending-your-reading-to-michi) of your own, if wanted. The text of lines only with a second switch. |
 | Languages | Twenty-six, each with its own dictionaries and its Wiktionary dictionary fetched when picked. Inflected words found from their dictionary form by hoshidicts' language packs. Japanese alone has kana repair for pixel fonts, furigana, pitch accent, VNDB's names and VOCR as the change probe. |
 | Set-up and tutorial | One question a screen: language, controller and its LFG button, AnkiDroid, games only or everywhere, an OpenRouter key. A practice screen read as a game, with the real lookup, card and wheel; Settings › Tutorial opens it again. |
 | Reading | ScreenAI, downloaded in the app, reads the screen once the text holds still; VOCR notices the change. Text the two do not agree on can be read twice, and scenery left out (both off at first). Menus and labels stay tappable but out of the second-screen panel, Lines, stats and recaps. Furigana is never taken for text. Every line kept once, also when shown again. A game can be read automatically, on demand, always or never, and paused from the wheel. |
@@ -511,7 +513,7 @@ What LFG asks for, and why:
 - **Microphone** (`RECORD_AUDIO`): Android needs it to record the game's sound for sentence audio. Only used once sentence audio is on; it never hears the microphone.
 - **Install apps** (`REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`): to install LFG's own updates from its GitHub releases, only when you tap to.
 
-Lines leave the device only for AI translation, explanations, recaps and questions, and only once you add an OpenRouter key. Without one, Translate runs on the device. When and how much you read, and the titles, leave it only once you turn on [Michi](#sending-your-reading-to-michi).
+Lines leave the device only for AI translation, explanations, recaps and questions, and only once you add an OpenRouter key. Without one, Translate runs on the device. When and how much you read, and the titles, leave it only once you turn on [Michi](#sending-your-reading-to-michi), and the text of lines goes there only once you turn that on as well.
 
 ## Build
 
