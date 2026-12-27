@@ -30,9 +30,10 @@ import java.io.ByteArrayInputStream
  * where it was reached from. [SENSE] is a sense tapped to pick it for the card, the entry and the sense in one
  * number ([SensePicks.link]); [FIND] a link in a definition to another word, the entry and the word's place among
  * its links ([EntryHtml.links]) in one number the same way. [UPDATE] puts this line on the card the word already has;
- * [KNOWN] puts the word on your list of known words, or takes it off.
+ * [KNOWN] puts the word on your list of known words, or takes it off. [OPENED] and [CLOSED] are a box in a definition
+ * tapped, the entry and the box's place in it ([EntryHtml.boxes]) in one number the same way.
  */
-enum class EntryLink { CARD, AUDIO, KANJI, BACK, SENSE, FIND, UPDATE, KNOWN }
+enum class EntryLink { CARD, AUDIO, KANJI, BACK, SENSE, FIND, UPDATE, KNOWN, OPENED, CLOSED }
 
 /** A card button's state as the entry page's script names it. */
 fun CardButton.htmlState() = when (this) {
@@ -119,6 +120,11 @@ class EntryWebView(
                     fun pick(entry: Int, place: Int) {
                         post { onLink?.invoke(EntryLink.SENSE, SensePicks.link(entry, place)) }
                     }
+
+                    @android.webkit.JavascriptInterface
+                    fun box(entry: Int, box: Int, open: Boolean) {
+                        post { onLink?.invoke(if (open) EntryLink.OPENED else EntryLink.CLOSED, SensePicks.link(entry, box)) }
+                    }
                 },
                 "lfgApp",
             )
@@ -192,6 +198,10 @@ class EntryWebView(
         onName: String? = null, keys: PadKeys? = null,
         /** The entries are a kanji's, not words': none of them can be marked as known. */
         kanji: Boolean = false,
+        /** The boxes in definitions opened or closed by hand, by entry and place ([EntryHtml.boxes]). */
+        turned: Map<Int, Map<Int, Boolean>> = emptyMap(),
+        /** The box of the [current] entry that the pad stopped at, marked there with the button that opens it, [boxKey]. */
+        onBox: Int? = null, boxKey: String? = keys?.confirm,
     ) {
         ground(look)
         val scroll = entries === listed && current != listedCurrent
@@ -207,7 +217,7 @@ class EntryWebView(
         val known = if (kanji) null else app?.let { app -> entries.map { app.knownWords.knows(app.settings.prefs.value.learning.tag, it) } }
         val state = EntryHtml.foldScript(FoldedDictionaries.get(context)) + EntryHtml.pickedScript(picked) + EntryHtml.padScript(keys) + EntryHtml.knownScript(known) +
             "lfgState([" + states.joinToString(",") { "'$it'" } + "],$current,$scroll);" +
-            EntryHtml.atScript(current, onName, picked[current].orEmpty())
+            EntryHtml.boxScript(turned) + EntryHtml.atScript(current, onName, picked[current].orEmpty(), onBox, boxKey)
         val script = when {
             head != listHead -> {
                 // New styles or colours: the whole page, once.
@@ -325,11 +335,18 @@ fun EntryList(
     onLink: (EntryLink, Int) -> Unit,
     modifier: Modifier = Modifier,
     scroller: EntryScroller? = null,
+    /** The controller's button that opens the box it is on, written there. */
+    boxKey: String? = null,
 ) {
     val look = entryStyle()
     AndroidView(
         factory = { EntryWebView(it, media, onLink).also { view -> scroller?.view = view } },
-        update = { it.showList(state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, look, back = state.backTo, picked = state.picked, onName = state.onName, kanji = state.kanjiFrom != null) },
+        update = {
+            it.showList(
+                state.entries, styles, state.buttons.map { b -> b.htmlState() }, state.entryIndex, state.message, look, back = state.backTo, picked = state.picked,
+                onName = state.onName, kanji = state.kanjiFrom != null, turned = state.turned, onBox = state.onBox, boxKey = boxKey,
+            )
+        },
         modifier = modifier,
     )
 }

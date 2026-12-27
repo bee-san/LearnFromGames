@@ -2,11 +2,12 @@
 package io.github.beesan.lfg.lookup
 
 import io.github.beesan.lfg.dict.Entry
+import io.github.beesan.lfg.dict.EntryHtml
 import io.github.beesan.lfg.dict.GlossaryText
 
 /**
  * Senses picked in an entry before its card is made, as Yomitan's {selected-glossary}: a tap picks one or lets it
- * go, L2 and R2 step one picked sense through the entry, stopping at each dictionary's name on the way. A pick is a
+ * go, L2 and R2 step one picked sense through the entry, stopping at each dictionary's name and box on the way. A pick is a
  * place in [Entry.glossaries].
  */
 /** The game's earlier lines, not on screen, that Up past the top of the screen steps through. */
@@ -53,19 +54,37 @@ object SensePicks {
 
     fun toggle(now: Set<Int>, place: Int): Set<Int> = if (place in now) now - place else now + place
 
-    /** Where L2 and R2 stop in an entry: a dictionary's name, where A folds it away or opens it, or one of its senses, by its place. */
+    /**
+     * Where L2 and R2 stop in an entry: a dictionary's name, where A folds it away or opens it, one of its senses, by its
+     * place, or a box in it, by its place in [EntryHtml.boxes], where A opens or closes it.
+     */
     sealed interface Stop {
         data class Name(val dictionary: String) : Stop
         data class Sense(val place: Int) : Stop
+        data class Box(val box: Int) : Stop
     }
 
-    /** Each dictionary's name and then its senses, in the order the entry shows them; a dictionary [folded] away is its name alone. */
-    fun stops(entry: Entry, folded: Set<String> = emptySet()): List<Stop> {
+    /**
+     * Each dictionary's name and then its senses, each with the boxes in it after it, in the order the entry shows them.
+     * A dictionary [folded] away is its name alone, and a closed box is one stop, whatever is in it. [turned]: the
+     * boxes opened or closed by hand, the rest being as their dictionary has them.
+     */
+    fun stops(entry: Entry, folded: Set<String> = emptySet(), turned: Map<Int, Boolean> = emptyMap()): List<Stop> {
         val choosable = choosable(entry).toSet()
+        val boxes = EntryHtml.boxes(entry)
+        fun inSight(box: Int): Boolean = boxes[box].within?.let { isOpen(boxes, it, turned) && inSight(it) } ?: true
+        val shown = boxes.indices.filter(::inSight).groupBy { boxes[it].place }
         return entry.glossaries.indices.groupBy { entry.glossaries[it].dictionary }.flatMap { (dictionary, places) ->
-            listOf(Stop.Name(dictionary)) + if (dictionary in folded) emptyList() else places.filter { it in choosable }.map { Stop.Sense(it) }
+            listOf(Stop.Name(dictionary)) + if (dictionary in folded) emptyList() else places.flatMap { place ->
+                (if (place in choosable) listOf(Stop.Sense(place)) else emptyList()) + shown[place].orEmpty().map { Stop.Box(it) }
+            }
         }
     }
+
+    fun isOpen(boxes: List<EntryHtml.Box>, box: Int, turned: Map<Int, Boolean>): Boolean = turned[box] ?: boxes[box].open
+
+    /** Whether [box] is somewhere inside the box [outer]. */
+    fun isIn(boxes: List<EntryHtml.Box>, box: Int, outer: Int): Boolean = generateSequence(boxes[box].within) { boxes[it].within }.any { it == outer }
 
     /** The stop after [at], or the one before; from none, the first or the last; past either end, none. */
     fun step(stops: List<Stop>, at: Stop?, step: Int): Stop? {

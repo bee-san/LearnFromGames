@@ -104,6 +104,7 @@ internal fun OverlayHost.hintsText(context: Context): String {
         update = state.button == CardButton.IN_ANKI,
         known = state.button == CardButton.ADD && state.entry != null && state.kanjiFrom == null,
         onName = state.onName != null,
+        onBox = state.onBox != null,
     )
 }
 
@@ -118,6 +119,8 @@ internal fun OverlayHost.onEntryLink(link: EntryLink, index: Int) {
         EntryLink.FIND -> controller.followLink(index)
         EntryLink.UPDATE -> controller.updateCard(index)
         EntryLink.KNOWN -> controller.toggleKnown(index)
+        EntryLink.OPENED -> controller.turnBox(index, open = true)
+        EntryLink.CLOSED -> controller.turnBox(index, open = false)
     }
 }
 
@@ -125,6 +128,7 @@ internal fun OverlayHost.onEntryLink(link: EntryLink, index: Int) {
 internal fun OverlayHost.showEntries(view: EntryWebView, state: LookupState, pad: Boolean = false) = view.showList(
     state.entries, styles(), state.buttons.map { it.htmlState() }, state.entryIndex, state.message, Ink.entry,
     back = state.backTo, picked = state.picked, onName = state.onName, keys = if (pad) padKeys() else null, kanji = state.kanjiFrom != null,
+    turned = state.turned, onBox = state.onBox,
 )
 
 /** Invisible. A tap inside lands on a character; taps anywhere else never reach it. */

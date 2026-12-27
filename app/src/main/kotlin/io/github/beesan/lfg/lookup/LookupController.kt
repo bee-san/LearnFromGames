@@ -93,17 +93,30 @@ data class LookupState(
     /** Senses picked for the card ([SensePicks]), by entry: they hold only for the [entries] they were picked in ([picksOf]). */
     val picks: Map<Int, Set<Int>> = emptyMap(),
     val picksOf: List<Entry>? = null,
-    /** The entry and the dictionary in it whose name L2 or R2 stopped at; it holds as [picks] do, and only in that entry ([onName]). */
-    val nameAt: Pair<Int, String>? = null,
+    /** The entry and the dictionary's name or the box in it that L2 or R2 stopped at; it holds as [picks] do, and only in that entry ([stop]). */
+    val stopAt: Pair<Int, SensePicks.Stop>? = null,
+    /** The boxes in definitions opened (true) or closed by hand, by entry and place in [EntryHtml.boxes]; they hold as [picks] do ([turned]). */
+    val boxes: Map<Int, Map<Int, Boolean>> = emptyMap(),
     /** How many times the pad folded a dictionary away or opened it: the entries are drawn again for each. */
     val folds: Int = 0,
     /** How many times a word was put on your list of known words or taken off it: its button is drawn again for each. */
     val knownTurns: Int = 0,
 ) {
     val picked: Map<Int, Set<Int>> get() = if (picksOf === entries) picks else emptyMap()
+    val turned: Map<Int, Map<Int, Boolean>> get() = if (picksOf === entries) boxes else emptyMap()
 
-    /** The dictionary of the controller's entry whose name the pad is on: A folds it away or opens it. Null on a sense or nothing. */
-    val onName: String? get() = nameAt?.takeIf { picksOf === entries && it.first == entryIndex }?.second
+    /** What the pad is on in the controller's entry that A opens and closes: a dictionary's name or a box. Null on a sense or nothing. */
+    val stop: SensePicks.Stop? get() = stopAt?.takeIf { picksOf === entries && it.first == entryIndex }?.second
+
+    /** The dictionary whose name the pad is on, or the box, by its place in [EntryHtml.boxes]; null on anything else. */
+    val onName: String? get() = (stop as? SensePicks.Stop.Name)?.dictionary
+    val onBox: Int? get() = (stop as? SensePicks.Stop.Box)?.box
+
+    /** This with what is picked, turned and stopped at in the [entries] shown; what was so in others is let go. */
+    internal fun marked(
+        picked: Map<Int, Set<Int>> = this.picked, turned: Map<Int, Map<Int, Boolean>> = this.turned,
+        stopAt: Pair<Int, SensePicks.Stop>? = this.stopAt.takeIf { picksOf === entries },
+    ) = copy(picks = picked, boxes = turned, stopAt = stopAt, picksOf = entries)
 
     /** The headword the [entries] were reached from, one of its kanji or a link in its entry followed: where Back goes. Null for the word's own. */
     val backTo: String? get() = kanjiFrom ?: linkFrom
@@ -509,8 +522,8 @@ class LookupController(
                     done[key] ?: back.buttons.getOrElse(i) { CardButton.ADD }.let { b -> if (b == CardButton.ADDING && key !in making) CardButton.ADD else b }
                 },
                 message = null, kanjiFrom = back.kanjiFrom, linked = back.linked, linkFrom = back.linkFrom,
-                // The senses picked there are picked again: what was picked on the way does not go back with it.
-                picks = back.picks, picksOf = back.picksOf,
+                // The senses picked there are picked again, and its boxes open again: what was done on the way does not go back with it.
+                picks = back.picks, picksOf = back.picksOf, stopAt = back.stopAt, boxes = back.boxes,
             )
         }
     }
@@ -571,29 +584,61 @@ class LookupController(
     fun pickSense(entryIndex: Int, place: Int) = _state.update { s ->
         val entry = s.entries.getOrNull(entryIndex) ?: return@update s
         if (place !in SensePicks.choosable(entry)) return@update s
-        s.copy(picks = s.picked + (entryIndex to SensePicks.toggle(s.picked[entryIndex].orEmpty(), place)), picksOf = s.entries, nameAt = null)
+        s.marked(picked = s.picked + (entryIndex to SensePicks.toggle(s.picked[entryIndex].orEmpty(), place)), stopAt = null)
     }
+
+    private fun stops(state: LookupState, entry: Entry) = SensePicks.stops(entry, folded(), state.turned[state.entryIndex].orEmpty())
 
     /**
-     * L2 and R2: down or up the controller's entry a stop at a time, a dictionary's name and then its senses. A sense
-     * stopped at is the one picked for the card; on a name none is, and A folds that dictionary away or opens it
-     * ([press]). Past either end, nothing.
+     * L2 and R2: down or up the controller's entry a stop at a time, a dictionary's name and then its senses and boxes.
+     * A sense stopped at is the one picked for the card; on a name or a box none is, and A opens or closes that
+     * ([press]). Past either end, nothing; but [held], the button stays on the last stop. False when it went nowhere.
      */
-    fun stepSense(step: Int) = _state.update { s ->
-        val entry = s.entry ?: return@update s
-        val at = s.onName?.let { SensePicks.Stop.Name(it) } ?: s.picked[s.entryIndex]?.singleOrNull()?.let { SensePicks.Stop.Sense(it) }
-        val next = SensePicks.step(SensePicks.stops(entry, folded()), at, step)
-        s.copy(
-            picks = s.picked + (s.entryIndex to setOfNotNull((next as? SensePicks.Stop.Sense)?.place)), picksOf = s.entries,
-            nameAt = (next as? SensePicks.Stop.Name)?.let { s.entryIndex to it.dictionary },
-        )
+    fun stepSense(step: Int, held: Boolean = false): Boolean {
+        var moved = false
+        _state.update { s ->
+            moved = false
+            val entry = s.entry ?: return@update s
+            val at = s.stop ?: s.picked[s.entryIndex]?.singleOrNull()?.let { SensePicks.Stop.Sense(it) }
+            val next = SensePicks.step(stops(s, entry), at, step)
+            if (next == null && (held || at == null)) return@update s
+            moved = true
+            s.marked(
+                picked = s.picked + (s.entryIndex to setOfNotNull((next as? SensePicks.Stop.Sense)?.place)),
+                stopAt = next?.takeIf { it !is SensePicks.Stop.Sense }?.let { s.entryIndex to it },
+            )
+        }
+        return moved
     }
 
-    /** A on the pad: on a dictionary's name it folds that dictionary away, or opens it; anywhere else it is the card button. */
+    /** A on the pad: on a dictionary's name or a box in a definition it opens it, or closes it; anywhere else it is the card button. */
     fun press() {
-        val name = _state.value.onName ?: return addCard()
-        fold(name, name !in folded())
-        _state.update { it.copy(folds = it.folds + 1) }
+        val s = _state.value
+        when (val stop = s.stop) {
+            is SensePicks.Stop.Name -> {
+                fold(stop.dictionary, stop.dictionary !in folded())
+                _state.update { it.copy(folds = it.folds + 1) }
+            }
+            is SensePicks.Stop.Box -> {
+                val entry = s.entry ?: return
+                // Its dictionary was folded away by a tap since: the box is out of sight, and A is not for it.
+                if (stop !in stops(s, entry)) return addCard()
+                turnBox(s.entryIndex, stop.box, !SensePicks.isOpen(EntryHtml.boxes(entry), stop.box, s.turned[s.entryIndex].orEmpty()))
+            }
+            else -> addCard()
+        }
+    }
+
+    /** A box in a definition, by its number in the list's page ([SensePicks.link]), was tapped open or closed there. */
+    fun turnBox(link: Int, open: Boolean) = turnBox(SensePicks.entryOf(link), SensePicks.placeOf(link), open)
+
+    private fun turnBox(entryIndex: Int, box: Int, open: Boolean) = _state.update { s ->
+        val boxes = EntryHtml.boxes(s.entries.getOrNull(entryIndex) ?: return@update s)
+        if (box !in boxes.indices) return@update s
+        val turned = s.marked(turned = s.turned + (entryIndex to s.turned[entryIndex].orEmpty() + (box to open)))
+        // The pad was on a box in the one closed, which is out of sight now: it is on the closed one.
+        val on = turned.stopAt?.takeIf { it.first == entryIndex }?.second as? SensePicks.Stop.Box
+        if (!open && on != null && SensePicks.isIn(boxes, on.box, box)) turned.copy(stopAt = entryIndex to SensePicks.Stop.Box(box)) else turned
     }
 
     fun nextEntry() = stepEntry(+1)

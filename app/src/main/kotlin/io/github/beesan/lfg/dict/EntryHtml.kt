@@ -190,7 +190,7 @@ object EntryHtml {
         if (entry.path.isNotEmpty()) append("<div class=\"lfg-path\">").append(escape(entry.path)).append("</div>")
         // In a list a meaning is tapped to pick it for the card ([STATE_SCRIPT]'s lfgPick): its place among the glossaries.
         val meanings = if (index != null) entry.meanings.toSet() else emptySet()
-        val links = Links(index)
+        val written = Written(index)
         for ((dictionary, glossaries) in byDictionary(entry)) {
             append("<div class=\"lfg-dict\" data-dictionary=\"").append(escape(dictionary)).append("\">")
             if (index != null) {
@@ -210,7 +210,8 @@ object EntryHtml {
                     tags.forEach { append("<span class=\"lfg-tag\">").append(escape(it)).append("</span>") }
                     append("</span>")
                 }
-                append(glossary(g.glossary, dictionary, links))
+                written.place = place
+                append(glossary(g.glossary, dictionary, written))
                 append("</li>")
             }
             append("</ol></div>")
@@ -230,10 +231,29 @@ object EntryHtml {
      * The words an entry's definitions point at, each once, in the order they come: "see also", another spelling,
      * a kanji's example words. A link's place here is what its [FIND_URL] carries, and X steps through them.
      */
-    fun links(entry: Entry): List<String> {
-        val links = Links(null)
-        for ((dictionary, glossaries) in byDictionary(entry)) for ((_, g) in glossaries) glossary(g.glossary, dictionary, links)
-        return links.found
+    fun links(entry: Entry): List<String> = written(entry).links
+
+    /**
+     * A box a dictionary put in its definition (`<details>`): the glossary it is in, by its [place] among the entry's,
+     * the box it is [within] (null for none), and whether the dictionary has it [open] to begin with.
+     */
+    data class Box(val place: Int, val within: Int?, val open: Boolean)
+
+    /**
+     * The boxes of an entry, in the order they are written out. A box's place here is what the page knows it by
+     * (`data-b`), so what L2 and R2 step through and what the page marks cannot disagree.
+     */
+    fun boxes(entry: Entry): List<Box> = counted?.takeIf { it.first === entry }?.second ?: written(entry).boxes.also { counted = entry to it }
+
+    // The last entry asked about: L2, R2 and A ask at each press, and a long grammar entry takes some milliseconds to go through.
+    @Volatile
+    private var counted: Pair<Entry, List<Box>>? = null
+
+    private fun written(entry: Entry) = Written(null).also { written ->
+        for ((dictionary, glossaries) in byDictionary(entry)) for ((place, g) in glossaries) {
+            written.place = place
+            glossary(g.glossary, dictionary, written)
+        }
     }
 
     /**
@@ -252,24 +272,39 @@ object EntryHtml {
         return word.trim().takeIf { it.isNotEmpty() }
     }
 
-    /** The links of one entry as it is written out: [entry] is its place in a list, or null where links are not followed. */
-    private class Links(val entry: Int?) {
-        val found = ArrayList<String>()
+    /** The links and boxes of one entry as it is written out: [entry] is its place in a list, or null where links are not followed. */
+    private class Written(val entry: Int?) {
+        val links = ArrayList<String>()
+        val boxes = ArrayList<Box>()
 
-        /** The place among [found] of the word [href] points at, or null when it points at no word. */
-        fun place(href: String): Int? {
+        /** The place of the glossary being written, and the box being written in it. */
+        var place = 0
+        private var within: Int? = null
+
+        /** The place among [links] of the word [href] points at, or null when it points at no word. */
+        fun link(href: String): Int? {
             val word = linkQuery(href) ?: return null
-            val at = found.indexOf(word)
+            val at = links.indexOf(word)
             if (at >= 0) return at
-            found += word
-            return found.lastIndex
+            links += word
+            return links.lastIndex
+        }
+
+        /** A box begins: its place among [boxes]. What is written until [close] is in it. */
+        fun open(open: Boolean): Int {
+            boxes += Box(place, within, open)
+            return boxes.lastIndex.also { within = it }
+        }
+
+        fun close(box: Int) {
+            within = boxes[box].within
         }
     }
 
     /** One glossary (a JSON array of definitions) as HTML. */
     fun glossary(json: String, dictionary: String): String = glossary(json, dictionary, null)
 
-    private fun glossary(json: String, dictionary: String, links: Links?): String {
+    private fun glossary(json: String, dictionary: String, written: Written?): String {
         val root = try {
             DictJson.parseToJsonElement(json)
         } catch (_: Exception) {
@@ -283,8 +318,8 @@ object EntryHtml {
                 item is JsonPrimitive -> plain += item.content
                 item is JsonObject && item.text("type") == "text" -> plain += item.text("text")
                 item is JsonObject && item.text("type") == "image" -> image(item, dictionary, rich)
-                item is JsonObject && item.text("type") == "structured-content" -> item["content"]?.let { node(it, dictionary, rich, links) }
-                else -> node(item, dictionary, rich, links)
+                item is JsonObject && item.text("type") == "structured-content" -> item["content"]?.let { node(it, dictionary, rich, written) }
+                else -> node(item, dictionary, rich, written)
             }
         }
         val out = StringBuilder()
@@ -297,15 +332,15 @@ object EntryHtml {
         return out.append(rich).toString()
     }
 
-    private fun node(node: JsonElement, dictionary: String, out: StringBuilder, links: Links?) {
+    private fun node(node: JsonElement, dictionary: String, out: StringBuilder, written: Written?) {
         when (node) {
             is JsonPrimitive -> out.append(escape(node.content))
-            is JsonArray -> node.forEach { node(it, dictionary, out, links) }
+            is JsonArray -> node.forEach { node(it, dictionary, out, written) }
             is JsonObject -> {
                 val tag = node.text("tag")
                 if (tag !in TAGS) {
                     // Unknown elements keep their text and lose their markup.
-                    node["content"]?.let { node(it, dictionary, out, links) }
+                    node["content"]?.let { node(it, dictionary, out, written) }
                     return
                 }
                 when (tag) {
@@ -319,22 +354,32 @@ object EntryHtml {
                             out.append(" data-href=\"").append(escape(href)).append('"')
                             // A link to another word is followed in a list ([FIND_URL]); a page of one entry has nowhere
                             // to go, and a link to anywhere else is never followed.
-                            val place = links?.place(href)
-                            val entry = links?.entry
+                            val place = written?.link(href)
+                            val entry = written?.entry
                             if (place != null && entry != null) {
                                 out.append(" href=\"").append(FIND_URL).append('/').append(entry).append('/').append(place)
                                 // A tap on it is not also a tap on the meaning it is in, which would pick that for the card.
                                 out.append("\" onclick=\"event.stopPropagation()\"")
                             }
                         }
+                        val box = if (tag == "details") written?.open(opened(node)) else null
+                        if (box != null && written?.entry != null) {
+                            out.append(" data-b=\"").append(written.entry).append(':').append(box).append('"')
+                            // The page loses `open` as a box is closed: this stays, for what it was to begin with.
+                            if (opened(node)) out.append(" data-o")
+                        }
                         out.append('>')
-                        node["content"]?.let { node(it, dictionary, out, links) }
+                        node["content"]?.let { node(it, dictionary, out, written) }
                         out.append("</").append(tag).append('>')
+                        if (box != null) written?.close(box)
                     }
                 }
             }
         }
     }
+
+    /** Whether the dictionary has this `<details>` open to begin with. */
+    private fun opened(node: JsonObject) = node.text("open") == "true"
 
     private fun attributes(node: JsonObject, out: StringBuilder) {
         (node["data"] as? JsonObject)?.forEach { (key, value) ->
@@ -357,7 +402,7 @@ object EntryHtml {
         for ((key, attr) in listOf("colSpan" to "colspan", "rowSpan" to "rowspan")) {
             node.text(key).toIntOrNull()?.let { out.append(' ').append(attr).append("=\"").append(it).append('"') }
         }
-        if (node.text("tag") == "details" && node.text("open") == "true") out.append(" open")
+        if (node.text("tag") == "details" && opened(node)) out.append(" open")
     }
 
     private fun image(node: JsonObject, dictionary: String, out: StringBuilder) {
@@ -536,8 +581,9 @@ object EntryHtml {
      * scrolls to it when asked. `lfgFold(names)` folds those dictionaries
      * away in every entry, leaving their names; a tap on a name (`lfgToggle`)
      * folds or unfolds it and tells the app (`lfgApp.fold`), which keeps it for
-     * every list. `lfgAt(entry, name, place)` marks the dictionary's name the
-     * pad stopped at ([atScript]). `lfgKnown(known)` sets each Known button ([knownScript]). `lfgPad(keys)` writes the controller's buttons on the page's own
+     * every list. `lfgBoxes(turned)` opens and closes the dictionaries' boxes ([boxScript]); one
+     * tapped tells the app (`lfgApp.box`), and one the script turned does not. `lfgAt(entry, name, place, box, key)`
+     * marks the dictionary's name or the box the pad stopped at ([atScript]). `lfgKnown(known)` sets each Known button ([knownScript]). `lfgPad(keys)` writes the controller's buttons on the page's own
      * while the controller drives, and takes them off for `null`. Dictionary content never carries script: [glossary] keeps
      * only [TAGS] and data, style, lang and title attributes, and the one
      * `onclick` it writes itself, on a link to another word.
@@ -556,11 +602,24 @@ object EntryHtml {
         "function lfgPick(l){if(window.lfgApp)lfgApp.pick(+l.dataset.e,+l.dataset.g);}" +
         "function lfgPicked(p){var l=document.querySelectorAll('li[data-g]');for(var i=0;i<l.length;i++){" +
         "var k=l[i].dataset.e+':'+l[i].dataset.g;if(p.indexOf(k)>=0)l[i].setAttribute('data-picked','');else l[i].removeAttribute('data-picked');}}" +
-        "var LFG_AT='';function lfgAt(e,n,g){var o=document.querySelectorAll('.lfg-fold[data-on]');for(var i=0;i<o.length;i++)o[i].removeAttribute('data-on');" +
-        "var t=null,b=document.getElementById('e'+e);if(b&&n!=null){var d=b.querySelectorAll('.lfg-dict');" +
+        // What the app last knew of a box is kept on it (lfgOpen): only a box that is otherwise was tapped.
+        "function lfgBoxes(m){var d=document.querySelectorAll('details[data-b]');for(var i=0;i<d.length;i++){var k=d[i].dataset.b,o=k in m?m[k]:d[i].hasAttribute('data-o');" +
+        "d[i].lfgOpen=o;if(d[i].open!==o)d[i].open=o;}}" +
+        "document.addEventListener('toggle',function(v){var d=v.target,b=d.dataset&&d.dataset.b;if(!b)return;" +
+        "if(d.open===(d.lfgOpen===undefined?d.hasAttribute('data-o'):d.lfgOpen))return;d.lfgOpen=d.open;b=b.split(':');if(window.lfgApp)lfgApp.box(+b[0],+b[1],d.open);},true);" +
+        "var LFG_AT='';function lfgAt(e,n,g,x,w){var o=document.querySelectorAll('.lfg-fold[data-on]');for(var i=0;i<o.length;i++)o[i].removeAttribute('data-on');" +
+        "o=document.querySelectorAll('.lfg-at');for(var i=0;i<o.length;i++){o[i].classList.remove('lfg-at');var c=o[i].lastElementChild;if(c&&c.className==='lfg-key')c.remove();}" +
+        "o=document.querySelectorAll('.lfg-entry[data-boxed]');for(var i=0;i<o.length;i++)o[i].removeAttribute('data-boxed');" +
+        "var t=null,x=x==null?null:document.querySelector('details[data-b=\"'+e+':'+x+'\"]'),b=document.getElementById('e'+e);" +
+        // A box is marked on its summary, with the button that opens it written there; the box then comes into sight, and its summary before the rest of it.
+        "if(b&&x){t=x;for(var i=0;i<x.children.length;i++)if(x.children[i].tagName==='SUMMARY'){t=x.children[i];break;}t.classList.add('lfg-at');b.setAttribute('data-boxed','');" +
+        "if(w){var c=document.createElement('span');c.className='lfg-key';c.setAttribute('aria-hidden','true');c.textContent=w;t.appendChild(c);}}" +
+        "else if(b&&n!=null){var d=b.querySelectorAll('.lfg-dict');" +
         "for(var i=0;i<d.length;i++)if(d[i].dataset.dictionary===n){t=d[i].firstElementChild;break;}if(t)t.setAttribute('data-on','');}" +
         "else if(b&&g>=0){var l=b.querySelectorAll('li[data-g]');for(var i=0;i<l.length;i++)if(+l[i].dataset.g===g){t=l[i];break;}}" +
-        "var k=t?e+(n!=null?':n:'+n:':g:'+g):'';if(t&&k!==LFG_AT&&t.scrollIntoView)t.scrollIntoView({block:'nearest'});LFG_AT=k;}" +
+        "var k=t?e+(x?':b:'+x.dataset.b+x.open:n!=null?':n:'+n:':g:'+g):'';if(t&&k!==LFG_AT&&t.scrollIntoView){if(x)x.scrollIntoView({block:'nearest'});t.scrollIntoView({block:'nearest'});" +
+        // A summary taller than the page (a large picture in it) from its top, where its name and its button are.
+        "if(x&&t.getBoundingClientRect().top<12)t.scrollIntoView();}LFG_AT=k;}" +
         "function lfgShow(h){document.body.innerHTML=h;lfgFolds();LFG_AT='';window.scrollTo(0,0);}" +
         "function lfgKnown(k){for(var i=0,b;b=document.getElementById('k'+i);i++){b.hidden=!k;b.setAttribute('aria-pressed',k&&k[i]?'true':'false');}}" +
         "function lfgPad(k){var r=document.documentElement;if(k)r.setAttribute('data-pad','');else r.removeAttribute('data-pad');" +
@@ -568,10 +627,16 @@ object EntryHtml {
 
     /**
      * The call that marks where the pad is in the controller's [entry] and brings it into sight when it has moved:
-     * the dictionary [name] it stopped at, or with none the one sense [picked] there.
+     * the dictionary [name] it stopped at, or the [box] (its place in [boxes]) with the button that opens it, [key],
+     * written on it, or with neither the one sense [picked] there.
      */
-    fun atScript(entry: Int, name: String?, picked: Set<Int>): String =
-        "lfgAt($entry," + (name?.let { JsonPrimitive(it).toString() } ?: "null") + "," + (picked.singleOrNull() ?: -1) + ");"
+    fun atScript(entry: Int, name: String?, picked: Set<Int>, box: Int? = null, key: String? = null): String =
+        "lfgAt($entry," + (name?.let { JsonPrimitive(it).toString() } ?: "null") + "," + (picked.singleOrNull() ?: -1) +
+            (if (box == null) "" else ",$box," + (key?.let { JsonPrimitive(it).toString() } ?: "null")) + ");"
+
+    /** The call that opens and closes the boxes [turned] by hand, by entry and place in [boxes]; the rest are as their dictionary has them. */
+    fun boxScript(turned: Map<Int, Map<Int, Boolean>>): String =
+        "lfgBoxes(" + JsonObject(turned.flatMap { (e, boxes) -> boxes.map { (box, open) -> "$e:$box" to JsonPrimitive(open) } }.toMap()) + ");"
 
     /** The call that marks the senses picked for each entry's card ([io.github.beesan.lfg.lookup.SensePicks]). */
     fun pickedScript(picked: Map<Int, Set<Int>>): String =
@@ -666,6 +731,7 @@ body{margin:0;padding:10px 12px 14px;overflow-wrap:anywhere}
 .lfg-key{display:none;position:absolute;right:-6px;bottom:-6px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;place-items:center;background:var(--text);color:var(--bg);box-shadow:0 0 0 2px var(--bg);font:700 11px/1 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
 .lfg-key[data-k="update"]{font-size:9.5px}
 html[data-pad] .lfg-entry[data-current] .lfg-key:not(:empty){display:grid}
+html[data-pad] .lfg-entry[data-boxed] .lfg-card>.lfg-key{display:none}
 html[data-pad] .lfg-actions{gap:10px}
 .lfg-entry+.lfg-entry{border-top:1px solid var(--border-strong);margin-top:16px;padding-top:12px}
 .lfg-entry[data-current] .lfg-term{color:var(--accent)}
@@ -685,6 +751,8 @@ html[data-pad] .lfg-actions{gap:10px}
 .lfg-fold{display:flex;align-items:center;justify-content:space-between;margin:-7px -10px -4px;padding:7px 10px 4px;min-height:30px;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 .lfg-fold:active{background:var(--soft);border-radius:10px}
 .lfg-fold[data-on]{background:var(--soft);box-shadow:inset 0 0 0 2px var(--accent);border-radius:10px}
+.lfg-at{position:relative;background:var(--soft)!important;box-shadow:inset 0 0 0 2px var(--accent)!important;border-radius:6px;scroll-margin:12px}
+.lfg-at>.lfg-key{display:grid!important;top:-9px;right:-9px;bottom:auto}
 .lfg-chevron{flex:none;width:18px;height:18px;fill:none;stroke:var(--dim);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transform:rotate(180deg)}
 .lfg-dict[data-folded]{padding-bottom:7px}
 .lfg-dict[data-folded]>.lfg-fold{margin-bottom:-7px;padding-bottom:7px}
