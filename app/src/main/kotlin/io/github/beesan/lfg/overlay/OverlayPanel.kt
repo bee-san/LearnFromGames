@@ -111,6 +111,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
             lookup = host.state,
             picking = host.picking,
             foot = if (host.state.controllerMode) host.hintsText(view.context) else "",
+            boxKey = if (host.state.controllerMode) host.padKeys().confirm else null,
             lit = lit,
             endSignal = endSignal,
             keep = keep,

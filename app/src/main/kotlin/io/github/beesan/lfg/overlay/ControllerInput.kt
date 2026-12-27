@@ -16,7 +16,8 @@ import io.github.beesan.lfg.lookup.Move
  * steps words (or characters, in Character selection) and rows, the left stick
  * goes the same four ways a character at a time and faster while held, one
  * face button adds the card and the other gives the controller back to the
- * game, the shoulder buttons change entry and the right stick scrolls it.
+ * game, the shoulder buttons change entry, the triggers step through its
+ * meanings and boxes and the right stick scrolls it.
  * Start gives the card a word already has this line, or marks a word with none as known.
  * With [stickWords] the D-pad and the left stick change places. Select draws
  * the game's dialogue box, as Rubi's Square does.
@@ -81,6 +82,48 @@ class ControllerInput(
         }
     }
 
+    /**
+     * L2 or R2: a stop on release, as the other buttons that the shortcut can be made of; held, it goes on by
+     * itself, at a held button's pace, until the last stop, and the release is then no step of its own.
+     */
+    private inner class Trigger(private val step: Int) : Runnable {
+        private val repeat = KeyRepeat()
+        private var ran = false
+
+        fun down() {
+            ran = false
+            // The first press is the release's to answer: only what comes after it is asked for here.
+            repeat.release()
+            repeat.press(step, SystemClock.uptimeMillis())
+            again()
+        }
+
+        fun up() {
+            cancel()
+            if (!ran && !chordActive()) controller.stepSense(step)
+            ran = false
+        }
+
+        fun cancel() = handler.removeCallbacks(this)
+
+        private fun again() {
+            handler.removeCallbacks(this)
+            handler.postDelayed(this, (repeat.nextRepeatAt - SystemClock.uptimeMillis()).coerceAtLeast(1))
+        }
+
+        override fun run() {
+            if (chordActive()) return
+            if (repeat.press(step, SystemClock.uptimeMillis())) {
+                ran = true
+                if (!controller.stepSense(step, held = true)) return
+            }
+            again()
+        }
+    }
+
+    private val next = Trigger(+1)
+    private val previous = Trigger(-1)
+
     /** Returns true when the event was used; in lookup mode nothing reaches the game either way. */
     fun onKey(event: KeyEvent): Boolean {
         val down = event.action == KeyEvent.ACTION_DOWN
@@ -115,9 +158,9 @@ class ControllerInput(
             KeyEvent.KEYCODE_BUTTON_START -> if (!down && !chordActive()) controller.pressSecond()
             KeyEvent.KEYCODE_BUTTON_L1 -> if (!down && !chordActive()) controller.previousEntry()
             KeyEvent.KEYCODE_BUTTON_R1 -> if (!down && !chordActive()) controller.nextEntry()
-            // A sense at a time picked for the card: the next, or the one before.
-            KeyEvent.KEYCODE_BUTTON_R2 -> if (!down && !chordActive()) controller.stepSense(+1)
-            KeyEvent.KEYCODE_BUTTON_L2 -> if (!down && !chordActive()) controller.stepSense(-1)
+            // The next meaning, picked for the card, dictionary's name or box in the entry, or the one before.
+            KeyEvent.KEYCODE_BUTTON_R2 -> if (!down) next.up() else if (event.repeatCount == 0) next.down()
+            KeyEvent.KEYCODE_BUTTON_L2 -> if (!down) previous.up() else if (event.repeatCount == 0) previous.down()
             else -> return KeyEvent.isGamepadButton(event.keyCode)
         }
         return true
@@ -164,6 +207,8 @@ class ControllerInput(
         pad.hold(null)
         lastHat = null
         stick.hold(null)
+        next.cancel()
+        previous.cancel()
         scrollSpeed = 0f
         handler.removeCallbacks(scroller)
     }

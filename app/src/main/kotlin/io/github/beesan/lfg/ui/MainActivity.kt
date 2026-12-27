@@ -449,6 +449,8 @@ class MainActivity : ComponentActivity() {
                                     EntryLink.FIND -> model.lineLookup.followLink(index)
                                     EntryLink.UPDATE -> model.lineLookup.updateCard(index)
                                     EntryLink.KNOWN -> model.lineLookup.toggleKnown(index)
+                                    EntryLink.OPENED -> model.lineLookup.turnBox(index, open = true)
+                                    EntryLink.CLOSED -> model.lineLookup.turnBox(index, open = false)
                                 }
                             },
                             translation = translation,
@@ -628,6 +630,8 @@ class MainActivity : ComponentActivity() {
                                     EntryLink.FIND -> model.lineLookup.followLink(index)
                                     EntryLink.UPDATE -> model.lineLookup.updateCard(index)
                                     EntryLink.KNOWN -> model.lineLookup.toggleKnown(index)
+                                    EntryLink.OPENED -> model.lineLookup.turnBox(index, open = true)
+                                    EntryLink.CLOSED -> model.lineLookup.turnBox(index, open = false)
                                     else -> Unit
                                 }
                             },

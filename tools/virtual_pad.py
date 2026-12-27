@@ -8,9 +8,9 @@ real pad does, including a D-pad that arrives as the HAT axes.
     tools/virtual_pad.py chord:L3+R3 wait:1500 hat:y:1 hat:y:0 hat:x:1 wait:900 hat:x:0 tap:A tap:B
 
 Steps: chord:A+B  tap:A  down:A  up:A  hat:x:-1|0|1  hat:y:..  abs:lx|ly|rz:VALUE  wait:MS
-Names: A B X Y L1 R1 L3 R3 SELECT START."""
+Names: A B X Y L1 R1 L2 R2 L3 R3 SELECT START."""
 import json, subprocess, sys
-KEYS = dict(A=304, B=305, X=307, Y=308, L1=310, R1=311, SELECT=314, START=315, L3=317, R3=318)
+KEYS = dict(A=304, B=305, X=307, Y=308, L1=310, R1=311, L2=312, R2=313, SELECT=314, START=315, L3=317, R3=318)
 ABS = dict(x=16, y=17, lx=0, ly=1, rz=5)
 def ax(code, lo, hi): return {"code": code, "info": {"value": 0, "minimum": lo, "maximum": hi, "fuzz": 0, "flat": 0, "resolution": 0}}
 cmds = [{"id": 1, "command": "register", "name": "LFG Test Pad", "vid": 0x1234, "pid": 0x5678, "bus": "usb",

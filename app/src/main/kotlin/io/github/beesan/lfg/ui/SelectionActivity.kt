@@ -150,6 +150,8 @@ class SelectionActivity : ComponentActivity() {
                             EntryLink.FIND -> controller.followLink(index)
                             EntryLink.UPDATE -> controller.updateCard(index)
                             EntryLink.KNOWN -> controller.toggleKnown(index)
+                            EntryLink.OPENED -> controller.turnBox(index, open = true)
+                            EntryLink.CLOSED -> controller.turnBox(index, open = false)
                         }
                     },
                     Modifier.fillMaxWidth().weight(1f),

@@ -117,6 +117,8 @@ data class PanelUi(
     val picking: Boolean = false,
     /** The foot of the screen: the controller's buttons in lookup mode, else nothing. */
     val foot: String = "",
+    /** The controller's button that opens a box in an entry, written on the one it is on; null while it does not drive. */
+    val boxKey: String? = null,
     /** The row the sheet speaks of; while there is one, new lines do not pull the list to its end. */
     val lit: String? = null,
     /** Bumped when a new line arrived and the list goes to its end. */
@@ -222,7 +224,7 @@ fun LinesPanel(
                 HorizontalDivider(color = Lfg.Border)
                 when (sheet) {
                     is PanelSheet.Entry -> {
-                        EntryList(ui.lookup, styles, media, actions::entryLink, Modifier.fillMaxWidth().weight(1f), scroller = entries)
+                        EntryList(ui.lookup, styles, media, actions::entryLink, Modifier.fillMaxWidth().weight(1f), scroller = entries, boxKey = ui.boxKey)
                         sheet.message?.let { Text(it, color = Lfg.Dim, fontSize = 12.5.sp, modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 6.dp)) }
                     }
                     is PanelSheet.Answer -> {

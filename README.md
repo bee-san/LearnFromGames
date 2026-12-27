@@ -73,9 +73,10 @@ Draw a box round a game's dialogue and only that is read. Lines leave the device
 2. **D-pad**: ← → by word, ↑ ↓ by line. ↑ past the top goes back through earlier lines.
 3. **Left stick**: one character at a time.
 4. **Right stick**: scroll the entry.
-5. **L1 / R1**: the previous or next entry. **L2 / R2**: pick a meaning for the card.
-6. **A** adds the card, **B** closes, **X** steps through the word's kanji and the words its entry links to, **Y** plays the word.
-7. **Start**, on a word already in Anki: its card takes this line. On any other word: you know it, or no longer.
+5. **L1 / R1**: the previous or next entry.
+6. **L2 / R2**: the next meaning, picked for the card, or the next box or dictionary name, which **A** opens and closes. Hold to go on.
+7. **A** adds the card, **B** closes, **X** steps through the word's kanji and the words its entry links to, **Y** plays the word.
+8. **Start**, on a word already in Anki: its card takes this line. On any other word: you know it, or no longer.
 
 Or skip the pad and tap the word on the game.
 

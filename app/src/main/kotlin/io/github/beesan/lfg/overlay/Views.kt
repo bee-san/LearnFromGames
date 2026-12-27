@@ -98,11 +98,13 @@ internal fun keyHintsText(
     update: Boolean = false,
     /** L2 or R2 stopped at a dictionary's name: the card button folds that dictionary away or opens it. */
     onName: Boolean = false,
+    /** Or at a box in a definition: the card button opens or closes it. */
+    onBox: Boolean = false,
     /** The word shown has no card: Start marks it as known, or no longer. */
     known: Boolean = false,
 ): String =
     // Y says the word only with word audio installed (Settings › Dictionaries); without it, it is not offered.
-    "$confirm: " + (if (onName) "Open or close dictionary" else if (update) "Open card    Start: Update card" else "Add card") + (if (known) "    Start: Known" else "") + "    $close: Close    " +
+    "$confirm: " + (if (onName) "Open or close dictionary" else if (onBox) "Open or close box" else if (update) "Open card    Start: Update card" else "Add card") + (if (known) "    Start: Known" else "") + "    $close: Close    " +
         "X: Kanji, links    " + (if (listen) "Y: Listen    " else "") +
         (if (stickWords) "Stick: " else "◀ ▶: ") + (if (wholeWord) "Word" else "Character") + "    ▲ ▼: Row, earlier lines    L1 R1: Entry    L2 R2: Meaning" +
         // Over a game, Select draws the box its dialogue is read in.
