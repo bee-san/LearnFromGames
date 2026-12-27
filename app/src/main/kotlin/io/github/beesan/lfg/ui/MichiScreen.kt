@@ -79,7 +79,7 @@ fun MichiScreen(michi: Michi, onBack: () -> Unit) = Page("Michi", onBack) {
         }
     }
     Group("Sending") {
-        Card("Send reading to Michi", if (link.ready) "When you stop reading, and twice a day" else "Save an address first") {
+        Card("Send reading to Michi", if (link.ready) "Every half hour while you read, and when you stop" else "Save an address first") {
             OnOff(link.on, enabled = link.ready, label = "Send reading to Michi", onChange = michi::switch)
         }
         Card("Send the text of lines", michiTextDetail(link)) {

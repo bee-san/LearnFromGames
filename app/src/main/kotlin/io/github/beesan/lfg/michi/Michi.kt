@@ -71,36 +71,29 @@ class Michi(private val app: App) : MichiMemory {
         )
     }
 
-    /** When something was last read, and when sending it was last put off, by the clock that runs on in sleep. */
-    @Volatile
-    private var lastNews = NEVER
-
-    @Volatile
-    private var lastPutOff = NEVER
+    private val pace = MichiPace(SystemClock::elapsedRealtime)
 
     /** As the app starts: the work that waits is as the switch has it. */
     fun start() = MichiWorker.schedule(app, link.on)
 
     /**
      * A line was read or a card made. Sending it is Android's to do in ten minutes, and is put off again while more
-     * comes, so it goes once reading has ended, also when the handheld is put to sleep right after. Called behind each
-     * line, it asks Android only every few minutes.
+     * comes, so it goes once reading has ended, also when the handheld is put to sleep right after. While reading goes
+     * on, what there is goes every half hour. Called behind each line, it asks Android only every few minutes.
      */
     fun onNews() {
-        val now = SystemClock.elapsedRealtime()
-        lastNews = now
-        if (!link.on || now - lastPutOff < PUT_OFF_MS) return
-        lastPutOff = now
-        app.scope.launch { MichiWorker.later(app) }
+        if (!pace.news(link.on)) return
+        app.scope.launch {
+            MichiWorker.later(app)
+            MichiWorker.meanwhile(app)
+        }
     }
 
-    private fun reading() = SystemClock.elapsedRealtime() - lastNews < READING_MS
-
-    /** Sends what is new; [asked] is "Send now". */
-    suspend fun send(asked: Boolean): MichiSync.Result {
+    /** Sends what is new; [asked] is "Send now", and [meanwhile] doesn't wait for the end of reading. */
+    suspend fun send(asked: Boolean, meanwhile: Boolean = false): MichiSync.Result {
         _sending.update { it + 1 }
         try {
-            return sync.run(asked, ::reading)
+            return sync.run(asked, pace::reading, meanwhile)
         } finally {
             _sending.update { it - 1 }
         }
@@ -167,15 +160,6 @@ class Michi(private val app: App) : MichiMemory {
         private const val ON = "michiOn"
         private const val TEXT = "michiText"
         private const val SENT_TO = "michiSentTo"
-
-        /** Long before the device started. */
-        private const val NEVER = Long.MIN_VALUE / 2
-
-        /** How often reading puts sending off: well under the ten minutes it is put off by. */
-        private const val PUT_OFF_MS = 4 * 60_000L
-
-        /** With something read this lately, sending waits. */
-        private const val READING_MS = 2 * 60_000L
 
         /**
          * The address and the switches as they were left. v0.1.28 kept a key with them: that is forgotten, and with it
