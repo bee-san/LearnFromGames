@@ -98,6 +98,7 @@ On 2026-11-22 the Thor was running a build of a local branch with 49 commits tha
 - **A dialogue box is offered once a game** (`core/BoxSuggestion.kt`, `offerBox` in `ServiceRegionRead.kt`): after six lines read on the whole screen, if most sit in one place, that place is shown lit in the box picker with Keep or No (`PickFor.offered`). Asked once whatever the answer (`DialogueBoxes.offered`); a game whose text moves about is given up on after twelve lines. Not over lookup, the wheel, a box being drawn or the VNDB question.
 - **The second-screen panel never lists a menu's text** (`overlay/PanelRows.kt`, by `LookupLine.menu`): on a menu it keeps the game's last lines as they were. Text that is not kept (an ordinary app's) is still listed, with the time it first came.
 - `Blocks.follows` joins rows up to 0.9 of a row's height apart. Wider was tried for Pokémon's low rows of kana (2026-11-26) and joined a menu's choices and buttons on other games: left as it is.
+- **Text that went from the screen and came back is not read again**: `SettleDetector` takes it for read, so `ReadingPipeline.lastRead` puts its lines back. Whatever empties `latest` has to leave a way back for the same text, or lookup does nothing until the next line (sleep and wake, a text box hidden and shown, a game's empty first window).
 
 ## Languages
 
