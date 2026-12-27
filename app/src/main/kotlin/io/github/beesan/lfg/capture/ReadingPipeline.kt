@@ -92,6 +92,12 @@ class ReadingPipeline(
     private val _latest = MutableStateFlow<Reading?>(null)
     val latest: StateFlow<Reading?> = _latest
 
+    /**
+     * What was read of the text last settled ([SettleDetector.settledLast]), shown or not; null when that is not known.
+     * That text is not read a second time, so these are its lines when it comes back after a screen with no text.
+     */
+    private var lastRead: Reading? = null
+
     private var lastGame = ""
 
     /** The boxes the last picture was read in, or none for the whole of it. */
@@ -451,6 +457,7 @@ class ReadingPipeline(
         if (!forgetting) return
         forgetting = false
         detector.reset()
+        lastRead = null
         interfaceText.reset()
         lastSignature = null
         lastLook = null
@@ -497,6 +504,7 @@ class ReadingPipeline(
         if (game.id != lastGame) {
             // A different app in front: whatever settled before is not on this screen.
             detector.reset()
+            lastRead = null
             interfaceText.reset()
             lastSignature = null
             lastLook = null
@@ -506,6 +514,7 @@ class ReadingPipeline(
         } else if (areas != lastAreas || choices != choiceAreas) {
             // The box was drawn, moved or taken away: what the probe made of the old part says nothing of this one.
             detector.reset()
+            lastRead = null
             lastSignature = null
             lastLook = null
             previousLook = null
@@ -576,7 +585,11 @@ class ReadingPipeline(
             }
             val settled = detector.offer(signature, nowMs)
             readMissed(engine, game, displayId, width, height, offsetX, offsetY, covered, cut, areas, ours)
-            if (!settled) return false
+            if (!settled) {
+                // The text last read is on the screen again, after a fade or with the game's text box shown again.
+                if (!detector.pending && !forgetting) lastRead?.let { _latest.value = it }
+                return false
+            }
         }
         ReadingSpeed.recorder?.settled()
         // How long the settled text waited to be read: since it last changed, or since it began for text that never held still.
@@ -641,6 +654,7 @@ class ReadingPipeline(
         covered: List<Box>, cut: Cut?, areas: List<Box>, ours: List<Box>,
     ) {
         if (!detector.missed) return
+        lastRead = null
         val pixels = previous?.takeIf { it.size == width * height } ?: return
         val whole = Frame(width, height, pixels)
         val frame = if (cut == null) whole else cut.of(whole, null)
@@ -665,6 +679,7 @@ class ReadingPipeline(
         engine: TextReader, frame: Frame, look: Look?, picture: suspend () -> Bitmap?, game: Game, displayId: Int, nowMs: Long, appearedNow: Long,
         offsetX: Int, offsetY: Int, covered: List<Box>, cut: Cut?, areas: List<Box>, ours: List<Box>, recheck: Boolean, publish: Boolean,
     ): Boolean {
+        lastRead = null
         if (publish) ReadingSpeed.recorder?.readFrom()
         val read = rowsOf(engine, frame, look, scenery = !seenOnly() || areas.isNotEmpty() || choiceAreas.isNotEmpty())
         if (publish) ReadingSpeed.recorder?.readTo()
@@ -819,10 +834,12 @@ class ReadingPipeline(
         memory.rows.keys.retainAll(named)
         memory.appeared.keys.retainAll(named)
         Perf.measure("save.crops") { saveCrops(bitmap, fresh, offsetX, offsetY) }
+        val reading = Reading(game, displayId, lines, saved, framePath, nowMs, appeared, choices)
+        lastRead = reading
         if (publish && !forgetting) {
             // Told first: the main thread may have put the words in place before this one gets to say so.
             ReadingSpeed.recorder?.published(lines.joinToString("\n") { it.text })
-            _latest.value = Reading(game, displayId, lines, saved, framePath, nowMs, appeared, choices)
+            _latest.value = reading
         }
         return true
     }
