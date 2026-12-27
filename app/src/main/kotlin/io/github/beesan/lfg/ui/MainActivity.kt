@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.beesan.lfg.anki.AnkiBridge
 import io.github.beesan.lfg.capture.DialogueSamples
@@ -57,6 +58,7 @@ import io.github.beesan.lfg.dict.DictState
 import io.github.beesan.lfg.ocr.ScreenAi
 import io.github.beesan.lfg.update.UpdateWorker
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -120,11 +122,13 @@ class MainActivity : ComponentActivity() {
             val boxDraw by model.boxDraw.collectAsStateWithLifecycle()
             val recording by SoundCapture.running.collectAsStateWithLifecycle()
             val update by Updates.state.collectAsStateWithLifecycle()
-            // GitHub is asked once a day as the app opens; with "Get updates" on, what it has is fetched behind the app.
+            // GitHub is asked as the app opens, once a day, or once an hour while an update waits; with "Get updates" on, what it has is fetched behind the app.
             LaunchedEffect(Unit) {
-                Updates.check(applicationContext)
-                val now = model.prefs.value
-                if (now.updateApp) UpdateWorker.fetch(applicationContext, now.wifiOnly)
+                repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    Updates.check(applicationContext)
+                    val now = model.prefs.value
+                    if (now.updateApp) UpdateWorker.fetch(applicationContext, now.wifiOnly)
+                }
             }
             // What "Check now" in Settings found, and whether it is still asking.
             var updateChecked by remember { mutableStateOf<Updates.Checked?>(null) }
@@ -878,6 +882,16 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         LfgAccessibilityService.choosingShortcut = choosingShortcut && hasFocus
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Updates.showing = true
+    }
+
+    override fun onStop() {
+        Updates.showing = false
+        super.onStop()
     }
 
     override fun onResume() {

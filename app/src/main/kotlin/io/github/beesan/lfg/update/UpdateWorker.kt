@@ -24,11 +24,13 @@ import java.util.concurrent.TimeUnit
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as App
-        // The daily look asks GitHub first; a fetch that was asked for already knows what to get.
+        // The daily look asks GitHub first; a fetch behind the app already knows what to get.
         if (inputData.getBoolean(LOOK, false)) {
             if (!app.settings.prefs.value.updateApp) return Result.success()
             if (Updates.check(app, force = true) != Updates.Checked.NEWER) return Result.success()
         }
+        // A tap gets the newest there is now, not the newest when GitHub was last asked.
+        if (inputData.getBoolean(ASKED, false)) Updates.check(app, force = true)
         return if (Updates.download(app) || runAttemptCount >= 2) Result.success() else Result.retry()
     }
 
@@ -36,6 +38,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         private const val NAME = "app-updates"
         private const val NOW = "app-updates-now"
         private const val LOOK = "look"
+        private const val ASKED = "asked"
 
         private fun network(wifiOnly: Boolean) = if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
 
@@ -59,8 +62,9 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
          * [asked] is a tap, which goes ahead on any network and in place of a fetch still waiting for Wi-Fi.
          */
         fun fetch(context: Context, wifiOnly: Boolean, asked: Boolean = false) {
-            if ((Updates.state.value as? Updates.State.Available)?.release?.apk != true) return
+            if (Updates.toFetch(Updates.state.value) == null) return
             val request = OneTimeWorkRequestBuilder<UpdateWorker>()
+                .setInputData(Data.Builder().putBoolean(ASKED, asked).build())
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(network(wifiOnly && !asked)).build()).build()
             WorkManager.getInstance(context).enqueueUniqueWork(NOW, if (asked) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
         }

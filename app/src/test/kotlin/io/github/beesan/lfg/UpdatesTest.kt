@@ -1,6 +1,8 @@
 package io.github.beesan.lfg
 
 import io.github.beesan.lfg.core.Updates
+import io.github.beesan.lfg.core.Updates.Release
+import io.github.beesan.lfg.core.Updates.State
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,20 +20,23 @@ class UpdatesTest {
          ]}
     """
 
+    private fun newest(vararg releases: String, abis: List<String>) = Updates.newest(releases.joinToString(",", "[", "]"), abis)
+
     @Test
     fun theApkIsTheOneForThisPhone() {
-        assertEquals(Updates.Release("0.1.7", "https://example.com/arm.apk"), Updates.parse(release, listOf("arm64-v8a", "armeabi-v7a")))
-        assertEquals("https://example.com/x86.apk", Updates.parse(release, listOf("x86_64", "arm64-v8a"))?.url)
+        assertEquals(Release("0.1.7", "https://example.com/arm.apk"), newest(release, abis = listOf("arm64-v8a", "armeabi-v7a"))?.release)
+        assertEquals("https://example.com/x86.apk", newest(release, abis = listOf("x86_64", "arm64-v8a"))?.release?.url)
     }
 
     @Test
     fun withNoApkForThisPhoneTheReleasePageOpens() {
-        assertEquals("https://github.com/bee-san/LearnFromGames/releases/tag/v0.1.7", Updates.parse(release, listOf("riscv64"))?.url)
+        assertEquals("https://github.com/bee-san/LearnFromGames/releases/tag/v0.1.7", newest(release, abis = listOf("riscv64"))?.release?.url)
     }
 
     /** GitHub's answer as it is now: each asset with its size and its digest. */
     private val described = """
         {"tag_name": "v0.1.17", "html_url": "https://github.com/bee-san/LearnFromGames/releases/tag/v0.1.17",
+         "draft": false, "prerelease": false,
          "assets": [
            {"name": "LearnFromGames-v0.1.17-arm64-v8a.apk", "size": 3, "digest": "sha256:$ABC",
             "browser_download_url": "https://github.com/bee-san/LearnFromGames/releases/download/v0.1.17/LearnFromGames-v0.1.17-arm64-v8a.apk"},
@@ -47,25 +52,41 @@ class UpdatesTest {
 
     @Test
     fun theApkComesWithItsSizeAndDigest() {
-        val arm = Updates.parse(described, listOf("arm64-v8a"))!!
+        val arm = newest(described, abis = listOf("arm64-v8a"))!!.release
         assertEquals("0.1.17", arm.version)
         assertEquals(3L, arm.size)
         assertEquals("sha256:$ABC", arm.digest)
         assertTrue(arm.apk)
         // A digest GitHub left empty is no digest.
-        val x86 = Updates.parse(described, listOf("x86_64"))!!
+        val x86 = newest(described, abis = listOf("x86_64"))!!.release
         assertEquals(70_000_000L, x86.size)
         assertNull(x86.digest)
         // Assets from before GitHub described them: the APK, and nothing to hold it to.
-        val old = Updates.parse(release, listOf("arm64-v8a"))!!
+        val old = newest(release, abis = listOf("arm64-v8a"))!!.release
         assertEquals(0L, old.size)
         assertNull(old.digest)
     }
 
     @Test
+    fun theNewestIsTheHighestNumberWithAnApk() {
+        val arm = listOf("arm64-v8a")
+        // GitHub's order is by date: an old one published again comes first.
+        assertEquals(Updates.Answer(newest(described, abis = arm)!!.release, null), newest(release, described, abis = arm))
+        // Its APKs are still to come, or never will for this phone.
+        val bare = """{"tag_name": "v0.1.18", "html_url": "https://github.com/page", "assets": []}"""
+        assertEquals("0.1.17" to "0.1.18", newest(bare, described, release, abis = arm)?.let { it.release.version to it.coming })
+        assertEquals("https://github.com/page", newest(bare, described, abis = listOf("riscv64"))?.release?.url)
+        // Not a release at all: a draft, a pre-release, a tag that isn't a version, or GitHub saying no.
+        val early = described.replace("\"prerelease\": false", "\"prerelease\": true")
+        val draft = described.replace("\"draft\": false", "\"draft\": true")
+        assertNull(newest(early, draft, described.replace("v0.1.17\"", "v0.1.17-beta\""), described.replace("v0.1.17\"", "models\""), abis = arm))
+        assertNull(Updates.newest("""{"message": "API rate limit exceeded"}""", arm))
+    }
+
+    @Test
     fun aReleasePageIsNotAnApk() {
-        assertFalse(Updates.parse(described, listOf("riscv64"))!!.apk)
-        assertTrue(Updates.Release("0.1.17", "https://example.com/a.APK?download=1").apk)
+        assertFalse(newest(described, abis = listOf("riscv64"))!!.release.apk)
+        assertTrue(Release("0.1.17", "https://example.com/a.APK?download=1").apk)
     }
 
     @Test
@@ -83,26 +104,26 @@ class UpdatesTest {
 
     @Test
     fun aFileOfTheWrongSizeIsNotTheWholeApk() {
-        val sized = Updates.Release("0.1.17", "https://example.com/a.apk", size = 3)
+        val sized = Release("0.1.17", "https://example.com/a.apk", size = 3)
         assertTrue(Updates.whole(3, sized))
         assertFalse(Updates.whole(2, sized))
         assertFalse(Updates.whole(0, sized))
         // GitHub gave no size: anything that is not empty.
-        val unsized = Updates.Release("0.1.17", "https://example.com/a.apk")
+        val unsized = Release("0.1.17", "https://example.com/a.apk")
         assertTrue(Updates.whole(2, unsized))
         assertFalse(Updates.whole(0, unsized))
     }
 
     @Test
     fun anApkAlreadyDownloadedIsReady() {
-        val newer = Updates.Release("0.1.17", "https://example.com/a.apk")
-        val apk = File("LearnFromGames-0.1.17.apk")
-        assertEquals(Updates.State.Ready(newer, apk), Updates.resting(newer, "0.1.16", apk))
-        assertEquals(Updates.State.Available(newer), Updates.resting(newer, "0.1.16", null))
+        val newer = Release("0.1.17", "https://example.com/a.apk")
+        val apk = State.Ready(newer, File("LearnFromGames-0.1.17.apk"))
+        assertEquals(apk, Updates.resting(newer, "0.1.16", apk))
+        assertEquals(State.Available(newer), Updates.resting(newer, "0.1.16", null))
         // Installed, or older than what is installed: nothing, downloaded or not.
-        assertEquals(Updates.State.None, Updates.resting(newer, "0.1.17", apk))
-        assertEquals(Updates.State.None, Updates.resting(newer, "0.2.0", null))
-        assertEquals(Updates.State.None, Updates.resting(null, "0.1.16", null))
+        assertEquals(State.None, Updates.resting(newer, "0.1.17", apk))
+        assertEquals(State.None, Updates.resting(newer, "0.2.0", null))
+        assertEquals(State.None, Updates.resting(null, "0.1.16", null))
     }
 
     @Test
