@@ -105,7 +105,7 @@ Reading time, characters, speed and streak, for each game and overall.
 
 <img src="docs/stats.png" width="640" alt="Stats: reading time, characters, speed and streak">
 
-Set daily goals for time, characters and cards. Two home screen widgets show today as rings and the week as bars.
+Set daily goals for time, characters and cards. Characters leave out punctuation and spaces; cards count while they wait for AnkiDroid too. Two home screen widgets show today as rings and the week as bars.
 
 <img src="docs/widgets.png" width="480" alt="The two home screen widgets">
 

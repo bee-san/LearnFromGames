@@ -425,7 +425,7 @@ object ScreenAiFiles {
             readTimeout = 60_000
         }
         try {
-            if (connection.responseCode != 200) error("The ScreenAI download answered ${connection.responseCode}.")
+            if (connection.responseCode != 200) failed("The ScreenAI download answered ${connection.responseCode}.")
             val total = connection.contentLengthLong
             val digest = MessageDigest.getInstance("SHA-256")
             val counted = Counting(DigestInputStream(connection.inputStream, digest)) { progress(it, total) }
@@ -444,8 +444,8 @@ object ScreenAiFiles {
                 while (counted.read(rest) >= 0) Unit
             }
             val hex = digest.digest().joinToString("") { "%02x".format(it) }
-            if (hex != INSTANCE) error("The ScreenAI package did not match its checksum.")
-            if (kept == 0) error("The ScreenAI package held no model files.")
+            if (hex != INSTANCE) failed("The ScreenAI package did not match its checksum.")
+            if (kept == 0) failed("The ScreenAI package held no model files.")
             target.deleteRecursively()
             target.parentFile?.mkdirs()
             if (!staging.renameTo(target)) {
@@ -456,6 +456,10 @@ object ScreenAiFiles {
             connection.disconnect()
         }
     }
+
+    /** What the person reads, with [why] as the cause for the log. */
+    private fun failed(why: String): Nothing =
+        throw IllegalStateException("The text recognition download failed. Try again later.", IllegalStateException(why))
 
     private fun signedUrl(): String {
         val body = """{"package":"$PACKAGE","instance":{"hashAlgo":"SHA256","hexDigest":"$INSTANCE"}}"""
@@ -469,11 +473,11 @@ object ScreenAiFiles {
         }
         try {
             connection.outputStream.use { it.write(body.toByteArray()) }
-            if (connection.responseCode != 200) error("Chromium's package store answered ${connection.responseCode}.")
+            if (connection.responseCode != 200) failed("Chromium's package store answered ${connection.responseCode}.")
             val text = connection.inputStream.bufferedReader().use { it.readText() }
             // The reply is JSON behind an anti-hijacking prefix.
             return Regex("\"signedUrl\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)?.replace("\\u0026", "&")
-                ?: error("Chromium's package store gave no download address.")
+                ?: failed("Chromium's package store gave no download address.")
         } finally {
             connection.disconnect()
         }

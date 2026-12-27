@@ -576,7 +576,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     data class RecapState(
         val gameId: String? = null,
         val recap: Recap? = null,
-        val lineCount: Int = 0,
         val model: String = "",
         val writtenAt: Long = 0,
         val busy: Boolean = false,

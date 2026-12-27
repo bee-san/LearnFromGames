@@ -229,7 +229,7 @@ private fun MainViewModel.showRecap(gameId: String, row: RecapRow?) = _recap.upd
     val busy = writingRecap(gameId)
     if (row == null) return@update it.copy(busy = busy)
     it.copy(
-        recap = Json.decodeFromString<Recap>(row.json), lineCount = row.lineCount, model = row.model,
+        recap = Json.decodeFromString<Recap>(row.json), model = row.model,
         writtenAt = row.createdAt, busy = busy,
     )
 }

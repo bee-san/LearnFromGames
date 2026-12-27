@@ -108,7 +108,7 @@ fun AskScreen(
                     "Turn on", onTurnOn,
                 )
                 !hasKey -> Notice("Questions are answered by the model in Settings › Translation, with your OpenRouter key.", "Add key…", onKey)
-                else -> if (games.isNotEmpty()) Text("Answers stop where you've read up to, so nothing ahead is spoiled.", color = Lfg.Dim, fontSize = 14.sp)
+                else -> if (games.isNotEmpty()) Text("No spoilers past what you've read.", color = Lfg.Dim, fontSize = 14.sp)
             }
             if (ready) {
                 val focus = remember { FocusRequester() }

@@ -52,12 +52,12 @@ enum class Slot(val label: String, val detail: String) {
     NAMES("Names dictionary", "Who a name belongs to"),
     SENTENCE("Sentence", "Game line with word highlighted"),
     TRANSLATION("Sentence translation", "The line in your language"),
-    PICTURE("Picture", "Screenshot or animated AVIF"),
+    PICTURE("Picture", "Screenshot or moving picture"),
     AUDIO("Sentence audio", "Game voice or spoken line"),
-    WORD_AUDIO("Word audio", "Pronunciation from word audio DB"),
+    WORD_AUDIO("Word audio", "The word spoken aloud"),
     PITCH("Pitch accent", "Pitch drop numbers"),
     PITCH_CATEGORIES("Pitch category", "Heiban, odaka and so on"),
-    FREQUENCY("Frequency", "Average frequency rank"),
+    FREQUENCY("Frequency", "How common the word is"),
     MISC("Misc info", "Game name and AI explanation"),
 }
 
