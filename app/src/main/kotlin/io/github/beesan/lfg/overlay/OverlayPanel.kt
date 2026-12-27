@@ -191,7 +191,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
         val (text, tone) = when {
             !ai -> "Recaps use the model in Settings › Translation, with your OpenRouter key. Tap LFG to add one." to Tone.DIM
             chosen == null -> "Which recap? The current scene, the last session, or the story so far. " +
-                "Each uses only what you've read, so nothing ahead is spoiled." to Tone.DIM
+                "No spoilers past what you've read." to Tone.DIM
             else -> recapSays(answer)
         }
         val talk = if (ai && gameId != null) host.recapTalkUi(gameId) else null

@@ -159,16 +159,7 @@ private fun StepOne(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val subtitle = if (ui.game.detected.isNotEmpty()) {
-                    val inHost = ui.hostLabel ?: ui.game.packageName
-                    if (ui.game.namedBy.isNotEmpty() && !ui.game.namedBy.equals(inHost, ignoreCase = true)) {
-                        "In $inHost · via ${ui.game.namedBy}"
-                    } else {
-                        "In $inHost"
-                    }
-                } else {
-                    null
-                }
+                val subtitle = if (ui.game.detected.isNotEmpty()) "In ${ui.hostLabel ?: ui.game.packageName}" else null
                 if (subtitle != null) {
                     Text(subtitle, color = Lfg.Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -255,12 +246,7 @@ private fun ColumnScope.StepTwo(
 
         // ── Game name ────────────────────────────────────────────────────────
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Game name", color = Lfg.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (ui.game.namedBy.isNotEmpty()) {
-                    Pill("From ${ui.game.namedBy}", Lfg.Dim, Lfg.Soft)
-                }
-            }
+            Text("Game name", color = Lfg.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val fieldShape = RoundedCornerShape(10.dp)
                 BasicTextField(

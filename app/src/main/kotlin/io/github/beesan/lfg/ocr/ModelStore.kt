@@ -65,6 +65,7 @@ class ModelStore(context: Context) {
             _screenAi.value = ModelState.Ready
             true
         } catch (e: Exception) {
+            android.util.Log.w("LfgModels", "ScreenAI was not downloaded", e)
             _screenAi.value = ModelState.Failed(downloadProblem(e, "The text recognition download failed."))
             false
         }

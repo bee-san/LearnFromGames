@@ -348,7 +348,7 @@ fun GameStatsScreen(
                     }
                     val host = remember(game.packageName) { appLabel(context, game.packageName) }
                     Text(
-                        if (game.namedBy.isEmpty()) host else "In $host · detected via ${game.namedBy}",
+                        if (game.namedBy.isEmpty()) host else "In $host",
                         color = Lfg.Dim, fontSize = 14.sp, maxLines = 1,
                     )
                 }

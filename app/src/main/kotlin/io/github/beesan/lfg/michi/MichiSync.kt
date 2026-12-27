@@ -73,17 +73,18 @@ class MichiSync(
 
     /**
      * Sends what Michi does not have. [asked] is the person's own press: it goes ahead after a refusal, and while
-     * something is being read. Otherwise [busy] ends it between two parts.
+     * something is being read. Otherwise [busy] ends it between two parts. [meanwhile] goes ahead while something is
+     * read too, but leaves the last minute's for the next time.
      */
-    suspend fun run(asked: Boolean, busy: () -> Boolean = { false }): Result = withContext(Dispatchers.IO) {
+    suspend fun run(asked: Boolean, busy: () -> Boolean = { false }, meanwhile: Boolean = false): Result = withContext(Dispatchers.IO) {
         lock.withLock {
             val link = memory.link
             val before = memory.status
             when {
                 !link.on || !link.ready -> Result.STOPPED
                 !asked && before.trouble.isNotEmpty() && !before.again -> Result.STOPPED
-                !asked && busy() -> Result.LATER
-                else -> Sending(link, asked, busy).all()
+                !asked && !meanwhile && busy() -> Result.LATER
+                else -> Sending(link, asked, busy, meanwhile).all()
             }
         }
     }
@@ -91,7 +92,7 @@ class MichiSync(
     /** A row, the name Michi's problems call it by, and what is noted once it is there: a mark, or null to forget it. */
     private class Row(val json: String, val name: String, val id: String, val mark: String?)
 
-    private inner class Sending(private val link: MichiLink, private val asked: Boolean, private val busy: () -> Boolean) {
+    private inner class Sending(private val link: MichiLink, private val asked: Boolean, private val busy: () -> Boolean, private val meanwhile: Boolean) {
         private val rows = ArrayList<Row>()
         private var bytes = 0
         private var calls = 0
@@ -103,8 +104,9 @@ class MichiSync(
                 memory.sentTo = link.address
             }
             val now = clock()
+            val until = if (meanwhile && busy()) now - SETTLE_MS else now
             // Each gives a result only to end with it.
-            return games() ?: lines(now) ?: cards(now) ?: flush() ?: finish(now)
+            return games() ?: lines(until) ?: cards(until) ?: flush() ?: finish(now)
         }
 
         private fun finish(now: Long): Result {
@@ -165,7 +167,7 @@ class MichiSync(
             if (rows.isEmpty()) return null
             // Switched off, the text alone too, or given another address, since it began.
             if (changed()) return Result.STOPPED
-            if (!asked && busy()) return Result.LATER
+            if (!asked && !meanwhile && busy()) return Result.LATER
             calls++
             val answer = send(link, rows.joinToString(",", "{\"rows\":[", "]}") { it.json }.toByteArray())
             if (answer is MichiAnswer.Trouble) return trouble(answer)
@@ -197,6 +199,9 @@ class MichiSync(
         /** Rows in one call, and how much of Michi's 1 MB they may take. */
         const val MOST_ROWS = 2_000
         const val MOST_BYTES = 500_000
+
+        /** A line can be read before it is all there, and is put right by the next look: while reading goes on, one this new waits. */
+        const val SETTLE_MS = 60_000L
         private const val MOST_PROBLEMS = 50
     }
 }

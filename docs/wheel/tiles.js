@@ -133,7 +133,7 @@ window.LFG_WHEEL = {
    "label": "What next?",
    "about": "Where the story wants you to go next",
    "group": "AI",
-   "more": "What you're meant to do next to move the story on, based on recent lines."
+   "more": "What you're meant to do next to move the story on."
   },
   {
    "id": "ask",

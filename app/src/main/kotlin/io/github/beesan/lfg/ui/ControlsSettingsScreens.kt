@@ -175,8 +175,7 @@ fun RecognitionScreen(
     Group("Reader") {
         Card(
             "ScreenAI",
-            if (!screenAiBuilt) "Not in this build" else modelStatus(screenAi, "Installed") +
-                if (screenAi is ModelState.Missing) " · from Google's Chromium files" else "",
+            if (!screenAiBuilt) "Not in this build" else modelStatus(screenAi, "Installed"),
         ) {
             if (screenAiBuilt && (screenAi is ModelState.Missing || screenAi is ModelState.Failed)) LfgButton(if (screenAi is ModelState.Failed) "Try again" else "Download", onDownloadScreenAi)
         }
@@ -210,7 +209,6 @@ fun RecognitionScreen(
             }
         }
     }
-    Hint("VOCR spots new text, then ScreenAI reads it")
 }
 
 @Composable
@@ -224,7 +222,7 @@ fun MediaScreen(prefs: Prefs, recording: Boolean, onChange: ((Prefs) -> Prefs) -
         }
     }
     Group("Screenshots") {
-        Card("Animated picture", "A smooth animated AVIF instead of a still") {
+        Card("Animated picture", "A short moving clip instead of a still") {
             OnOff(prefs.animatedPicture) { v -> onChange { it.copy(animatedPicture = v) } }
         }
         Card("Trim black bars", "Crop card screenshots to the game") {
@@ -234,9 +232,9 @@ fun MediaScreen(prefs: Prefs, recording: Boolean, onChange: ((Prefs) -> Prefs) -
     if (prefs.sentenceAudio || prefs.animatedPicture) {
         Group("This session") {
             val detail = when {
-                recording && prefs.sentenceAudio && prefs.animatedPicture -> "Recording game audio and animation frames"
+                recording && prefs.sentenceAudio && prefs.animatedPicture -> "Recording game audio and the screen"
                 recording && prefs.sentenceAudio -> "Recording game audio"
-                recording -> "Recording animation frames"
+                recording -> "Recording the screen"
                 else -> "Not recording yet · Android asks once a session"
             }
             Card("Screen capture", detail) {

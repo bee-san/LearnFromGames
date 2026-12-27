@@ -186,7 +186,7 @@ fun AnkiFieldsScreen(
     if (wordField == null) {
         Hint("Map Word to a field so LFG can add cards.", Lfg.Warn)
     } else if (target.fields.isNotEmpty() && wordField != target.fields.first()) {
-        Hint("Duplicate checks look at the first field (${target.fields.first()}).", Lfg.Warn)
+        Hint("Map Word to the first field (${target.fields.first()}), or LFG can't tell which words already have a card.", Lfg.Warn)
     }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     Group("Fields") {

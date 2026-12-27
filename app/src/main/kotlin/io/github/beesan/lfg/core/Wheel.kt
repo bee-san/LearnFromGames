@@ -46,7 +46,7 @@ enum class WheelAction(val id: String, val label: String, val about: String, val
     TRANSLATE("translate", "Translate", "This line in your language", WheelGroup.AI, "Translate this line into your language."),
     EXPLAIN("explain", "Explain", "The line, part by part", WheelGroup.AI, "Break the line down part by part, with follow-up questions."),
     RECAP("recap", "Recap", "The scene, or the story so far", WheelGroup.AI, "Recap the current scene, last session, or the story so far."),
-    NEXT("next", "What next?", "Where the story wants you to go next", WheelGroup.AI, "What you're meant to do next to move the story on, based on recent lines."),
+    NEXT("next", "What next?", "Where the story wants you to go next", WheelGroup.AI, "What you're meant to do next to move the story on."),
     ASK("ask", "Ask", "Ask a question about the game", WheelGroup.AI, "Ask a question about the game, answered from the web without spoilers."),
     NUANCE("nuance", "Nuance", "Tone, politeness and feeling", WheelGroup.AI, "Tone, politeness and feeling: what the line says between the lines, and how it lands on a native speaker."),
     CULTURE("culture", "Culture", "References, customs and wordplay", WheelGroup.AI, "References, customs, idioms and wordplay in the line that a learner might miss."),
