@@ -243,8 +243,12 @@ fun DialogueScreen(
 internal fun updateNote(state: Updates.State, checked: Updates.Checked?, checking: Boolean): String = when {
     checking -> "Checking…"
     state is Updates.State.Available -> "LFG ${state.release.version} is out"
-    state is Updates.State.Downloading -> "Downloading LFG ${state.release.version}… ${(state.progress * 100).toInt()}%"
-    state is Updates.State.Ready -> "LFG ${state.release.version} is ready"
+    state is Updates.State.Downloading -> {
+        val percent = "${(state.progress * 100).toInt()}%"
+        if (state.instead) "LFG ${state.release.version} is out. Downloading it instead… $percent" else "Downloading LFG ${state.release.version}… $percent"
+    }
+    state is Updates.State.Ready -> state.newest?.let { "LFG ${it.version} is out" } ?: "LFG ${state.release.version} is ready"
+    state is Updates.State.Asking -> "Checking for a newer LFG…"
     state is Updates.State.Installing -> "Installing LFG ${state.release.version}…"
     state is Updates.State.Failed -> state.reason
     checked == Updates.Checked.UP_TO_DATE -> "Up to date"

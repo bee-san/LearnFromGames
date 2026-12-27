@@ -10,17 +10,15 @@ import android.os.Build
 import android.util.Log
 import androidx.core.content.edit
 import io.github.beesan.lfg.update.InstallReceiver
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -34,21 +32,21 @@ import java.security.MessageDigest
 
 /**
  * LFG's own newer versions, from GitHub's releases. Three steps, each callable alone:
- * [check] asks GitHub (once a day as the app opens, and daily from
- * [io.github.beesan.lfg.update.UpdateWorker]), [download] fetches the APK for this device into
- * the cache, and [install] hands it to Android. Installing closes LFG and stops a game being
- * read, so it only ever follows a tap, never the worker. [state] is what the screens show.
+ * [check] asks GitHub (as the app opens, and daily from [io.github.beesan.lfg.update.UpdateWorker]),
+ * [download] fetches the newest release's APK for this device into the cache, and [install] asks
+ * once more and hands the newest to Android. Installing closes LFG and stops a game being read, so
+ * it only ever follows a tap, never the worker. [state] is what the screens show. What is decided
+ * on the way is [Updater]'s; this is what Android has a part in.
  */
 object Updates {
     private const val TAG = "LfgUpdates"
 
-    /** The one place GitHub is asked: point it at a stand-in server to try the updater out. */
-    private const val LATEST = "https://api.github.com/repos/bee-san/LearnFromGames/releases/latest"
+    /**
+     * The one place GitHub is asked: point it at a stand-in server to try the updater out. The list
+     * and not "latest", which may be a release whose APKs are still to come.
+     */
+    private const val RELEASES = "https://api.github.com/repos/bee-san/LearnFromGames/releases?per_page=10"
     private const val PREFS = "updates"
-    private const val DAY_MS = 24 * 60 * 60 * 1000L
-
-    /** How long "installing" is believed with no word from Android: its question left unanswered would otherwise hold the button for good. */
-    private const val INSTALL_MS = 60_000L
 
     /** The least Android's question is up for: LFG's pages in front again any sooner are only what was behind it as it opened. */
     private const val QUESTION_MS = 2_000L
@@ -74,11 +72,17 @@ object Updates {
         /** A newer release that is not here yet: waiting to be fetched, or one with no APK for this device. */
         data class Available(override val release: Release) : State
 
-        /** Being fetched; [progress] goes from 0 to 1. */
-        data class Downloading(override val release: Release, val progress: Float) : State
+        /** Being fetched; [progress] goes from 0 to 1. [instead] when Install was tapped for an older one. */
+        data class Downloading(override val release: Release, val progress: Float, val instead: Boolean = false) : State
 
-        /** Fetched and checked: [file] waits for a tap on Install. */
-        data class Ready(override val release: Release, val file: File) : State
+        /**
+         * Fetched and checked: [file] waits for a tap on Install. [newest] is a later release that is
+         * not here yet: a tap gets that one first, when it can.
+         */
+        data class Ready(override val release: Release, val file: File, val newest: Release? = null) : State
+
+        /** Install was tapped, and GitHub is asked whether [release] is still the newest. */
+        data class Asking(override val release: Release) : State
 
         /** Handed to Android, which ends LFG when it is done. */
         data class Installing(override val release: Release) : State
@@ -106,11 +110,12 @@ object Updates {
     private val _state = MutableStateFlow<State>(State.None)
     val state: StateFlow<State> = _state
 
-    /** Held while a download runs, so the worker and the app never fetch the same file twice at once. */
-    private val lock = Mutex()
+    /** Whether LFG's pages are on a screen: a version other than the one tapped only goes in while they are. */
+    @Volatile
+    var showing = false
 
     @Volatile
-    private var installStarted = 0L
+    private var made: Updater? = null
 
     /** How long after LFG put a version of itself in its pages are still opened again. */
     private const val REOPEN_MS = 120_000L
@@ -132,135 +137,54 @@ object Updates {
 
     private fun folder(context: Context) = File(context.cacheDir, "update")
 
+    private fun updater(context: Context): Updater = made ?: synchronized(this) {
+        made ?: make(context.applicationContext).also { made = it }
+    }
+
+    private fun make(app: Context) = Updater(
+        folder(app), notes(app), github, Build.SUPPORTED_ABIS.toList(), installed = { installed(app) }, _state, log = { Log.w(TAG, it) },
+    )
+
+    private fun notes(context: Context) = object : Updater.Notes {
+        private val prefs = prefs(context)
+
+        override fun text(key: String): String? = prefs.getString(key, null)
+
+        override fun number(key: String): Long = prefs.getLong(key, 0)
+
+        override fun write(values: Map<String, Any?>) = prefs.edit {
+            for ((key, value) in values) if (value is Long) putLong(key, value) else putString(key, value as String?)
+        }
+    }
+
+    private val github = object : Updater.GitHub {
+        override fun releases(): String? {
+            val connection = URL(RELEASES).openConnection() as HttpURLConnection
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
+            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            try {
+                if (connection.responseCode != 200) return null
+                return connection.inputStream.use { it.readBytes().decodeToString() }
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+        override fun fetch(url: String, to: File, progress: (got: Long, length: Long) -> Unit) = fetchTo(url, to, progress)
+    }
+
     /**
-     * Looks for a newer release and brings [state] up to date. GitHub is asked at most once a
-     * day, unless [force] says to ask now ("Check now" in Settings, and the daily worker).
+     * Looks for a newer release and brings [state] up to date. GitHub is asked at most once a day,
+     * or once an hour while an update waits, unless [force] says to ask now ("Check now" in
+     * Settings, a tap on Update, and the daily worker).
      */
     suspend fun check(context: Context, force: Boolean = false): Checked = withContext(Dispatchers.IO) {
-        if (!asks(context)) return@withContext Checked.SKIPPED
-        val prefs = prefs(context)
-        val now = System.currentTimeMillis()
-        var problem: Checked? = null
-        if (force || now - prefs.getLong("checked", 0) >= DAY_MS) {
-            try {
-                val latest = fetch()
-                if (latest == null) {
-                    problem = Checked.FAILED
-                } else {
-                    prefs.edit {
-                        putLong("checked", now)
-                        putString("version", latest.version)
-                        putString("url", latest.url)
-                        putString("digest", latest.digest)
-                        putLong("size", latest.size)
-                    }
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "No word of a newer release: ${e.message}")
-                problem = if (e is IOException) Checked.OFFLINE else Checked.FAILED
-            }
-        }
-        settle(context)
-        if (_state.value !is State.None) Checked.NEWER else problem ?: Checked.UP_TO_DATE
+        if (asks(context)) updater(context).check(force) else Checked.SKIPPED
     }
 
-    /** GitHub's latest release, or null when it answered with something else. Throws when it cannot be reached. */
-    private fun fetch(): Release? {
-        val connection = URL(LATEST).openConnection() as HttpURLConnection
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 10_000
-        connection.setRequestProperty("Accept", "application/vnd.github+json")
-        try {
-            if (connection.responseCode != 200) return null
-            return parse(connection.inputStream.use { it.readBytes().decodeToString() }, Build.SUPPORTED_ABIS.toList())
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    /** The release GitHub last told of, newer or not. */
-    private fun known(context: Context): Release? {
-        val prefs = prefs(context)
-        val version = prefs.getString("version", null) ?: return null
-        val url = prefs.getString("url", null) ?: return null
-        return Release(version, url, prefs.getString("digest", null), prefs.getLong("size", 0))
-    }
-
-    /** The release to fetch: newer than what is installed, with an APK for this device. */
-    private fun wanted(context: Context): Release? = known(context)?.takeIf { it.apk && newer(it.version, installed(context)) }
-
-    /** [state] with nothing under way. A download is left alone, and so is an install just begun. */
-    private fun settle(context: Context) {
-        if (lock.isLocked) return
-        if (_state.value is State.Installing && System.currentTimeMillis() - installStarted < INSTALL_MS) return
-        _state.value = rest(context)
-    }
-
-    /** The state from what GitHub last said and what the cache holds; downloads no longer wanted are deleted on the way. */
-    private fun rest(context: Context): State {
-        val wanted = wanted(context)
-        val file = wanted?.let { File(folder(context), fileName(it.version)) }
-        tidy(folder(context), file)
-        val downloaded = if (wanted != null && file != null && file.isFile && whole(file.length(), wanted)) file else null
-        return resting(known(context), installed(context), downloaded)
-    }
-
-    private fun tidy(folder: File, keep: File?) {
-        for (name in stale(folder.list()?.toList().orEmpty(), keep?.name)) File(folder, name).delete()
-    }
-
-    /**
-     * Fetches the newer release's APK into the cache, unless it is already there whole. The
-     * file is written beside its final name and renamed once it is complete and matches
-     * GitHub's digest. False only when it was tried and failed, so trying again is worth it.
-     */
-    suspend fun download(context: Context): Boolean = withContext(Dispatchers.IO) {
-        lock.withLock {
-            if (_state.value is State.Installing && System.currentTimeMillis() - installStarted < INSTALL_MS) return@withContext true
-            val release = wanted(context)
-            if (release == null) {
-                _state.value = rest(context)
-                return@withContext true
-            }
-            val dir = folder(context)
-            val file = File(dir, fileName(release.version))
-            tidy(dir, file)
-            if (file.isFile && whole(file.length(), release)) {
-                _state.value = State.Ready(release, file)
-                return@withContext true
-            }
-            val part = File(dir, file.name + ".part")
-            _state.value = State.Downloading(release, 0f)
-            try {
-                dir.mkdirs()
-                var shown = 0
-                fetchTo(release.url, part) { got, length ->
-                    // Stopped by WorkManager, as when the network goes: no more is read.
-                    ensureActive()
-                    val total = if (length > 0) length else release.size
-                    val percent = if (total > 0) (got * 100 / total).toInt().coerceIn(0, 100) else 0
-                    if (percent != shown) {
-                        shown = percent
-                        _state.value = State.Downloading(release, percent / 100f)
-                    }
-                }
-                if (!whole(part.length(), release) || !matches(part, release.digest)) throw IOException("The file is not the one GitHub describes")
-                if (!part.renameTo(file)) throw IOException("The file could not be renamed")
-                _state.value = State.Ready(release, file)
-                true
-            } catch (e: CancellationException) {
-                part.delete()
-                _state.value = State.Available(release)
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "LFG ${release.version} was not fetched: $e")
-                part.delete()
-                file.delete()
-                _state.value = State.Failed(release, "Couldn't download LFG ${release.version}")
-                false
-            }
-        }
-    }
+    /** Fetches the newest release's APK into the cache, unless it is there. False only when it was tried and failed. */
+    suspend fun download(context: Context): Boolean = withContext(Dispatchers.IO) { updater(context).download() }
 
     private fun fetchTo(url: String, to: File, progress: (got: Long, length: Long) -> Unit) {
         val connection = URL(url).openConnection() as HttpURLConnection
@@ -288,15 +212,15 @@ object Updates {
     }
 
     /**
-     * Hands the fetched APK to Android. Only ever called for a tap: the install ends LFG, and
-     * with it the reading of a game. Android asks the person the first time; once LFG has
-     * installed itself, later versions go in without a question. What comes of it reaches
-     * [InstallReceiver], and from there [installEnded].
+     * Hands the newest APK to Android, fetching it first when GitHub has a newer one than was
+     * offered ([Updater.toInstall]). Only ever called for a tap: the install ends LFG, and with it
+     * the reading of a game. Android asks the person the first time; once LFG has installed itself,
+     * later versions go in without a question. What comes of it reaches [InstallReceiver], and from
+     * there [installEnded].
      */
     suspend fun install(context: Context): Unit = withContext(Dispatchers.IO) {
-        val ready = _state.value as? State.Ready ?: return@withContext
-        installStarted = System.currentTimeMillis()
-        _state.value = State.Installing(ready.release)
+        val updater = updater(context)
+        val ready = updater.toInstall { showing } ?: return@withContext
         try {
             val installer = context.packageManager.packageInstaller
             // One left behind by a question nobody answered. Android reports each as a failure, which is not this install's.
@@ -334,13 +258,13 @@ object Updates {
         } catch (e: Exception) {
             Log.w(TAG, "LFG ${ready.release.version} was not installed: $e")
             prefs(context).edit { remove("installing") }
-            installStarted = 0
+            updater.installStarted = 0
             _state.value = State.Failed(ready.release, "Couldn't install LFG ${ready.release.version}")
             return@withContext
         }
         // Android says nothing of a question left unanswered: the button comes back by itself.
-        delay(INSTALL_MS)
-        settle(context)
+        delay(Updater.INSTALL_MS)
+        updater.settle()
     }
 
     /**
@@ -348,7 +272,11 @@ object Updates {
      * Android's question was backed out of, and Android does not say so. The button comes back.
      */
     fun inFront(context: Context) {
-        if (_state.value is State.Installing && System.currentTimeMillis() - installStarted >= QUESTION_MS && !lock.isLocked) _state.value = rest(context)
+        if (_state.value !is State.Installing) return
+        val updater = updater(context)
+        if (System.currentTimeMillis() - updater.installStarted < QUESTION_MS) return
+        updater.installStarted = 0
+        updater.settle()
     }
 
     /**
@@ -360,11 +288,12 @@ object Updates {
         if (status == PackageInstaller.STATUS_SUCCESS || abandoned.remove(session)) return
         Log.w(TAG, "Not installed ($status): $message")
         prefs(context).edit { remove("installing") }
-        installStarted = 0
-        val release = _state.value.release ?: wanted(context) ?: return
+        val updater = updater(context)
+        updater.installStarted = 0
+        val release = _state.value.release ?: updater.rest().release ?: return
         // Backed out of Android's question: the file is still there, and so is the button.
         if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
-            if (!lock.isLocked) _state.value = rest(context)
+            updater.settle()
             return
         }
         // A file Android cannot read is fetched again another time.
@@ -394,7 +323,7 @@ object Updates {
             // For the reading service, should it start after this: it is what may open LFG's pages again.
             if (own) putLong("updated", System.currentTimeMillis())
         }
-        tidy(folder(context), null)
+        updater(context).clear()
         return own
     }
 
@@ -414,10 +343,32 @@ object Updates {
         return true
     }
 
-    /** The release in GitHub's answer: the APK for the first ABI this phone runs, or the release page. */
-    fun parse(json: String, abis: List<String>): Release? {
-        val release = Json.parseToJsonElement(json).jsonObject
-        val tag = release["tag_name"]?.jsonPrimitive?.content ?: return null
+    /** What GitHub's list comes down to: the [release] to go to, and a later one's version when its APKs are still to [come][coming]. */
+    data class Answer(val release: Release, val coming: String?)
+
+    /** A finished version's tag: numbers and nothing else, unlike "v0.2.0-beta". */
+    private val FINISHED = Regex("v?\\d+(\\.\\d+)*")
+
+    /**
+     * The newest release in GitHub's list with an APK for this device, by its number and not by its
+     * place in the list; drafts and pre-releases are passed over. When none has one, the newest with
+     * the link to its page. Null when there is no release in it.
+     */
+    fun newest(json: String, abis: List<String>): Answer? {
+        val list = Json.parseToJsonElement(json) as? JsonArray ?: return null
+        val releases = list.map { it.jsonObject }
+            .filterNot { it.says("draft") || it.says("prerelease") }
+            .mapNotNull { parse(it, abis) }
+            .sortedWith { a, b -> if (newer(a.version, b.version)) -1 else if (newer(b.version, a.version)) 1 else 0 }
+        val release = releases.firstOrNull { it.apk } ?: releases.firstOrNull() ?: return null
+        return Answer(release, releases.first().version.takeIf { it != release.version })
+    }
+
+    private fun JsonObject.says(key: String) = this[key]?.jsonPrimitive?.booleanOrNull == true
+
+    /** One release: with the APK for the first ABI this phone runs, or its page. Null when it is no finished version. */
+    private fun parse(release: JsonObject, abis: List<String>): Release? {
+        val tag = release["tag_name"]?.jsonPrimitive?.content?.takeIf(FINISHED::matches) ?: return null
         val page = release["html_url"]?.jsonPrimitive?.content ?: return null
         val apks = release["assets"]?.jsonArray.orEmpty().map { it.jsonObject }.filter { it.name().endsWith(".apk") }
         val apk = abis.firstNotNullOfOrNull { abi -> apks.firstOrNull { it.name().endsWith("-$abi.apk") } }
@@ -456,13 +407,23 @@ object Updates {
     fun stale(names: List<String>, keep: String?): List<String> = names.filter { keep == null || (it != keep && it != "$keep.part") }
 
     /**
-     * The state with nothing under way: nothing when [release] is no newer than [installed],
-     * ready when its APK is already [downloaded], and otherwise there to be fetched.
+     * The state with nothing under way: nothing when the [newest] release is no newer than what is
+     * [installed], ready when its APK is [here], and otherwise there to be fetched. An older APK that
+     * is [here] is still offered until the newest one is; one that GitHub has taken back or changed
+     * since is not.
      */
-    fun resting(release: Release?, installed: String, downloaded: File?): State = when {
-        release == null || !newer(release.version, installed) -> State.None
-        downloaded != null -> State.Ready(release, downloaded)
-        else -> State.Available(release)
+    fun resting(newest: Release?, installed: String, here: State.Ready?): State = when {
+        newest == null || !newer(newest.version, installed) -> State.None
+        here != null && here.release == newest -> here
+        here != null && newest.apk && newer(here.release.version, installed) && newer(newest.version, here.release.version) -> here.copy(newest = newest)
+        else -> State.Available(newest)
+    }
+
+    /** The release there is to fetch, when [state] has one that is not here. */
+    fun toFetch(state: State): Release? = when (state) {
+        is State.Available -> state.release.takeIf { it.apk }
+        is State.Ready -> state.newest
+        else -> null
     }
 
     /** [file]'s SHA-256, in lower-case hex. */

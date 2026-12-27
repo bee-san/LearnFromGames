@@ -130,8 +130,10 @@ fun HomeScreen(
 internal fun updateBanner(state: Updates.State): Pair<String, String>? = when (state) {
     Updates.State.None -> null
     is Updates.State.Available -> "LFG ${state.release.version} is out" to "Update"
-    is Updates.State.Downloading -> "Downloading LFG ${state.release.version}…" to ""
-    is Updates.State.Ready -> "LFG ${state.release.version} is ready" to "Install"
+    is Updates.State.Downloading ->
+        (if (state.instead) "LFG ${state.release.version} is out. Downloading it instead…" else "Downloading LFG ${state.release.version}…") to ""
+    is Updates.State.Ready -> (state.newest?.let { "LFG ${it.version} is out" } ?: "LFG ${state.release.version} is ready") to "Install"
+    is Updates.State.Asking -> "Checking for a newer LFG…" to ""
     is Updates.State.Installing -> "Installing LFG ${state.release.version}…" to ""
     is Updates.State.Failed -> "LFG ${state.release.version} is out" to "Update"
 }
