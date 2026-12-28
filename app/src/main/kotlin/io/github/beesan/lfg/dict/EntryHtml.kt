@@ -618,8 +618,9 @@ object EntryHtml {
         "for(var i=0;i<d.length;i++)if(d[i].dataset.dictionary===n){t=d[i].firstElementChild;break;}if(t)t.setAttribute('data-on','');}" +
         "else if(b&&g>=0){var l=b.querySelectorAll('li[data-g]');for(var i=0;i<l.length;i++)if(+l[i].dataset.g===g){t=l[i];break;}}" +
         "var k=t?e+(x?':b:'+x.dataset.b+x.open:n!=null?':n:'+n:':g:'+g):'';if(t&&k!==LFG_AT&&t.scrollIntoView){if(x)x.scrollIntoView({block:'nearest'});t.scrollIntoView({block:'nearest'});" +
-        // A summary taller than the page (a large picture in it) from its top, where its name and its button are.
-        "if(x&&t.getBoundingClientRect().top<12)t.scrollIntoView();}LFG_AT=k;lfgPlace();}" +
+        // Room over the summary for its button, which an older WebView (the Android 13 emulator's) leaves out in a dictionary that hides what leaves its
+        // boxes; and a summary taller than the page (a large picture in it) from its top, where its name and its button are.
+        "var y=t.getBoundingClientRect().top-12;if(x&&y<0)scrollBy(0,y);}LFG_AT=k;lfgPlace();}" +
         // The button lies over the marked box's corner from outside the dictionary, whose own style may cut off what leaves its boxes.
         "function lfgPlace(){var c=document.getElementById('lfg-here'),t=c&&document.querySelector('.lfg-at');if(!t)return;var r=t.getBoundingClientRect();" +
         "c.style.visibility=t.getClientRects().length?'':'hidden';c.style.top=Math.max(2,r.top+scrollY-9)+'px';" +
