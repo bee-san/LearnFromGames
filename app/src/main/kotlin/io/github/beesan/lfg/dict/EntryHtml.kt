@@ -608,18 +608,25 @@ object EntryHtml {
         "document.addEventListener('toggle',function(v){var d=v.target,b=d.dataset&&d.dataset.b;if(!b)return;" +
         "if(d.open===(d.lfgOpen===undefined?d.hasAttribute('data-o'):d.lfgOpen))return;d.lfgOpen=d.open;b=b.split(':');if(window.lfgApp)lfgApp.box(+b[0],+b[1],d.open);},true);" +
         "var LFG_AT='';function lfgAt(e,n,g,x,w){var o=document.querySelectorAll('.lfg-fold[data-on]');for(var i=0;i<o.length;i++)o[i].removeAttribute('data-on');" +
-        "o=document.querySelectorAll('.lfg-at');for(var i=0;i<o.length;i++){o[i].classList.remove('lfg-at');var c=o[i].lastElementChild;if(c&&c.className==='lfg-key')c.remove();}" +
+        "o=document.querySelectorAll('.lfg-at');for(var i=0;i<o.length;i++)o[i].classList.remove('lfg-at');o=document.getElementById('lfg-here');if(o)o.remove();" +
         "o=document.querySelectorAll('.lfg-entry[data-boxed]');for(var i=0;i<o.length;i++)o[i].removeAttribute('data-boxed');" +
         "var t=null,x=x==null?null:document.querySelector('details[data-b=\"'+e+':'+x+'\"]'),b=document.getElementById('e'+e);" +
-        // A box is marked on its summary, with the button that opens it written there; the box then comes into sight, and its summary before the rest of it.
+        // A box is marked on its summary, with the button that opens it written on its corner (lfgPlace); the box then comes into sight, and its summary before the rest of it.
         "if(b&&x){t=x;for(var i=0;i<x.children.length;i++)if(x.children[i].tagName==='SUMMARY'){t=x.children[i];break;}t.classList.add('lfg-at');b.setAttribute('data-boxed','');" +
-        "if(w){var c=document.createElement('span');c.className='lfg-key';c.setAttribute('aria-hidden','true');c.textContent=w;t.appendChild(c);}}" +
+        "if(w){var c=document.createElement('span');c.id='lfg-here';c.className='lfg-key';c.setAttribute('aria-hidden','true');c.textContent=w;document.body.appendChild(c);}}" +
         "else if(b&&n!=null){var d=b.querySelectorAll('.lfg-dict');" +
         "for(var i=0;i<d.length;i++)if(d[i].dataset.dictionary===n){t=d[i].firstElementChild;break;}if(t)t.setAttribute('data-on','');}" +
         "else if(b&&g>=0){var l=b.querySelectorAll('li[data-g]');for(var i=0;i<l.length;i++)if(+l[i].dataset.g===g){t=l[i];break;}}" +
         "var k=t?e+(x?':b:'+x.dataset.b+x.open:n!=null?':n:'+n:':g:'+g):'';if(t&&k!==LFG_AT&&t.scrollIntoView){if(x)x.scrollIntoView({block:'nearest'});t.scrollIntoView({block:'nearest'});" +
-        // A summary taller than the page (a large picture in it) from its top, where its name and its button are.
-        "if(x&&t.getBoundingClientRect().top<12)t.scrollIntoView();}LFG_AT=k;}" +
+        // Room over the summary for its button, which an older WebView (the Android 13 emulator's) leaves out in a dictionary that hides what leaves its
+        // boxes; and a summary taller than the page (a large picture in it) from its top, where its name and its button are.
+        "var y=t.getBoundingClientRect().top-12;if(x&&y<0)scrollBy(0,y);}LFG_AT=k;lfgPlace();}" +
+        // The button lies over the marked box's corner from outside the dictionary, whose own style may cut off what leaves its boxes.
+        "function lfgPlace(){var c=document.getElementById('lfg-here'),t=c&&document.querySelector('.lfg-at');if(!t)return;var r=t.getBoundingClientRect();" +
+        "c.style.visibility=t.getClientRects().length?'':'hidden';c.style.top=Math.max(2,r.top+scrollY-9)+'px';" +
+        "c.style.left=Math.min(r.right+9,document.documentElement.clientWidth-2)-c.offsetWidth+scrollX+'px';}" +
+        // It stays there when a picture comes in, a box opens or the page changes size.
+        "document.addEventListener('scroll',lfgPlace,true);document.addEventListener('DOMContentLoaded',function(){new ResizeObserver(lfgPlace).observe(document.body);});" +
         "function lfgShow(h){document.body.innerHTML=h;lfgFolds();LFG_AT='';window.scrollTo(0,0);}" +
         "function lfgKnown(k){for(var i=0,b;b=document.getElementById('k'+i);i++){b.hidden=!k;b.setAttribute('aria-pressed',k&&k[i]?'true':'false');}}" +
         "function lfgPad(k){var r=document.documentElement;if(k)r.setAttribute('data-pad','');else r.removeAttribute('data-pad');" +
@@ -751,8 +758,8 @@ html[data-pad] .lfg-actions{gap:10px}
 .lfg-fold{display:flex;align-items:center;justify-content:space-between;margin:-7px -10px -4px;padding:7px 10px 4px;min-height:30px;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 .lfg-fold:active{background:var(--soft);border-radius:10px}
 .lfg-fold[data-on]{background:var(--soft);box-shadow:inset 0 0 0 2px var(--accent);border-radius:10px}
-.lfg-at{position:relative;background:var(--soft)!important;box-shadow:inset 0 0 0 2px var(--accent)!important;border-radius:6px;scroll-margin:12px}
-.lfg-at>.lfg-key{display:grid!important;top:-9px;right:-9px;bottom:auto}
+.lfg-at{background:var(--soft)!important;box-shadow:inset 0 0 0 2px var(--accent)!important;border-radius:6px;scroll-margin:12px}
+#lfg-here{display:grid;right:auto;bottom:auto;z-index:9}
 .lfg-chevron{flex:none;width:18px;height:18px;fill:none;stroke:var(--dim);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transform:rotate(180deg)}
 .lfg-dict[data-folded]{padding-bottom:7px}
 .lfg-dict[data-folded]>.lfg-fold{margin-bottom:-7px;padding-bottom:7px}

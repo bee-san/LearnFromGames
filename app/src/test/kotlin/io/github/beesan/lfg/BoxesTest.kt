@@ -3,6 +3,9 @@ package io.github.beesan.lfg
 
 import io.github.beesan.lfg.anki.AnkiBridge
 import io.github.beesan.lfg.anki.CardMaker
+import io.github.beesan.lfg.core.EntryLook
+import io.github.beesan.lfg.core.EntryStyle
+import io.github.beesan.lfg.core.Palette
 import io.github.beesan.lfg.data.LineStore
 import io.github.beesan.lfg.dict.Entry
 import io.github.beesan.lfg.dict.EntryHtml
@@ -78,6 +81,15 @@ class BoxesTest {
         assertEquals("""lfgAt(0,null,-1,3,"B");""", EntryHtml.atScript(0, null, emptySet(), box = 3, key = "B"))
         assertEquals("lfgBoxes({\"0:1\":true,\"2:6\":false});", EntryHtml.boxScript(mapOf(0 to mapOf(1 to true), 2 to mapOf(6 to false))))
         assertEquals("lfgBoxes({});", EntryHtml.boxScript(emptyMap()))
+    }
+
+    @Test
+    fun theButtonOnTheMarkedBoxIsOutsideTheDictionary() {
+        // In the box, a dictionary that hides what leaves its boxes (`overflow: hidden`) cut it off.
+        val head = EntryHtml.listHead(emptyList(), EntryStyle(EntryLook.CARDS, Palette.of(Palette.PINK, Palette.THEME_DARK, systemDark = true)))
+        assertTrue(head.contains("c.id='lfg-here'"))
+        assertTrue(head.contains("document.body.appendChild(c)"))
+        assertFalse(head.contains("t.appendChild(c)"))
     }
 
     private val asked = ArrayList<Heard>()
