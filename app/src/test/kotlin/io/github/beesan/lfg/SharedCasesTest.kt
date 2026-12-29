@@ -6,6 +6,7 @@ import io.github.beesan.lfg.core.Blocks
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.CharBox
 import io.github.beesan.lfg.core.Furigana
+import io.github.beesan.lfg.core.Palette
 import io.github.beesan.lfg.core.TextLine
 import io.github.beesan.lfg.core.Updates
 import io.github.beesan.lfg.dict.Entry
@@ -222,6 +223,30 @@ class SharedCasesTest {
             }
         } finally {
             dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun colours() {
+        val list = Json.parseToJsonElement(resource("/cases/colours.json").decodeToString()).jsonObject.getValue("cases").jsonArray.map { it.jsonObject }
+            // The other app's own colours, which this one doesn't have yet.
+            .filter { it.text("id") != "blood" }
+        fun hex(colour: Int) = "#%06x".format(colour and 0xFFFFFF)
+        assertEquals(list.map { it.text("id") to it.text("name") }.distinct(), Palette.SCHEMES)
+        for ((scheme, _) in Palette.SCHEMES) {
+            val lines = list.filter { it.text("id") == scheme }
+            assertEquals(scheme, lines.singleOrNull()?.yes("dark"), Palette.fixed(scheme))
+            for (line in lines) {
+                val p = Palette.of(scheme, if (line.yes("dark")) Palette.THEME_DARK else Palette.THEME_LIGHT, systemDark = false)
+                val own = mapOf(
+                    "bg" to p.bg, "surface" to p.surface, "sunken" to p.sunken, "border" to p.border, "borderStrong" to p.borderStrong,
+                    "text" to p.text, "dim" to p.dim, "accent" to p.accent, "fill" to p.fill, "onFill" to p.onFill, "soft" to p.soft,
+                    "ok" to p.ok, "okSoft" to p.okSoft, "warn" to p.warn, "error" to p.error,
+                    "ringTime" to p.ringTime, "ringChars" to p.ringChars, "ringCards" to p.ringCards,
+                    "chip" to p.chip, "freqName" to p.freqName, "freqNameText" to p.freqNameText,
+                )
+                assertEquals("$scheme, dark ${p.dark}", line.filterKeys { it !in setOf("id", "name", "dark") }.mapValues { it.value.text }, own.mapValues { hex(it.value) })
+            }
         }
     }
 }

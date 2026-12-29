@@ -314,7 +314,7 @@ private fun ColumnScope.StepTwo(
                 if (ui.searching) {
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
-                        color = Lfg.Fill,
+                        color = Lfg.Edge,
                         trackColor = Lfg.Sunken,
                     )
                     val queryShown = ui.lastQuery.ifBlank { ui.title }
@@ -497,7 +497,7 @@ private fun WelcomeChoice(
 ) {
     val shape = RoundedCornerShape(14.dp)
     val bg = if (primary) Lfg.Fill else Lfg.Surface
-    val border = if (primary) Lfg.Fill else Lfg.BorderStrong
+    val border = if (primary) Lfg.Edge else Lfg.BorderStrong
     val titleColor = if (primary) Lfg.OnFill else Lfg.Text
     val detailColor = if (primary) Lfg.OnFill.copy(alpha = 0.85f) else Lfg.Dim
     Column(
@@ -522,11 +522,11 @@ private fun RadioDot(selected: Boolean) {
         modifier = Modifier
             .size(18.dp)
             .clip(CircleShape)
-            .border(2.dp, if (selected) Lfg.Fill else Lfg.BorderStrong, CircleShape),
+            .border(2.dp, if (selected) Lfg.Edge else Lfg.BorderStrong, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         if (selected) {
-            Box(Modifier.size(9.dp).clip(CircleShape).background(Lfg.Fill))
+            Box(Modifier.size(9.dp).clip(CircleShape).background(Lfg.Edge))
         }
     }
 }
@@ -545,7 +545,7 @@ private fun VnChoiceCard(
             .focusRing(shape)
             .clip(shape)
             .background(if (selected) Lfg.Soft else Lfg.Surface)
-            .border(if (selected) 2.dp else 1.dp, if (selected) Lfg.Fill else Lfg.Border, shape)
+            .border(if (selected) 2.dp else 1.dp, if (selected) Lfg.Edge else Lfg.Border, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Top,
@@ -610,7 +610,7 @@ private fun SkipVnCard(selected: Boolean, onClick: () -> Unit) {
             .focusRing(shape)
             .clip(shape)
             .background(if (selected) Lfg.Soft else Lfg.Surface)
-            .border(if (selected) 2.dp else 1.dp, if (selected) Lfg.Fill else Lfg.Border, shape)
+            .border(if (selected) 2.dp else 1.dp, if (selected) Lfg.Edge else Lfg.Border, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

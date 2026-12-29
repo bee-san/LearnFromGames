@@ -38,6 +38,7 @@ internal object Ink {
     val SURFACE get() = palette.surface
     val SUNKEN get() = palette.sunken
     val FILL get() = palette.fill
+    val EDGE get() = palette.edge
     val ON_FILL get() = palette.onFill
 }
 
@@ -180,7 +181,7 @@ internal fun Context.pill(text: String, primary: Boolean, sizeSp: Float = 14f, o
     setPadding(dp(16f), 0, dp(16f), 0)
     includeFontPadding = false
     setTextColor(if (primary) Ink.ON_FILL else Ink.TEXT)
-    background = rounded(if (primary) Ink.FILL else Ink.SURFACE, if (primary) Ink.FILL else Ink.BORDER_STRONG, dp(19f).toFloat())
+    background = rounded(if (primary) Ink.FILL else Ink.SURFACE, if (primary) Ink.EDGE else Ink.BORDER_STRONG, dp(19f).toFloat())
     isFocusable = false
     setOnClickListener { onPress() }
 }

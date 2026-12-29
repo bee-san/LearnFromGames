@@ -31,6 +31,9 @@ draw it or make it up.
 Each file of `test/cases` is JSON, `{"about": "...", "cases": [...]}`, one case to a line. `about`
 says what is asked. Offsets into text are left out, because the apps count them differently.
 
+`colours.json` is the list of colour schemes both apps have. Each keeps the colours in its own code,
+and its test compares them with the list. Blood is the second app's own look.
+
 `SharedCasesTest` runs them here: `./gradlew :app:testDebugUnitTest --tests '*SharedCasesTest'`.
 The lookups need the dictionary engine built for the computer the tests run on, which
 `tools/check.sh` does; without it that one test is skipped.

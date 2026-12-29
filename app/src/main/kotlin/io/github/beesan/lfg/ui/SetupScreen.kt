@@ -183,7 +183,7 @@ private fun Option(name: String, detail: String, chosen: Boolean, modifier: Modi
             .focusRing(shape)
             .clip(shape)
             .background(Lfg.Surface)
-            .border(if (chosen) 2.dp else 1.dp, if (chosen) Lfg.Fill else Lfg.Border, shape)
+            .border(if (chosen) 2.dp else 1.dp, if (chosen) Lfg.Edge else Lfg.Border, shape)
             .clickable(onClick = onPick)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -363,7 +363,7 @@ private fun Downloads(dictionary: DictState, reader: ModelState, prefs: Prefs, a
     ) {
         Text(said, color = if (failed != null || !ScreenAi.available()) Lfg.Error else if (done) Lfg.Ok else Lfg.Dim, fontSize = 15.sp)
         if (progress != null) {
-            LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(3.dp), color = Lfg.Fill, trackColor = Lfg.Sunken)
+            LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(3.dp), color = Lfg.Edge, trackColor = Lfg.Sunken)
         }
         if (failed != null) LfgButton("Try again", actions.onRetry, primary = always)
         if (always && !done) {

@@ -247,7 +247,7 @@ internal class RegionPicker(
         setPadding(context.dp(16f), 0, context.dp(16f), 0)
         setTextColor(if (primary) Ink.ON_FILL else Ink.TEXT)
         background = rounded(
-            if (primary) Ink.FILL else Ink.SURFACE, if (marked) Color.WHITE else if (primary) Ink.FILL else Ink.BORDER_STRONG,
+            if (primary) Ink.FILL else Ink.SURFACE, if (marked) Color.WHITE else if (primary) Ink.EDGE else Ink.BORDER_STRONG,
             context.dp(5f).toFloat(), if (marked) context.dp(3f) else 1,
         )
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
