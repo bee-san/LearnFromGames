@@ -1,0 +1,21 @@
+{
+  "about": "How many characters of a text count as read: shared/MICHI.md, Characters.",
+  "cases": [
+    {"text": "夏の海は、とても青いね。", "characters": 10},
+    {"text": "「……」", "characters": 0},
+    {"text": "", "characters": 0},
+    {"text": "  ！？ ", "characters": 0},
+    {"text": "ＯＫ、２人で Go！ 3回", "characters": 6},
+    {"text": "ﾊﾟｰﾃｨｰ", "characters": 6},
+    {"text": "時々、〆切。", "characters": 4},
+    {"text": "ガ", "characters": 2},
+    {"text": "Café", "characters": 4},
+    {"text": "Привет", "characters": 6},
+    {"text": "안녕", "characters": 2},
+    {"text": "𠮟る", "characters": 2},
+    {"text": "★♪〜ー", "characters": 1},
+    {"text": "①Ⅳ㈱", "characters": 0},
+    {"text": "ヿゟ", "characters": 2},
+    {"text": "×÷", "characters": 0}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "about": "What a game shows, as [milliseconds, text], and what Michi must make of it: the characters of each line, the milliseconds from each line to the next, and the reading time. \"hook\": the same holds for text taken from the game itself.",
+  "cases": [
+    {"what": "lines one after another", "screen": [[0, "昨日の夜、駅前で誰かに会った気がする。"], [6000, "今日はとてもいい天気ですね。"], [10000, "そうだね。"]], "characters": [17, 13, 4], "between": [6000, 4000], "seconds": 10.0, "hook": true},
+    {"what": "one character misread", "screen": [[0, "昨日の夜、駅前で誰かに会った気がする。"], [2000, "昨日の夜、験前で誰かに会った気がする。"], [4000, "昨日の夜、駅前で誰かに会った気がする。"], [6000, "今日はとてもいい天気ですね。"]], "characters": [17, 13], "between": [6000], "seconds": 6.0},
+    {"what": "one character of a short line misread", "screen": [[0, "そうだね。"], [2000, "そうだれ。"], [4000, "そうだね。"], [6000, "今日はとてもいい天気ですね。"]], "characters": [4, 13], "between": [6000], "seconds": 6.0},
+    {"what": "one empty read", "screen": [[0, "昨日の夜、駅前で誰かに会った気がする。"], [2000, ""], [2500, "昨日の夜、駅前で誰かに会った気がする。"], [6000, "今日はとてもいい天気ですね。"]], "characters": [17, 13], "between": [6000], "seconds": 6.0},
+    {"what": "the box was hidden, and shown again", "screen": [[0, "昨日の夜、駅前で誰かに会った気がする。"], [2000, ""], [2500, ""], [3000, ""], [3500, ""], [5000, "昨日の夜、駅前で誰かに会った気がする。"], [6000, "今日はとてもいい天気ですね。"]], "characters": [17, 13], "between": [6000], "seconds": 6.0},
+    {"what": "a short line, hidden and shown again", "screen": [[0, "そうだね。"], [2000, ""], [2500, ""], [3000, ""], [3500, ""], [5000, "そうだね。"], [6000, "今日はとてもいい天気ですね。"]], "characters": [4, 13], "between": [6000], "seconds": 6.0},
+    {"what": "the same line given again and again", "screen": [[0, "昨日の夜、駅前で誰かに会った気がする。"], [3000, "昨日の夜、駅前で誰かに会った気がする。"], [3100, "昨日の夜、駅前で誰かに会った気がする。"], [5000, "昨日の夜、駅前で誰かに会った気がする。"], [6000, "今日はとてもいい天気ですね。"]], "characters": [17, 13], "between": [6000], "seconds": 6.0, "hook": true},
+    {"what": "a line the game shows twice", "screen": [[0, "そうだね。"], [3000, "今日はとてもいい天気ですね。"], [6000, "そうだね。"], [9000, "昨日の夜、駅前で誰かに会った気がする。"]], "characters": [4, 13, 4, 17], "between": [3000, 3000, 3000], "seconds": 9.0, "hook": true},
+    {"what": "a long line the game shows twice", "screen": [[0, "昨日の夜、駅前で誰かに会った気がする。"], [6000, "今日はとてもいい天気ですね。"], [12000, "昨日の夜、駅前で誰かに会った気がする。"], [18000, "そうだね。"]], "characters": [17, 13, 17, 4], "between": [6000, 6000, 6000], "seconds": 18.0, "hook": true},
+    {"what": "two lines that differ by a number", "screen": [[0, "明日の三時に駅前で会おう。"], [5000, "明日の四時に駅前で会おう。"], [10000, "そうだね。"]], "characters": [12, 12, 4], "between": [5000, 5000], "seconds": 10.0, "hook": true},
+    {"what": "two short lines that differ by a character", "screen": [[0, "そうだね。"], [4000, "そうだよ。"], [8000, "昨日の夜、駅前で誰かに会った気がする。"]], "characters": [4, 4, 17], "between": [4000, 4000], "seconds": 8.0, "hook": true},
+    {"what": "typed out", "screen": [[0, "昨日の"], [200, "昨日の夜、駅前で"], [400, "昨日の夜、駅前で誰かに会った気がする。"], [6000, "今日は"], [6200, "今日はとてもいい"], [6400, "今日はとてもいい天気ですね。"]], "characters": [17, 13], "between": [6000], "seconds": 6.0},
+    {"what": "a break of ten minutes", "screen": [[0, "昨日の夜、駅前で誰かに会った気がする。"], [600000, "今日はとてもいい天気ですね。"], [604000, "そうだね。"]], "characters": [17, 13, 4], "between": [600000, 4000], "seconds": 55.0, "hook": true}
+  ]
+}

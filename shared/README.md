@@ -12,6 +12,7 @@ app's own tests.
 
 | Folder | What | Whose, and its licence |
 |---|---|---|
+| `MICHI.md` | What is counted and sent to Michi, and when: the rules both apps keep | This project, GPL-3.0-or-later |
 | `test/cases` | Inputs and the answers both apps must give | This project, GPL-3.0-or-later. All made up, but for the titles of a few real games. `name_suffixes.json` and the romaji cases follow [Japanese Character Name Dictionary](https://github.com/bee-san/Japanese_Character_Name_Dictionary) (MIT, also by Autumn) |
 | `test/dictionary/mini.zip` | A made-up Yomitan dictionary of 20 entries, for the lookups | This project, GPL-3.0-or-later |
 | `test/screens` | Drawn screens with text, no game's pictures: width, height and ARGB pixels, gzip'd | This project, GPL-3.0-or-later (`tools/make_test_screens.py` of this repository draws three of them) |
@@ -31,6 +32,7 @@ draw it or make it up.
 Each file of `test/cases` is JSON, `{"about": "...", "cases": [...]}`, one case to a line. `about`
 says what is asked. Offsets into text are left out, because the apps count them differently.
 
-`SharedCasesTest` runs them here: `./gradlew :app:testDebugUnitTest --tests '*SharedCasesTest'`.
+`SharedCasesTest`, and `SharedMichiTest` for `michi_*.json`, run them here:
+`./gradlew :app:testDebugUnitTest --tests '*Shared*Test'`.
 The lookups need the dictionary engine built for the computer the tests run on, which
 `tools/check.sh` does; without it that one test is skipped.

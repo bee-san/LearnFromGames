@@ -674,15 +674,15 @@ class MichiSyncTest {
         assertEquals("Sending…" to false, said(MichiStatus(), sending = true))
         assertEquals("Nothing sent yet" to false, said(MichiStatus()))
         assertEquals("Last sent today" to false, said(MichiStatus(sentAt = 5)))
-        assertEquals("No answer. LFG tries again by itself." to true, said(MichiStatus(5, "No answer.", again = true)))
+        assertEquals("No answer. It is tried again by itself." to true, said(MichiStatus(5, "No answer.", again = true)))
         assertEquals("Update Michi. Then press Send now." to true, said(MichiStatus(5, "Update Michi.")))
     }
 
     @Test
     fun `the test says what Michi has`() {
-        assertEquals(Michi.Test(true, "Michi is there. It has nothing from LFG yet."), Michi.Test.of(MichiAnswer.There()))
-        assertEquals(Michi.Test(true, "Michi is there. From LFG so far: 3 entries on 1 day."), Michi.Test.of(MichiAnswer.There("3 entries on 1 day.")))
-        assertEquals(Michi.Test(false, "Michi is there, but something went wrong with what LFG sent last. No rows."), Michi.Test.of(MichiAnswer.There("No rows.", wrong = true)))
+        assertEquals(Michi.Test(true, "Michi is there. It has nothing from this app yet."), Michi.Test.of(MichiAnswer.There()))
+        assertEquals(Michi.Test(true, "Michi is there. From this app so far: 3 entries on 1 day."), Michi.Test.of(MichiAnswer.There("3 entries on 1 day.")))
+        assertEquals(Michi.Test(false, "Michi is there, but something went wrong with what this app sent last. No rows."), Michi.Test.of(MichiAnswer.There("No rows.", wrong = true)))
         assertEquals(Michi.Test(false, "No answer."), Michi.Test.of(MichiAnswer.Trouble("No answer.", again = true)))
     }
 
