@@ -19,6 +19,7 @@ app's own tests.
 | `test/vad/voice.s16le` | A line read out by Windows' own voice, 16 kHz | Made for these tests |
 | `test/vad/fireredvad_vad.onnx`, `firered_cmvn.ark` | The voice detector as published, to check the apps' own ports against | [FireRedVAD](https://github.com/FireRedTeam/FireRedVAD), Apache-2.0 |
 | `assets/vad` | The voice detector's weights, as the apps ship them | FireRedVAD, Apache-2.0: `FIRERED-ATTRIBUTION.md` beside it |
+| `assets/anki` | The note type both apps make in Anki when no other suits: its fields, its card and its style | This project, GPL-3.0-or-later |
 | `vocr` | The text finder's C files | [vita-vn-ocr](https://github.com/bee-san/vita-vn-ocr), GPL-3.0-or-later (`LICENSE` beside it) |
 | `screenai-patches` | The changes to the screen reader that are not for one system only | Changes to [screenai_ocr](https://github.com/AuroraWright/screenai_ocr), MPL-2.0 |
 | `tools` | What makes the dictionary and the weights | This project, GPL-3.0-or-later |
@@ -34,3 +35,11 @@ says what is asked. Offsets into text are left out, because the apps count them 
 `SharedCasesTest` runs them here: `./gradlew :app:testDebugUnitTest --tests '*SharedCasesTest'`.
 The lookups need the dictionary engine built for the computer the tests run on, which
 `tools/check.sh` does; without it that one test is skipped.
+
+## The Anki note type
+
+Either app may come first; the second finds the note type by its name and uses it. Neither ever
+changes one that is there: not its look, which may be the person's own by now, and not its fields,
+because Anki then asks for a full sync. So a change in `assets/anki` only reaches people who have no
+such note type yet. A new field goes at the end of `fields` and into `added_later`; no field is
+renamed, moved or taken out.
