@@ -41,7 +41,8 @@ class Sorted(val parts: List<List<Part>>, val menu: Boolean)
  * is the same line, not a new one. So a piece is, in this order:
  *
  * - still on screen: on the reading before, give or take a character, and it
- *   keeps its rows. A long piece that was a menu's is still one only while
+ *   keeps its rows. In a piece shorter than [LONG] that character must look
+ *   like the one it was ([LOOK_ALIKE]). A long piece that was a menu's is still one only while
  *   [BUSY] or more of the menu's pieces are, since a save slot may show the
  *   very line its save opens on;
  * - back: on the last screen that was no menu, as a line is when a menu
@@ -314,9 +315,17 @@ class LineSorter {
 
     /** The one of [shown] that [text] is: the very text if it is among them, else one a character off. */
     private fun pieceIn(shown: List<Shown>, text: Squeezed): Shown? =
-        shown.firstOrNull { it.text == text.raw } ?: shown.firstOrNull { same(text, 0, it.squeezed) }
+        shown.firstOrNull { it.text == text.raw } ?: shown.firstOrNull { same(text, 0, it.squeezed) } ?: shown.firstOrNull { misread(text, it.squeezed) }
             // A line that was partly hidden or cut short, and shows whole now.
             ?: shown.firstOrNull { it.kept != null && same(text, 0, it.kept) }
+
+    /** Whether a short [text] is [other] with one character taken for another that looks like it. */
+    private fun misread(text: Squeezed, other: Squeezed): Boolean {
+        if (text.size != other.size || text.size < 2 || text.size >= LONG) return false
+        val i = text.points.indices.singleOrNull { text.points[it] != other.points[it] } ?: return false
+        val (one, another) = listOf(text, other).map { String(Character.toChars(it.points[i])) }
+        return LOOK_ALIKE.any { one in it && another in it }
+    }
 
     /** The same, among rows. */
     private fun rowIn(rows: List<Row>, text: Squeezed): Row? =
@@ -569,6 +578,19 @@ class LineSorter {
 
         /** How many characters two texts of this length may differ by and be the same. */
         private fun allowed(length: Int) = if (length < LONG) 0 else if (length < 2 * LONG) 1 else 2
+
+        /**
+         * Characters a reader takes for each other, from comparing 1,900 rows it read with what they say. Any two of a
+         * group. The second app has the same ones: shared/test/cases/michi_look_alikes.json.
+         */
+        internal val LOOK_ALIKE = (
+            "ぁあおぉ ぃいりこ ぅうらワっ ぇえん ゃや ゅゆ ょよ っつづ ねれわゎぬめの るろ かが きぎさざちぢま " +
+            "くぐへべぺヘベペこ けげはばぱほぼぽに こごニ二乙 しじも すず せぜ そぞ ただ てで とど ひびぴ ふぶぷ ァア " +
+            "ィイ ゥウワヲフ ェエ工 ォオ才 ッツヅシジンソゾノ ャヤ ュユコゴ ョヨ ヵカガ力刀 ヶケゲクグタダ夕 キギ サザ " +
+            "スズ セゼ テデチヂ トド卜 ハバパ八 ヒビピ フブプヴラ ホボポ マム ルレ ロ口コ回 ー一 ヰ中千干 人入八乃 " +
+            "大犬太 土士 末未 右石 白自日目曰 川用 王玉主 己已巳 問間聞悶闇 園圓 紙舐乱 嶋鳴島 瘴療痕 度鹿 訶詞 巣菓 " +
+            "栞葉菜 凍凜源 霄香特待持侍 製襲 壁璧 別别 破祓戒 賛贄 駅験"
+            ).split(' ')
 
         private const val NUMERALS = "0123456789０１２３４５６７８９〇零一二三四五六七八九十百千万億"
 

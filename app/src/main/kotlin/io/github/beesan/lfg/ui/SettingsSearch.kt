@@ -93,7 +93,7 @@ object SettingsIndex {
             setting("Send reading to Michi", "Times, characters, cards and game titles", "tracker automatic auto sync upload share privacy")
             setting("Send the text of lines", "What you read on screen goes to your Michi, which counts the words in it", "michi words vocabulary count new upload share privacy")
             setting("Address", "Where Michi opens in a browser", "url link server host https tailscale")
-            setting("Test connection", "Asks Michi what it has from LFG", "michi check try")
+            setting("Test connection", "Asks Michi what it has from this app", "michi check try")
             setting("Send now", "Sends what is new, without waiting", "michi sync upload")
             setting("Send everything again", "For a Michi that lost its data", "michi sync upload resend repair")
         },

@@ -1,0 +1,17 @@
+{
+  "about": "The words of the Michi settings, by what they are for.",
+  "cases": [
+    {"for": "address", "words": "Address"},
+    {"for": "address detail", "words": "Where Michi opens in a browser"},
+    {"for": "no address", "words": "Save an address first"},
+    {"for": "test", "words": "Test connection"},
+    {"for": "send", "words": "Send reading to Michi"},
+    {"for": "send detail", "words": "Every half hour while you read, and when you stop"},
+    {"for": "text", "words": "Send the text of lines"},
+    {"for": "now", "words": "Send now"},
+    {"for": "what", "words": "What is sent"},
+    {"for": "lines", "words": "Time, game and number of characters · not the text"},
+    {"for": "lines with text", "words": "Time, game, number of characters and the text"},
+    {"for": "cards", "words": "Time, line and whether Anki has it · never the word"}
+  ]
+}

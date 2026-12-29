@@ -1,0 +1,22 @@
+{
+  "about": "An address as typed: how it is kept, or what is wrong with it.",
+  "cases": [
+    {"typed": "https://michi.example.com", "address": "https://michi.example.com"},
+    {"typed": "  Michi.Example.com/ ", "address": "https://michi.example.com"},
+    {"typed": "https://michi.example.com:443/api/v1/", "address": "https://michi.example.com"},
+    {"typed": "https://michi.example.com:8443/michi/", "address": "https://michi.example.com:8443/michi"},
+    {"typed": "http://localhost:27800", "address": "http://localhost:27800"},
+    {"typed": "http://127.0.0.1:27800/", "address": "http://127.0.0.1:27800"},
+    {"typed": "", "why": "Enter an address like https://michi.example.com"},
+    {"typed": "http://michi.example.com", "why": "Start the address with https, so nothing can be read on the way"},
+    {"typed": "http://localhost.example.com", "why": "Start the address with https, so nothing can be read on the way"},
+    {"typed": "http://192.168.1.2", "why": "Start the address with https, so nothing can be read on the way"},
+    {"typed": "ftp://michi.example.com", "why": "Enter an address like https://michi.example.com"},
+    {"typed": "https://", "why": "Enter an address like https://michi.example.com"},
+    {"typed": "https://me:secret@michi.example.com", "why": "Enter an address like https://michi.example.com"},
+    {"typed": "https://michi.example.com?a=b", "why": "Enter an address like https://michi.example.com"},
+    {"typed": "https://michi.example.com#a", "why": "Enter an address like https://michi.example.com"},
+    {"typed": "two words", "why": "Enter an address like https://michi.example.com"},
+    {"typed": "https://michi.example.com:99999", "why": "Enter an address like https://michi.example.com"}
+  ]
+}

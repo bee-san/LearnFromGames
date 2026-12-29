@@ -1,0 +1,12 @@
+{
+  "about": "The line on how sending goes. \"at\": when Michi last had everything, empty for never; \"left out\": what Michi did not take, in its words.",
+  "cases": [
+    {"on": false, "sending": false, "at": "today", "trouble": "x", "again": false, "left out": "", "says": "Off · nothing is sent", "wrong": false},
+    {"on": true, "sending": true, "at": "", "trouble": "", "again": false, "left out": "", "says": "Sending…", "wrong": false},
+    {"on": true, "sending": false, "at": "", "trouble": "", "again": false, "left out": "", "says": "Nothing sent yet", "wrong": false},
+    {"on": true, "sending": false, "at": "today", "trouble": "", "again": false, "left out": "", "says": "Last sent today", "wrong": false},
+    {"on": true, "sending": false, "at": "today", "trouble": "No answer.", "again": true, "left out": "", "says": "No answer. It is tried again by itself.", "wrong": true},
+    {"on": true, "sending": false, "at": "today", "trouble": "Update Michi.", "again": false, "left out": "", "says": "Update Michi. Then press Send now.", "wrong": true},
+    {"on": true, "sending": false, "at": "today", "trouble": "", "again": false, "left out": "Line b.", "says": "Sent today, but Michi left something out: Line b.", "wrong": true}
+  ]
+}
