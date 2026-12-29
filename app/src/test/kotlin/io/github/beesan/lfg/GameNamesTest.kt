@@ -7,6 +7,7 @@ import io.github.beesan.lfg.games.GameNames
 import io.github.beesan.lfg.games.GameTitle
 import io.github.beesan.lfg.games.Hosts
 import io.github.beesan.lfg.games.Launch
+import io.github.beesan.lfg.games.Peanuts
 import io.github.beesan.lfg.games.RetroArchHistory
 import io.github.beesan.lfg.games.Steam
 import org.junit.Assert.assertEquals
@@ -143,5 +144,34 @@ class GameNamesTest {
         assertTrue(Hosts.isEmulator("com.retroarch.aarch64"))
         assertTrue(Hosts.isEden("dev.eden.eden_emulator.nightly"))
         assertTrue(!Hosts.isEmulator("jp.co.example.game"))
+        assertTrue(Hosts.isPeanuts("dev.nxnative.android.peanuts"))
+        assertTrue(Hosts.isEmulator("dev.nxnative.android.peanuts"))
+    }
+
+    @Test
+    fun peanutsNamesTheGameItsNewestLogRuns() {
+        val clannad = 0x0100A3A00CC7E000L
+        assertEquals(clannad, Peanuts.titleId("0100A3A00CC7E000-20261229-172331.log"))
+        assertNull(Peanuts.titleId("0100A3A00CC7E000-20261229-172331.digest.txt"))
+        assertNull(Peanuts.titleId("ctl.txt"))
+
+        val log = listOf(
+            "[nxlaunch] build peanuts-native-0.2.3-dev · signer 9b1d6e1bd488877a",
+            "[nxlaunch] env DM_ROMFS=/storage/emulated/0/ROMs/switch/CLANNAD/CLANNAD.nup:base/romfs",
+        )
+        val named = Peanuts.named(log, clannad)
+        assertEquals("CLANNAD", named.title)
+        assertEquals(Peanuts.SOURCE, named.source)
+        // The same game Eden names is the same game to LFG: its name, cast and boxes carry over.
+        assertEquals(GameTitle.named("CLANNAD", Eden.SOURCE).key, named.key)
+    }
+
+    @Test
+    fun peanutsLogWithoutTheGamesFileNameIsNamedByItsId() {
+        val id = 0x0100F2C0115B6000L
+        val named = Peanuts.named(listOf("[nxlaunch] env DM_ROMFS=/storage/emulated/0/ROMs/switch/zelda/update/romfs"), id)
+        assertEquals("switch:0100F2C0115B6000", named.key)
+        assertEquals(Peanuts.SOURCE, named.source)
+        assertNull(Peanuts.titleId("zelda.log"))
     }
 }

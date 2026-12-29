@@ -214,6 +214,30 @@ object Eden {
 }
 
 /**
+ * Peanuts Native, which runs Switch games as Android apps (`dev.nxnative.android.peanuts`).
+ * Its folder, which it shows in Android's file picker under Android/data, holds `logs/`:
+ * one log for each start of a game, named `<title ID>-<time>.log`. The log's first
+ * lines name the game, in the file it runs:
+ *
+ *     [nxlaunch] env DM_ROMFS=/storage/emulated/0/ROMs/switch/CLANNAD/CLANNAD.nup:base/romfs
+ */
+object Peanuts {
+    const val SOURCE = "Peanuts"
+    val LOGS = listOf("logs")
+    private val LOG_FILE = Regex("""^([0-9A-Fa-f]{16})-\d{8}-\d{6}\.log$""")
+    private val ROMFS = Regex("""DM_ROMFS=(?:[^\s]*/)?([^/\s:]+)\.nup[:/]""")
+
+    /** The title ID in the name of a game's log, or null for any other file there. */
+    fun titleId(fileName: String): Long? = LOG_FILE.find(fileName)?.let { java.lang.Long.parseUnsignedLong(it.groupValues[1], 16) }
+
+    /** The game a log's first lines run, from the name of its `.nup`; the title ID alone when the file has another name. */
+    fun named(lines: List<String>, id: Long): Named {
+        val name = lines.firstNotNullOfOrNull { ROMFS.find(it)?.groupValues?.get(1) }?.trim()
+        return if (name.isNullOrEmpty()) Eden.unnamed(id).copy(source = SOURCE) else GameTitle.named(name, SOURCE)
+    }
+}
+
+/**
  * Steam's Web API, with the player's own key: what they are playing right now,
  * whatever runs it on this device (DroidDeck, GameNative, Winlator).
  *
@@ -271,6 +295,7 @@ object Hosts {
         "xyz.aethersx2.android", "com.dsemu.drastic", "me.magnum.melonds", "org.vita3k.emulator",
         "org.citra", "io.github.lime3ds", "org.azahar_emu.azahar", "org.yuzu.yuzu_emu", "dev.eden.eden_emulator",
         "org.citron.citron_emu", "info.cemu.cemu", "net.rpcsx", "io.github.mandarine3ds",
+        "dev.nxnative.android",
         "org.mupen64plusae", "org.scummvm.scummvm", "org.tvp.kirikiri2", "com.winlator", "aenu.aps3e",
         "com.github.panda3ds", "com.explusalpha", "com.fastemulator", "jp.ogapee.onscripter", "org.renpy",
         "com.izzy2lost.x1box",
@@ -281,11 +306,16 @@ object Hosts {
 
     val EDEN = listOf("dev.eden.eden_emulator")
 
+    /** Peanuts Native and its test apps (`dev.nxnative.android.peanuts`, `.peanutstest`, …). */
+    val PEANUTS = listOf("dev.nxnative.android")
+
     fun isEmulator(packageName: String) = EMULATORS.any { packageName.startsWith(it) } || isSteam(packageName)
 
     fun isSteam(packageName: String) = STEAM.any { packageName.startsWith(it) }
 
     fun isEden(packageName: String) = EDEN.any { packageName.startsWith(it) }
+
+    fun isPeanuts(packageName: String) = PEANUTS.any { packageName.startsWith(it) }
 
     /** RetroArch comes as com.retroarch, com.retroarch.aarch64 and com.retroarch.ra32: one app to a front-end's log. */
     fun same(a: String?, b: String): Boolean {

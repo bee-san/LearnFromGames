@@ -176,11 +176,12 @@ object SettingsIndex {
             setting("Character names", "Link a game to its visual novel on VNDB", "vn cast search")
             setting("Route guide", "Follow a visual novel's route: the answer to pick, outlined at each menu, from VN-Guide", "walkthrough choices vn-guide ending save choice box")
         },
-        page(Page.GAME_NAMES, "Game names", "Which game is open in an emulator: Cocoon, ES-DE, RetroArch, Eden and Steam", "emulator launcher front-end frontend") {
+        page(Page.GAME_NAMES, "Game names", "Which game is open in an emulator: Cocoon, ES-DE, RetroArch, Eden, Peanuts Native and Steam", "emulator launcher front-end frontend") {
             setting("Cocoon", "The folder with Cocoon's files", "emulator launcher")
             setting("ES-DE", "The ES-DE folder", "esde emulationstation emulator launcher")
             setting("RetroArch", "The RetroArch folder, for games started from RetroArch itself", "emulator libretro")
             setting("Eden", "For Switch games started from Eden itself", "emulator yuzu")
+            setting("Peanuts Native", "For Switch games started from Peanuts Native itself", "emulator native switch")
             setting("Steam profile", "Your SteamID64, profile link, or custom profile name", "account droiddeck gamenative winlator pc")
             setting("Web API key", "From steamcommunity.com/dev/apikey. Kept on this device, and never in a backup.", "steam password droiddeck gamenative winlator")
             setting("Test Steam", "Checks what Steam says you're playing now", "ask steam test check try")
