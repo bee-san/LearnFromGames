@@ -133,7 +133,7 @@ class DictionaryRepository(
     }?.filter { File(it.path).isDirectory } ?: emptyList()
 
     /**
-     * Entries for the longest words starting at the first character of [text], best first.
+     * Entries for the words starting at the first character of [text], best first.
      * [vndb] is the visual novel the text is from, whose character names lead; null for none.
      */
     suspend fun lookup(text: String, vndb: String? = null, maxResults: Int = 8): List<Entry> = withContext(native) {
@@ -204,7 +204,7 @@ class DictionaryRepository(
         counted(DictJson.decodeFromString<LookupResponse>(json).results.filter { it.expression == kanji })
     }
 
-    /** How many characters of [text] its best match covers; 0 when none. For stepping word by word. */
+    /** How many characters of [text] its longest match covers, 0 when none: for KanaRepair. [lookup]'s first can be shorter. */
     suspend fun matchLength(text: String, vndb: String? = null): Int = withContext(native) {
         if (text.isEmpty()) return@withContext 0
         val handle = openSession(vndb)

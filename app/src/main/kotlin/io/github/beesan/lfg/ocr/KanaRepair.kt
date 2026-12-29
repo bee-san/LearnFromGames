@@ -8,8 +8,8 @@ import io.github.beesan.lfg.core.TextLine
  * font draws ば like は, ゃ like や and ソ like ン, and ScreenAI reads each
  * character without the word around it.
  *
- * The line is walked word by word, by longest dictionary match as a lookup
- * does. At each word, every character in it and the one after it is tried as
+ * The line is walked word by word, by longest dictionary match. At each
+ * word, every character in it and the one after it is tried as
  * each of its lookalikes, one change at a time; a change is kept when it makes
  * the word starting there longer than any other change does (でんしや ->
  * でんしゃ, がつこう -> がっこう). Where both forms are words of the same
