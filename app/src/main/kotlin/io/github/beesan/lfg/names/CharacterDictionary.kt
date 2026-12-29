@@ -274,15 +274,23 @@ object CharacterDictionary {
             base(kataFull, readings.full)
         }
 
-        for (alias in char.aliases) {
-            if (alias.isEmpty() || !Kana.containsJapanese(alias)) continue
+        for (listed in char.aliases) {
+            if (!Kana.containsJapanese(listed)) continue
+            val (alias, reading) = romanisedFirst(listed) ?: (listed to readings.full)
             if (added.add(alias)) {
-                entry(alias, readings.full)
-                if (settings.honorifics) bases += alias to readings.full
+                entry(alias, reading)
+                if (settings.honorifics) bases += alias to reading
             }
         }
 
         return if (settings.honorifics && bases.isNotEmpty()) HonorificSource(bases, card, tagRole, score, added) else null
+    }
+
+    /** An alias listed as "Aoki Umi (青木海)": the Japanese name, and its reading from the romanised one. Null for any other. */
+    private fun romanisedFirst(alias: String): Pair<String, String>? {
+        val (romanised, japanese) = Regex("""(.+)\((.+)\)""").matchEntire(alias.trim())?.destructured ?: return null
+        if (Kana.containsJapanese(romanised) || !Kana.containsJapanese(japanese)) return null
+        return japanese.trim() to Kana.alphabetToKana(romanised).filterNot { it.isWhitespace() }
     }
 
     /** [base] with its gaps filled from [other]: empty fields and lists take [other]'s, and aliases are joined. */

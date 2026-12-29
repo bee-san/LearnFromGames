@@ -22,11 +22,12 @@
 # marked "DEVIATION" below. The Screen AI model files are NOT built, downloaded or bundled by this script.
 #
 # Every step leaves a stamp in WORK_DIR and is skipped on the next run; delete WORK_DIR (or WORK_DIR/build) to
-# start over. If tools/screenai/*.patch changes after a source tree was patched, the script stops and asks for
+# start over. If a patch changes after a source tree was patched, the script stops and asks for
 # that tree to be deleted rather than patching it twice.
 #
-# Patches (tools/screenai/):
+# Patches (tools/screenai/, for Android only):
 #   tflite-0001-android-do-not-force-ruy.patch            TFLite: keep Eigen for the builtin kernels on Android
+# Patches (shared/screenai-patches/, for every system):
 #   0001-keep-first-pass-when-script-recognizer-missing   screenai_ocr: a line whose script recogniser is not
 #                                                         installed keeps its first-pass text; the page still reads
 #   0002-eigen-subset-without-vectorization-off-arm64     screenai_ocr: its Eigen subset lacks the x86 headers
@@ -42,7 +43,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-PATCH_DIR="$SCRIPT_DIR/screenai"
+TFLITE_PATCHES="$SCRIPT_DIR/screenai"
+SCREENAI_PATCHES="$REPO_DIR/shared/screenai-patches"
 
 WORK="${1:-${XDG_CACHE_HOME:-$HOME/.cache}/lfg-screenai}"
 OUT="${2:-$REPO_DIR/app/src/main/jniLibs}"
@@ -111,17 +113,16 @@ unpack() {
   touch "$dir/.unpacked"
 }
 
-# apply_patches <dir> <glob>: apply tools/screenai patches once; a changed patch set re-extracts nothing, so it is
+# apply_patches <tree> <patch dir>: apply the patches once; a changed patch set re-extracts nothing, so it is
 # refused rather than applied on top of an already patched tree.
 apply_patches() {
-  local dir="$1" pattern="$2" sum p
-  sum="$(cat "$PATCH_DIR"/$pattern 2>/dev/null | sha256sum | cut -d' ' -f1)"
+  local dir="$1" patches="$2" sum p
+  sum="$(cat "$patches"/*.patch | sha256sum | cut -d' ' -f1)"
   if [ -f "$dir/.patched" ]; then
     [ "$(cat "$dir/.patched")" = "$sum" ] && return
     die "$dir was patched with a different patch set; delete it and run again"
   fi
-  for p in "$PATCH_DIR"/$pattern; do
-    [ -f "$p" ] || continue
+  for p in "$patches"/*.patch; do
     log "applying $(basename "$p")"
     patch -d "$dir" -p1 --forward --no-backup-if-mismatch <"$p"
   done
@@ -155,9 +156,9 @@ unpack "pthreadpool-$PTHREADPOOL_REV.zip" "$PTHREADPOOL_DIR"
 unpack "kleidiai-$KLEIDIAI_REV.zip" "$KLEIDIAI_DIR"
 unpack "screenai_ocr-$SCREENAI_REV.tar.gz" "$SCREENAI_DIR"
 
-# tools/screenai/tflite-*.patch -> TensorFlow, tools/screenai/0*.patch -> screenai_ocr (see the files' headers).
-apply_patches "$TF_DIR" 'tflite-*.patch'
-apply_patches "$SCREENAI_DIR" '0*.patch'
+# See the files' headers.
+apply_patches "$TF_DIR" "$TFLITE_PATCHES"
+apply_patches "$SCREENAI_DIR" "$SCREENAI_PATCHES"
 
 TFLITE_SRC="$TF_DIR/tensorflow/lite"
 

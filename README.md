@@ -575,7 +575,7 @@ cmake -S app/src/main/cpp -B host-build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build host-build
 ./host-build/lfg_dict_host import JMdict_english.zip dicts
 ./host-build/lfg_dict_host lookup "dicts/JMdict [2026-11-17]" 見たんだ
-gunzip -c app/src/test/resources/screens/dialogue.argb.gz > dialogue.argb
+gunzip -c shared/test/screens/dialogue.argb.gz > dialogue.argb
 ./host-build/lfg_vocr_host app/src/main/assets/vocr/VOCR6.2_N_w8g2.vocr app/src/main/assets/vocr/textspot8_t64n8c16_w8.vtsp dialogue.argb
 ```
 
@@ -609,7 +609,7 @@ tools/score_ocr.py corpus --show
 `fakegame` is a dialogue box whose text types itself out and advances on a tap
 or a button, with a tone as its "voice". Started with `--ez music true` it
 plays music throughout instead, and speaks `voice.s16le` (16 kHz, 16-bit, mono;
-the tests' own is `app/src/test/resources/sound/voice.s16le`) from its external
+the tests' own is `shared/test/vad/voice.s16le`) from its external
 files folder on two lines in three, which is how voice trimming is checked.
 `tools/virtual_pad.py` plays a gamepad on the emulator. Do not use `uiautomator dump` while testing: it suspends
 accessibility services while it runs.
@@ -634,8 +634,9 @@ accessibility services while it runs.
   - `games` — naming the game inside an emulator, and covers
   - `Diagnostics.kt` — the report in Settings › Help and diagnostics
 - `fakegame` — the stand-in game
-- `third_party/hoshidicts`, `third_party/libwebp` — submodules; `third_party/vocr` — VOCR's runtime, copied
-- `tools` — `build_screenai.sh`, `make_test_screens.py`, `make_ocr_corpus.py`, `score_ocr.py`, `ocr_bench.py`, `bench.sh`, `check.sh`, `export_silero.py`, `virtual_pad.py`
+- `third_party/hoshidicts`, `third_party/libwebp` — submodules
+- `shared` — test cases, test screens, VOCR's runtime, the voice detector's weights and ScreenAI's patches: what a second app uses too (`shared/README.md`)
+- `tools` — `build_screenai.sh`, `make_test_screens.py`, `make_ocr_corpus.py`, `score_ocr.py`, `ocr_bench.py`, `bench.sh`, `check.sh`, `virtual_pad.py`
 
 ## Licences
 
@@ -654,7 +655,8 @@ The app is GPL-3.0-or-later, as hoshidicts is.
   under the [ML Kit terms](https://developers.google.com/ml-kit/terms), which ask that its translations be
   shown as Google's. The text it translates stays on the device; ML Kit itself sends Google figures on how
   it is used. A GPL app that links it is a question for whoever distributes the app.
-- Silero VAD is MIT. Its model's weights ship in `app/src/main/assets/vad`, run by the app's own port of it.
+- FireRedVAD (FireRedTeam) is Apache-2.0. Its model's weights ship from `shared/assets/vad`, run by the app's own port of it.
+- What is in `shared` is listed there with its licence.
 - Button sounds: the "HI-75 soft" recordings of Josh Comeau's [button-sounds](https://buttons.joshwcomeau.com/),
   cut into `app/src/main/res/raw/click_*.ogg`, are MIT:
 

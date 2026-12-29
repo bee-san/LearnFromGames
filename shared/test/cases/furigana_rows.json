@@ -1,0 +1,9 @@
+{
+  "about": "Rows of text found on a screen, some of them small furigana over (or, for a column, right of) the text they belong to, and the text without them. The rows come with their boxes as left, top, right, bottom. Each character has an equal share of its row.",
+  "cases": [
+    {"text": "雪菜は笑った", "rows": [{"text": "ゆきな", "box": [140, 686, 200, 698], "vertical": false}, {"text": "雪菜は笑った", "box": [100, 700, 340, 744], "vertical": false}]},
+    {"text": "雪菜そんなの", "rows": [{"text": "雪菜", "box": [100, 640, 180, 680], "vertical": false}, {"text": "そんなの", "box": [100, 700, 260, 740], "vertical": false}]},
+    {"text": "不思議な光", "rows": [{"text": "ふしぎ", "box": [348, 100, 360, 172], "vertical": true}, {"text": "不思議な光", "box": [300, 100, 344, 320], "vertical": true}]},
+    {"text": "彼は憂鬱な表情で曖昧に領いた。", "rows": [{"text": "ゆううつ", "box": [270, 770, 360, 792], "vertical": false}, {"text": "彼は憂鬱な表情で曖昧に領いた。", "box": [140, 800, 980, 856], "vertical": false}]}
+  ]
+}

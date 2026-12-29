@@ -1,0 +1,17 @@
+{
+  "about": "A reading cut into morae: a small kana belongs to the one before it.",
+  "cases": [
+    {"reading": "きょう", "morae": ["きょ", "う"]},
+    {"reading": "シャツ", "morae": ["シャ", "ツ"]},
+    {"reading": "がっこう", "morae": ["が", "っ", "こ", "う"]},
+    {"reading": "たべる", "morae": ["た", "べ", "る"]},
+    {"reading": "ファイト", "morae": ["ファ", "イ", "ト"]},
+    {"reading": "コーヒー", "morae": ["コ", "ー", "ヒ", "ー"]},
+    {"reading": "ヴァイオリン", "morae": ["ヴァ", "イ", "オ", "リ", "ン"]},
+    {"reading": "くゎ", "morae": ["くゎ"]},
+    {"reading": "ゃ", "morae": ["ゃ"]},
+    {"reading": "クヮルテット", "morae": ["クヮ", "ル", "テ", "ッ", "ト"]},
+    {"reading": "いっヵげつ", "morae": ["い", "っ", "ヵ", "げ", "つ"]},
+    {"reading": "", "morae": []}
+  ]
+}

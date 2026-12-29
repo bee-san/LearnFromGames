@@ -29,11 +29,6 @@ class TextMarksTest {
     }
 
     @Test
-    fun `a katakana word in the dictionary form is read as its kana`() {
-        assertEquals(listOf(Ruby(3, 4, "か")), Furigana.divide("サボり家", "さぼりか"))
-    }
-
-    @Test
     fun `kuru is read by what follows it`() {
         assertEquals(listOf(Ruby(0, 1, "こ")), Furigana.of("来ない", "来る", "くる"))
         assertEquals(listOf(Ruby(0, 1, "き")), Furigana.of("来た", "来る", "くる"))

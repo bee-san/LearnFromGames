@@ -1,0 +1,13 @@
+{
+  "about": "Where speech starts and ends, in frames of 10 ms, the end one past the last: none is []. \"frames\" has a # for each frame that sounds like speech (0.9, any other 0.1); \"sound\" is a file beside this folder, 16 kHz.",
+  "cases": [
+    {"frames": ".....##########.....", "speech": []},
+    {"frames": "..........#########################...............", "speech": [6, 38]},
+    {"frames": ".....#########################.....#########################...............", "speech": [1, 63]},
+    {"frames": "", "speech": []},
+    {"frames": "........................................", "speech": []},
+    {"frames": "########################################", "speech": [0, 40]},
+    {"frames": "..........##############################..............................##############################....................", "speech": [6, 103]},
+    {"sound": "vad/voice.s16le", "speech": [10, 472]}
+  ]
+}

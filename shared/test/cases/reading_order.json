@@ -1,0 +1,10 @@
+{
+  "about": "Pieces of text found on a screen, in any order, and the text as it is read: rows from the top, the pieces of one row from the left, columns from the right. The pieces come with their boxes as left, top, right, bottom. Each character has an equal share of its row.",
+  "cases": [
+    {"text": "ガリガリガリッ!!", "rows": [{"text": "ッ!!", "box": [860, 826, 1007, 882], "vertical": false}, {"text": "ガリガリガリ", "box": [216, 822, 581, 877], "vertical": false}]},
+    {"text": "前後下", "rows": [{"text": "後", "box": [600, 818, 700, 874], "vertical": false}, {"text": "前", "box": [200, 822, 500, 878], "vertical": false}, {"text": "下", "box": [200, 900, 500, 956], "vertical": false}]},
+    {"text": "あいうえおか", "rows": [{"text": "うえ", "box": [200, 98, 224, 146], "vertical": true}, {"text": "あい", "box": [300, 100, 324, 148], "vertical": true}, {"text": "おか", "box": [100, 101, 124, 149], "vertical": true}]},
+    {"text": "あいうえお", "rows": [{"text": "えお", "box": [400, 99, 460, 139], "vertical": false}, {"text": "あいう", "box": [100, 100, 190, 140], "vertical": false}]},
+    {"text": "あいうえ", "rows": [{"text": "うえ", "box": [100, 160, 160, 200], "vertical": false}, {"text": "あい", "box": [500, 100, 560, 140], "vertical": false}]}
+  ]
+}

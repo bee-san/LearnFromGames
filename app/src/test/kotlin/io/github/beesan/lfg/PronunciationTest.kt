@@ -26,13 +26,6 @@ class PronunciationTest {
         Entry(expression = expression, reading = reading, rules = rules, pitches = listOf(Pitch("NHK", positions.map { PitchValue(it) })))
 
     @Test
-    fun smallKanaJoinTheMoraBeforeThem() {
-        assertEquals(listOf("きょ", "う"), Pronunciation.morae("きょう"))
-        assertEquals(listOf("シャ", "ツ"), Pronunciation.morae("シャツ"))
-        assertEquals(listOf("が", "っ", "こ", "う"), Pronunciation.morae("がっこう"))
-    }
-
-    @Test
     fun eachAccentGetsYomitansCategory() {
         assertEquals(Kind.HEIBAN, Pronunciation.accents(entry("桜", "さくら", 0)).single().kind)
         assertEquals(Kind.ATAMADAKA, Pronunciation.accents(entry("箸", "はし", 1)).single().kind)

@@ -2,7 +2,6 @@ package io.github.beesan.lfg
 
 import io.github.beesan.lfg.capture.VoiceFinder
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -20,11 +19,11 @@ import kotlin.math.sin
 class VoiceFinderTest {
     private val rate = 44_100
 
-    private fun finder(): VoiceFinder = File("src/main/assets/${VoiceFinder.ASSET}").inputStream().use { VoiceFinder.load(it) }
+    private fun finder(): VoiceFinder = File("../shared/assets/${VoiceFinder.ASSET}").inputStream().use { VoiceFinder.load(it) }
 
     /** The voice at 44.1 kHz, as the game's sound is kept. */
     private fun voice(): ShortArray {
-        val bytes = javaClass.getResourceAsStream("/sound/voice.s16le")!!.readBytes()
+        val bytes = javaClass.getResourceAsStream("/vad/voice.s16le")!!.readBytes()
         val at16k = ShortArray(bytes.size / 2).also { ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
         return ShortArray((at16k.size.toLong() * rate / 16_000).toInt()) { i -> at16k[(i.toLong() * 16_000 / rate).toInt().coerceAtMost(at16k.size - 1)] }
     }
@@ -64,19 +63,5 @@ class VoiceFinderTest {
     @Test
     fun `finds no voice in music alone`() {
         assertEquals(0, finder().trim(music(4.0), rate).size)
-    }
-
-    @Test
-    fun `speech counts only when it lasts and ends after a pause`() {
-        val p = { s: String -> FloatArray(s.length) { if (s[it] == '#') 0.9f else 0.1f } }
-        // 10 frames (100 ms) is shorter than MIN_SPEECH_MS (200 ms), so ignored.
-        assertNull(VoiceFinder.speechSpan(p(".....##########.....")))
-        // 25 frames (250 ms) of speech at [10..34]: 5-frame average crosses 0.4 at 11 (shifted back by 5 -> 6)
-        // and stays >= 0.4 through 37 (last=38).
-        val single = VoiceFinder.speechSpan(p("..........#########################" + ".".repeat(15)))
-        assertEquals(6 until 38, single)
-        // A 5-frame (50 ms) dip is shorter than MIN_SILENCE_MS (100 ms), so stays one stretch.
-        val bridged = VoiceFinder.speechSpan(p("....." + "#".repeat(25) + "....." + "#".repeat(25) + ".".repeat(15)))
-        assertEquals(1 until 63, bridged)
     }
 }

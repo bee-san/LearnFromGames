@@ -1,0 +1,20 @@
+{
+  "about": "A character's name read in hiragana. The Japanese name has the family name first, and so has the romanised one; a part in kana reads itself. A name without a space is one whole.",
+  "cases": [
+    {"original": "森川 遥香", "romanised": "Morikawa Haruka", "full": "もりかわはるか", "family": "もりかわ", "given": "はるか"},
+    {"original": "千草 おとは", "romanised": "Chigusa Otoha", "full": "ちぐさおとは", "family": "ちぐさ", "given": "おとは"},
+    {"original": "森川 遥香", "romanised": "Haruka Morikawa", "full": "はるかもりかわ", "family": "はるか", "given": "もりかわ"},
+    {"original": "鳴海 新一", "romanised": "Narumi Shin'ichi", "full": "なるみしんいち", "family": "なるみ", "given": "しんいち"},
+    {"original": "ミナの母", "romanised": "Mina no Haha", "full": "みなのはは", "family": "みなのはは", "given": "みなのはは"},
+    {"original": "田所の母", "romanised": "Tadokoro no Haha", "full": "たどころのはは", "family": "たどころのはは", "given": "たどころのはは"},
+    {"original": "セイバー", "romanised": "Saber", "full": "せいばー", "family": "せいばー", "given": "せいばー"},
+    {"original": "あいう", "romanised": "unused", "full": "あいう", "family": "あいう", "given": "あいう"},
+    {"original": "漢字", "romanised": "", "full": "", "family": "", "given": ""},
+    {"original": "", "romanised": "", "full": "", "family": "", "given": ""},
+    {"original": "須々木 心一", "romanised": "Suzuki Shin'ichi", "full": "すずきしんいち", "family": "すずき", "given": "しんいち"},
+    {"original": "ゆかり ちゃん", "romanised": "Yukari Chan", "full": "ゆかりちゃん", "family": "ゆかり", "given": "ちゃん"},
+    {"original": "刹那", "romanised": "Setsuna", "full": "せつな", "family": "せつな", "given": "せつな"},
+    {"original": "ミルフィ・ローゼン", "romanised": "Milfy Rosen", "full": "みるふぃ・ろーぜん", "family": "みるふぃ・ろーぜん", "given": "みるふぃ・ろーぜん"},
+    {"original": "森川遥香", "romanised": "Morikawa Haruka", "full": "もりかわはるか", "family": "もりかわはるか", "given": "もりかわはるか"}
+  ]
+}

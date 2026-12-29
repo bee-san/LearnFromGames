@@ -14,7 +14,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-OUT = Path(__file__).resolve().parent.parent / "app/src/test/resources/screens"
+OUT = Path(__file__).resolve().parent.parent / "shared/test/screens"
 FIRST = "昨日の夜、森の奥で不思議な光を見たんだ。"
 SECOND = "でも、近づいたら消えてしまった。"
 

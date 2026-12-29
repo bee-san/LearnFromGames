@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.beesan.lfg
+
+import io.github.beesan.lfg.capture.VoiceFinder
+import io.github.beesan.lfg.core.Blocks
+import io.github.beesan.lfg.core.Box
+import io.github.beesan.lfg.core.CharBox
+import io.github.beesan.lfg.core.Furigana
+import io.github.beesan.lfg.core.TextLine
+import io.github.beesan.lfg.core.Updates
+import io.github.beesan.lfg.dict.Entry
+import io.github.beesan.lfg.dict.EntryHtml
+import io.github.beesan.lfg.dict.Pitch
+import io.github.beesan.lfg.dict.PitchValue
+import io.github.beesan.lfg.dict.Pronunciation
+import io.github.beesan.lfg.games.GameTitle
+import io.github.beesan.lfg.names.Character
+import io.github.beesan.lfg.names.CharacterDictionary
+import io.github.beesan.lfg.names.DictSettings
+import io.github.beesan.lfg.names.HONORIFIC_SUFFIXES
+import io.github.beesan.lfg.names.Kana
+import io.github.beesan.lfg.names.NameReadingsParser
+import io.github.beesan.lfg.names.VnInfo
+import io.github.beesan.lfg.names.Vndb
+import io.github.beesan.lfg.ocr.ScreenAi
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/** The cases of `shared/test/cases`, which a second app runs too: see shared/README.md. */
+class SharedCasesTest {
+    private fun resource(name: String) = javaClass.getResourceAsStream(name)!!.readBytes()
+
+    private val JsonElement.text get() = jsonPrimitive.content
+    private val JsonElement.texts get() = jsonArray.map { it.text }
+    private fun JsonObject.text(key: String) = getValue(key).text
+    private fun JsonObject.yes(key: String) = getValue(key).jsonPrimitive.boolean
+
+    /** Runs every case of a file and says all that went wrong at once. [answer] gives what the case wants, then what the app makes of it. */
+    private fun <T : JsonElement> each(file: String, answer: (T) -> Pair<Any?, Any?>) {
+        val cases = Json.parseToJsonElement(resource("/cases/$file").decodeToString()).jsonObject.getValue("cases").jsonArray
+        assertTrue("$file has no cases", cases.isNotEmpty())
+        val wrong = cases.mapNotNull { case ->
+            @Suppress("UNCHECKED_CAST")
+            val (wanted, got) = answer(case as T)
+            if (wanted == got) null else "$case\n    wanted $wanted\n    got    $got"
+        }
+        assertTrue("$file, ${wrong.size} of ${cases.size} wrong:\n${wrong.joinToString("\n")}", wrong.isEmpty())
+    }
+
+    @Test
+    fun kana() = each<JsonObject>("kana.json") { case ->
+        val text = case.text("text")
+        fun yes(answer: Boolean) = if (answer) "yes" else "no"
+        case.text("answer") to when (val rule = case.text("rule")) {
+            "romaji" -> Kana.alphabetToKana(text)
+            "hiragana" -> Kana.kataToHira(text)
+            "katakana" -> Kana.hiraToKata(text)
+            "has kanji" -> yes(Kana.containsKanji(text))
+            "has Japanese" -> yes(Kana.containsJapanese(text))
+            else -> error("no rule $rule")
+        }
+    }
+
+    @Test
+    fun vndbCharacters() = each<JsonObject>("vndb_characters.json") { case ->
+        val wanted = case.getValue("character").jsonObject
+        val got = Vndb.processCharacter(case.getValue("answer").jsonObject, case.text("novel"))
+        listOf("id", "name", "original", "role").map { wanted.text(it) } + wanted.getValue("aliases").texts to
+            got?.let { listOf(it.id, it.name, it.nameOriginal, it.role) + it.aliases }
+    }
+
+    @Test
+    fun nameReadings() = each<JsonObject>("name_readings.json") { case ->
+        val read = NameReadingsParser.generateNameReadings(case.text("original"), case.text("romanised"))
+        listOf("full", "family", "given").map { case.text(it) } to listOf(read.full, read.family, read.given)
+    }
+
+    @Test
+    fun nameForms() = each<JsonObject>("name_forms.json") { case ->
+        val character = Character(
+            id = "c1", name = case.text("romanised"), nameOriginal = case.text("original"), role = "main",
+            aliases = case.getValue("aliases").texts,
+        )
+        val entries = CharacterDictionary.entries(VnInfo("", ""), listOf(character), DictSettings(honorifics = false))
+        case.getValue("forms").jsonArray.map { it.texts } to entries.map { listOf(it[0].text, it[1].text) }
+    }
+
+    @Test
+    fun nameSuffixes() {
+        val ours = HONORIFIC_SUFFIXES.map { listOf(it.suffix, it.reading) }
+        var at = 0
+        each<JsonArray>("name_suffixes.json") { case -> case.texts to ours.getOrNull(at++) }
+        assertEquals(at, ours.size)
+    }
+
+    @Test
+    fun furigana() = each<JsonObject>("furigana.json") { case ->
+        val word = case.text("word")
+        val parts = ArrayList<List<String>>()
+        var from = 0
+        for (ruby in Furigana.divide(word, case.text("reading"))) {
+            if (ruby.start > from) parts += listOf(word.substring(from, ruby.start), "")
+            parts += listOf(word.substring(ruby.start, ruby.end), ruby.reading)
+            from = ruby.end
+        }
+        if (from < word.length) parts += listOf(word.substring(from), "")
+        case.getValue("parts").jsonArray.map { it.texts } to parts
+    }
+
+    @Test
+    fun morae() = each<JsonObject>("morae.json") { case -> case.getValue("morae").texts to Pronunciation.morae(case.text("reading")) }
+
+    @Test
+    fun pitch() = each<JsonObject>("pitch.json") { case ->
+        val value = PitchValue(case["drop"]?.jsonPrimitive?.int ?: 0, case["pattern"]?.text.orEmpty())
+        val entry = Entry(expression = case.text("word"), reading = case.text("reading"), rules = case.text("rules"), pitches = listOf(Pitch("", listOf(value))))
+        case.text("kind") to Pronunciation.categories(entry).joinToString()
+    }
+
+    @Test
+    fun links() = each<JsonObject>("links.json") { case -> case.text("word") to EntryHtml.linkQuery(case.text("link")).orEmpty() }
+
+    @Test
+    fun titles() = each<JsonObject>("titles.json") { case ->
+        case.yes("same") to (GameTitle.key(case.text("a")) == GameTitle.key(case.text("b")))
+    }
+
+    @Test
+    fun versions() = each<JsonObject>("versions.json") { case ->
+        case.yes("newer") to Updates.newer(case.text("offered"), case.text("installed"))
+    }
+
+    @Test
+    fun screens() = each<JsonObject>("screens.json") { case ->
+        fun numbers(b: Box) = JsonArray(listOf(b.left, b.top, b.right, b.bottom).map(::JsonPrimitive))
+        val lines = ScreenAi.decode(resource("/screenai/${case.text("screen")}.pb")).map { line ->
+            JsonObject(
+                mapOf(
+                    "text" to JsonPrimitive(line.text), "vertical" to JsonPrimitive(line.vertical),
+                    "box" to numbers(line.box), "chars" to JsonPrimitive(line.chars.size),
+                ),
+            )
+        }
+        case.getValue("lines") to JsonArray(lines)
+    }
+
+    /** Pieces of text as a screen reader gives them, each character with an equal share of its row. */
+    private fun rows(case: JsonObject) = case.getValue("rows").jsonArray.map { row ->
+        val text = row.jsonObject.text("text")
+        val (left, top, right, bottom) = row.jsonObject.getValue("box").jsonArray.map { it.jsonPrimitive.int }
+        val vertical = row.jsonObject.yes("vertical")
+        fun x(i: Int) = left + (right - left) * i / text.length
+        fun y(i: Int) = top + (bottom - top) * i / text.length
+        val chars = text.indices.map { CharBox(it, it + 1, if (vertical) Box(left, y(it), right, y(it + 1)) else Box(x(it), top, x(it + 1), bottom)) }
+        TextLine(text, Box(left, top, right, bottom), chars, vertical)
+    }
+
+    @Test
+    fun readingOrder() = each<JsonObject>("reading_order.json") { case ->
+        case.text("text") to ScreenAi.ordered(rows(case)).joinToString("") { it.text }
+    }
+
+    @Test
+    fun furiganaRows() = each<JsonObject>("furigana_rows.json") { case ->
+        case.text("text") to Blocks.group(rows(case)).joinToString("") { it.text }
+    }
+
+    @Test
+    fun voice() {
+        val finder = File("../shared/assets/${VoiceFinder.ASSET}").inputStream().use(VoiceFinder::load)
+        each<JsonObject>("voice.json") { case ->
+            val chances = case["frames"]?.text?.map { if (it == '#') 0.9f else 0.1f }?.toFloatArray() ?: finder.probabilities(sound(case.text("sound")))
+            val span = VoiceFinder.speechSpan(chances)
+            case.getValue("speech").jsonArray.map { it.jsonPrimitive.int } to if (span == null) emptyList() else listOf(span.first, span.last + 1)
+        }
+    }
+
+    private fun sound(name: String): FloatArray {
+        val samples = ByteBuffer.wrap(resource("/$name")).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        return FloatArray(samples.remaining()) { samples[it].toFloat() }
+    }
+
+    /**
+     * The dictionary engine is native code, so this needs it built for the build machine.
+     * tools/check.sh and CI do that and give its place as LFG_DICT_HOST; without it the test is skipped.
+     */
+    @Test
+    fun lookup() {
+        val engine = System.getenv("LFG_DICT_HOST")
+        assumeTrue("LFG_DICT_HOST is not set", engine != null)
+        val dir = kotlin.io.path.createTempDirectory("shared-lookup").toFile()
+        fun run(vararg arguments: String): JsonObject {
+            val process = ProcessBuilder(engine, *arguments).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+            val answer = process.inputStream.readBytes().decodeToString()
+            assertEquals("$engine ${arguments.first()}", 0, process.waitFor())
+            return Json.parseToJsonElement(answer).jsonObject
+        }
+        try {
+            run("import", File("../shared/test/dictionary/mini.zip").path, dir.path)
+            val dictionary = dir.listFiles()!!.single().path
+            each<JsonObject>("lookup.json") { case ->
+                val words = run("lookup", dictionary, case.text("text")).getValue("results").jsonArray.map { it.jsonObject }.map { word ->
+                    val steps = word.getValue("trace").jsonArray.map { it.jsonObject.getValue("name") }
+                    JsonObject(word.filterKeys { it in listOf("matched", "expression", "reading") } + ("steps" to JsonArray(steps)))
+                }
+                case.getValue("words") to JsonArray(words)
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+}

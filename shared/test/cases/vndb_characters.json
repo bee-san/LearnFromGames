@@ -1,0 +1,10 @@
+{
+  "about": "What is taken from a character in VNDB's answer, for one novel: the role is the one in that novel, \"side\" when it is not listed there, and a Japanese alias stands in for a name that has no Japanese in it. The characters are made up.",
+  "cases": [
+    {"novel": "v900", "answer": {"id": "c1", "name": "Morikawa Haruka", "original": "森川 遥香", "aliases": ["はるちゃん", "Haru"], "vns": [{"id": "v900", "role": "main"}], "traits": []}, "character": {"id": "c1", "name": "Morikawa Haruka", "original": "森川 遥香", "role": "main", "aliases": ["はるちゃん", "Haru"]}},
+    {"novel": "v900", "answer": {"id": "c2", "name": "Saber", "original": null, "aliases": ["", "Sabre", "セイバー"], "vns": [{"id": "v900", "role": "side"}], "traits": []}, "character": {"id": "c2", "name": "Saber", "original": "セイバー", "role": "side", "aliases": ["Sabre", "セイバー"]}},
+    {"novel": "v900", "answer": {"id": "c3", "name": "Chigusa Otoha", "original": "Chigusa Otoha", "aliases": ["千草 おとは"], "vns": [{"id": "v900", "role": "primary"}], "traits": []}, "character": {"id": "c3", "name": "Chigusa Otoha", "original": "千草 おとは", "role": "primary", "aliases": ["千草 おとは"]}},
+    {"novel": "v901", "answer": {"id": "c4", "name": "Narumi Shin'ichi", "original": "鳴海 新一", "aliases": [], "vns": [{"id": "v900", "role": "main"}, {"id": "v901", "role": "appears"}]}, "character": {"id": "c4", "name": "Narumi Shin'ichi", "original": "鳴海 新一", "role": "appears", "aliases": []}},
+    {"novel": "v902", "answer": {"id": "c5", "name": "Kirishima Aoi", "original": "霧島 葵", "aliases": [], "vns": [{"id": "v900", "role": "main"}]}, "character": {"id": "c5", "name": "Kirishima Aoi", "original": "霧島 葵", "role": "side", "aliases": []}}
+  ]
+}

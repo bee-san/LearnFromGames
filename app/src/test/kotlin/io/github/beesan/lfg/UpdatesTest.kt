@@ -143,15 +143,6 @@ class UpdatesTest {
         assertEquals("LearnFromGames-.._.._x.apk", Updates.fileName("../../x"))
     }
 
-    @Test
-    fun versionsCompareNumberByNumber() {
-        assertTrue(Updates.newer("0.1.10", "0.1.9"))
-        assertTrue(Updates.newer("v0.2.0", "0.1.7"))
-        assertTrue(Updates.newer("0.1.7.1", "0.1.7"))
-        assertFalse(Updates.newer("0.1.7", "0.1.7"))
-        assertFalse(Updates.newer("0.1.6", "0.1.7"))
-    }
-
     private companion object {
         /** SHA-256 of "abc". */
         const val ABC = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"

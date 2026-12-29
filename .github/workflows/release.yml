@@ -44,7 +44,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/screenai
-          key: screenai-${{ hashFiles('tools/build_screenai.sh', 'tools/screenai/**') }}
+          key: screenai-${{ hashFiles('tools/build_screenai.sh', 'tools/screenai/**', 'shared/screenai-patches/**') }}
       - name: ScreenAI library
         run: ANDROID_NDK="$ANDROID_SDK_ROOT/ndk/29.0.14206865" tools/build_screenai.sh "$RUNNER_TEMP/screenai"
       - name: Build

@@ -1,0 +1,17 @@
+{
+  "about": "Two names of one game (\"same\") or of two.",
+  "cases": [
+    {"a": "Hollow Knight: Silksong", "b": "Hollow Knight Silksong", "same": true},
+    {"a": "Golden Sun", "b": "Golden Sun (USA, Europe) [!]", "same": true},
+    {"a": "ドラゴンクエストＸＩ", "b": "ドラゴンクエストXI", "same": true},
+    {"a": "千恋＊万花", "b": "千恋*万花", "same": true},
+    {"a": "Steins;Gate", "b": "STEINS GATE", "same": true},
+    {"a": "Made-Up Novel", "b": "Made-Up_Novel", "same": true},
+    {"a": "Lantern Street", "b": "Lantern Street 2", "same": false},
+    {"a": "Lantern Street", "b": "Lantern Road", "same": false},
+    {"a": "ﾄﾞﾗｺﾞﾝ", "b": "ドラゴン", "same": true},
+    {"a": "Pokémon", "b": "Pokmon", "same": false},
+    {"a": "월희", "b": "달", "same": false},
+    {"a": "ナイト・テイル", "b": "ナイトテイル", "same": true}
+  ]
+}

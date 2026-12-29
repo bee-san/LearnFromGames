@@ -4,10 +4,10 @@
 Detection model of FireRedVAD (https://github.com/FireRedTeam/FireRedVAD,
 https://huggingface.co/FireRedTeam/FireRedVAD, ONNX export from
 https://huggingface.co/twmht/FireRedVAD-VAD-onnx): its 80-bin CMVN statistics
-and DFSMN weights exported by `tools/export_firered.py` (CMVN as float32,
-weights as float16) so the app can run the model in pure Kotlin without ONNX
-Runtime. The .onnx and cmvn.ark are kept in `app/src/test/resources/vad`, where
-the unit tests verify the Kotlin port frame by frame against ONNX Runtime.
+and DFSMN weights exported by `shared/tools/export_firered.py` (CMVN as float32,
+weights as float16) so the app can run the model with its own code, without
+ONNX Runtime. The .onnx and cmvn.ark are kept in `shared/test/vad`, and the tests
+compare the app's own code with them frame by frame.
 
 Licensed under the Apache License, Version 2.0:
 
