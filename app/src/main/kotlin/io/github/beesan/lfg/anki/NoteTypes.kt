@@ -74,17 +74,6 @@ object NoteTypes {
     fun family(modelName: String): Family? =
         FAMILY.find(modelName.trim())?.let { Family.valueOf(it.groupValues[1].uppercase()) }
 
-    /** The note type the app creates when nothing suitable exists. Lapis's field names, so Hachidori and desktop GameSentenceMiner can fill the same cards. */
-    const val OWN_MODEL = "LFG"
-    const val OWN_DECK = "LFG"
-    val OWN_FIELDS = listOf(
-        "Expression", "ExpressionReading", "MainDefinition", "Sentence", "Picture", "SentenceAudio", "Glossary", "MiscInfo",
-        "SentenceTranslation",
-    )
-
-    /** What makes a note type called LFG the app's own: the fields it had before SentenceTranslation, so an older one is still used, not made again. */
-    val OWN_CORE = OWN_FIELDS - "SentenceTranslation"
-
     private val KIKU_LAPIS = mapOf(
         "Expression" to Slot.EXPRESSION, "ExpressionReading" to Slot.READING, "ExpressionFurigana" to Slot.FURIGANA,
         "MainDefinition" to Slot.DEFINITION, "Glossary" to Slot.GLOSSARY, "Sentence" to Slot.SENTENCE,
@@ -382,29 +371,4 @@ object NoteTypes {
         val name = gameName.trim().replace(Regex("[\\s\"]+"), "_").replace("::", "_")
         return if (name.isEmpty()) "Game" else "Game::$name"
     }
-
-    const val OWN_FRONT = """<div class="word" lang="ja">{{Expression}}</div>
-<div class="sentence" lang="ja">{{Sentence}}</div>"""
-
-    const val OWN_BACK = """<div class="word" lang="ja">{{Expression}}</div>
-<div class="reading" lang="ja">{{ExpressionReading}}</div>
-<hr id="answer">
-<div class="sentence" lang="ja">{{Sentence}}</div>
-{{#SentenceTranslation}}<div class="translation">{{SentenceTranslation}}</div>{{/SentenceTranslation}}
-<div class="definition">{{MainDefinition}}</div>
-{{#Glossary}}<div class="definition">{{Glossary}}</div>{{/Glossary}}
-{{#SentenceAudio}}<div>{{SentenceAudio}}</div>{{/SentenceAudio}}
-<div class="picture">{{Picture}}</div>
-<div class="misc">{{MiscInfo}}</div>"""
-
-    const val OWN_CSS = """.card { font-family: "Noto Sans CJK JP", "Noto Sans JP", sans-serif; text-align: center;
-  background: #22232c; color: #e8e5eb; font-size: 18px; line-height: 1.6; }
-.word { font-size: 44px; font-weight: 650; line-height: 1.2; }
-.reading { color: #aaa8b2; }
-.sentence b { color: #b1a5ee; }
-.translation { color: #aaa8b2; font-size: 15px; }
-.definition { text-align: left; display: inline-block; max-width: 34em; }
-.picture img { max-width: 100%; max-height: 50vh; }
-.misc { color: #aaa8b2; font-size: 12px; text-align: left; display: inline-block; max-width: 44em; }
-hr { border: 0; border-top: 1px solid #454653; }"""
 }

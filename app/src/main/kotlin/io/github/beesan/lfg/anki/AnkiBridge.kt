@@ -50,6 +50,9 @@ class AnkiBridge(private val context: Context) {
     private val prefs = context.getSharedPreferences("anki", Context.MODE_PRIVATE)
     private val api by lazy { AddContentApi(context) }
 
+    /** LFG's own note type, for when nothing else suits. */
+    val own by lazy { OwnNoteType.read { context.assets.open("anki/$it") } }
+
     fun status(): AnkiStatus = when {
         AddContentApi.getAnkiDroidPackageName(context) == null -> AnkiStatus.NOT_INSTALLED
         ContextCompat.checkSelfPermission(context, AddContentApi.READ_WRITE_PERMISSION) !=
@@ -122,27 +125,21 @@ class AnkiBridge(private val context: Context) {
     private fun ownTarget(models: Map<Long, String>): AnkiTarget {
         val deck = ownDeck()
         // LFG's own, even with fields the player added to it (cards are filled by the fields' names): not made again beside it.
-        val existing = models.entries.firstNotNullOfOrNull { (id, name) ->
-            if (name != NoteTypes.OWN_MODEL) return@firstNotNullOfOrNull null
-            api.getFieldList(id)?.toList()?.takeIf { it.containsAll(NoteTypes.OWN_CORE) }?.let { id to it }
+        // Of two that a sync brought together the older one, which is the same one on every device.
+        val existing = models.entries.sortedBy { it.key }.firstNotNullOfOrNull { (id, name) ->
+            if (!name.startsWith(own.name)) return@firstNotNullOfOrNull null
+            api.getFieldList(id)?.toList()?.takeIf { own.isThis(name, it) }?.let { AnkiModel(id, name, it) }
         }
-        val modelId = existing?.first ?: api.addNewCustomModel(
-            NoteTypes.OWN_MODEL,
-            NoteTypes.OWN_FIELDS.toTypedArray(),
-            arrayOf("Card 1"),
-            arrayOf(NoteTypes.OWN_FRONT),
-            arrayOf(NoteTypes.OWN_BACK),
-            NoteTypes.OWN_CSS,
-            deck.first,
-            0,
+        val modelId = existing?.id ?: api.addNewCustomModel(
+            own.name, own.fields.toTypedArray(), arrayOf(own.card), arrayOf(own.front), arrayOf(own.back), own.css, deck.first, 0,
         ) ?: error("Couldn't create the note type in AnkiDroid.")
-        return AnkiTarget(modelId, NoteTypes.OWN_MODEL, deck.first, deck.second, Family.OWN, existing?.second ?: NoteTypes.OWN_FIELDS, created = existing == null)
+        return AnkiTarget(modelId, existing?.name ?: own.name, deck.first, deck.second, Family.OWN, existing?.fields ?: own.fields, created = existing == null)
     }
 
     private fun ownDeck(): Pair<Long, String> {
-        api.deckList?.entries?.firstOrNull { it.value == NoteTypes.OWN_DECK }?.let { return it.key to it.value }
-        val id = api.addNewDeck(NoteTypes.OWN_DECK) ?: error("Couldn't create the deck in AnkiDroid.")
-        return id to NoteTypes.OWN_DECK
+        api.deckList?.entries?.firstOrNull { it.value == own.deck }?.let { return it.key to it.value }
+        val id = api.addNewDeck(own.deck) ?: error("Couldn't create the deck in AnkiDroid.")
+        return id to own.deck
     }
 
     private fun noteIds(modelId: Long, limit: Int): List<Long> {
