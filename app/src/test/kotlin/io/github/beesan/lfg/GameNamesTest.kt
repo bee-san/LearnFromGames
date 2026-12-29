@@ -174,4 +174,38 @@ class GameNamesTest {
         assertEquals(Peanuts.SOURCE, named.source)
         assertNull(Peanuts.titleId("zelda.log"))
     }
+
+    private fun peanuts(romfs: String) = Peanuts.named(listOf("[nxlaunch] env DM_ROMFS=$romfs"), 0x0100A3A00CC7E000L)
+
+    @Test
+    fun peanutsNamesAGameWithSpacesInItsPath() {
+        for ((romfs, title) in listOf(
+            "/storage/emulated/0/ROMs/switch/CLANNAD/CLANNAD.nup:base/romfs" to "CLANNAD",
+            "fd:7/CLANNAD.nup:base/romfs" to "CLANNAD",
+            "/storage/emulated/0/ROMs/switch/Senren Banka/Senren Banka.nup:base/romfs" to "Senren Banka",
+            "/storage/emulated/0/ROMs/switch/Game Name.nup:update/458752/romfs" to "Game Name",
+            "/storage/emulated/0/My ROMs/CLANNAD.nup:base/romfs" to "CLANNAD",
+            "/storage/emulated/0/ROMs/switch/CLANNAD [0100A3A00CC7E000].nup:base/romfs" to "CLANNAD",
+            "fd:7/Game Name.nup:update/458752/romfs" to "Game Name",
+        )) assertEquals(romfs, title, peanuts(romfs).title)
+        assertEquals(GameTitle.named("Senren Banka", Eden.SOURCE).key, peanuts("/storage/emulated/0/ROMs/switch/Senren Banka.nup:base/romfs").key)
+    }
+
+    @Test
+    fun peanutsGameThatIsNoNupIsNamedByItsId() {
+        for (romfs in listOf(
+            "/storage/emulated/0/My ROMs/zelda/update/romfs",
+            "nsp:/storage/emulated/0/My ROMs/Game Name.nsp|/storage/emulated/0/My ROMs/Game Name update.nsp",
+        )) assertEquals(romfs, "switch:0100A3A00CC7E000", peanuts(romfs).key)
+    }
+
+    @Test
+    fun peanutsLogNamesNoGameUntilItsLineIsWhole() {
+        val id = 0x0100A3A00CC7E000L
+        val build = "[nxlaunch] build peanuts-native-0.2.3-dev\n"
+        val line = "[nxlaunch] env DM_ROMFS=/storage/emulated/0/ROMs/switch/Senren Banka.nup:base/romfs"
+        for (length in 0..line.length) assertNull(Peanuts.game(build + line.take(length), id))
+        assertEquals("Senren Banka", Peanuts.game("$build$line\n[nxlaunch] env DM_SAVE=/sto", id)!!.title)
+        assertEquals("switch:0100A3A00CC7E000", Peanuts.game("$build[nxlaunch] env DM_ROMFS=/storage/emulated/0/zelda/romfs\n", id)!!.key)
+    }
 }
