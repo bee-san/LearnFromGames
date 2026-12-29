@@ -46,10 +46,8 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /**
- * A rolling buffer of the game's sound, for sentence audio on cards. This is
- * the one part of the app that needs screen recording consent, which Android
- * asks for every session from version 14; it is opt-in and nothing else
- * depends on it. Only sound is taken: no picture is recorded.
+ * A rolling buffer of the game's sound for sentence audio on cards. Android
+ * asks for screen recording consent even when only sound is wanted.
  */
 object SoundCapture {
     /** The display Android draws the screen capture on: LFG's own, and no screen of the device. */
@@ -337,19 +335,14 @@ class SoundService : Service() {
             granted.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() = stopSelf()
                 override fun onCapturedContentResize(width: Int, height: Int) {
-                    main.post { if (virtualDisplay != null) startVideo() }
+                    // Giving the display a new surface can itself bring another resize.
+                    main.post { if (virtualDisplay != null && videoDimensions() != videoSize) startVideo() }
                 }
             }, main)
 
             getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, main)
-            // The screen is captured whether or not its frames are kept: its changes spare the reader screenshots.
-            FrameRing.onEnabledChanged = { on ->
-                main.post {
-                    videoRing?.keeping = on
-                    relay?.passOn()
-                }
-            }
-            ScreenPictures.onWanted = { main.post { if (virtualDisplay != null) startVideo() } }
+            FrameRing.onEnabledChanged = { main.post { startVideo() } }
+            ScreenPictures.onWanted = { main.post { startVideo() } }
             startVideo()
 
             SoundCapture.setRunning(true)
@@ -402,23 +395,27 @@ class SoundService : Service() {
     }
 
     /**
-     * The default screen captured, small, into the phone's video encoder ([VideoRing]), or where there is
-     * none into an [ImageReader] whose frames are copied while animated pictures are on. Either way each
-     * frame tells [ScreenChanges] the screen changed. Called again when the screen's size changes: the
-     * same virtual display is kept and given the new size, as Android 14 lets a consent make only one.
-     * With pictures for the reader wanted as well ([ScreenPictures]), a [ScreenRelay] goes between it and the encoder.
+     * Android 16 gives us five minutes to create the one display allowed per consent.
+     * Leave it without a surface until animated pictures or [ScreenPictures] need video.
      */
     private fun startVideo() {
         val granted = projection ?: return
         val (w, h) = videoDimensions()
         val dpi = resources.displayMetrics.densityDpi.coerceAtLeast(160)
-        val thread = videoThread ?: HandlerThread("lfg-frames").apply { start() }.also { videoThread = it }
-        val handler = Handler(thread.looper)
         try {
             ScreenChanges.watching = false
             FrameRing.video = null
             virtualDisplay?.setSurface(null)
             stopSinks()
+            val display = virtualDisplay ?: granted.createVirtualDisplay(
+                SoundCapture.FRAMES_DISPLAY, w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, null, null, null,
+            ) ?: return
+            virtualDisplay = display
+            videoSize = w to h
+            if (!FrameRing.enabled && !ScreenPictures.wanted) return
+
+            val thread = videoThread ?: HandlerThread("lfg-frames").apply { start() }.also { videoThread = it }
+            val handler = Handler(thread.looper)
             val ring = VideoRing.start(w, h, handler)
             val surface = if (ring != null) {
                 ring.keeping = FrameRing.enabled
@@ -435,18 +432,8 @@ class SoundService : Service() {
                 imageReaderFor(w, h, handler).surface
             }
             val (sw, sh) = relay?.let { it.width to it.height } ?: ring?.let { it.width to it.height } ?: (w to h)
-            val display = virtualDisplay?.apply {
-                resize(sw, sh, dpi)
-                setSurface(surface)
-            } ?: granted.createVirtualDisplay(
-                SoundCapture.FRAMES_DISPLAY, sw, sh, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, handler,
-            )
-            if (display == null) {
-                stopVideo()
-                return
-            }
-            virtualDisplay = display
-            videoSize = w to h
+            display.resize(sw, sh, dpi)
+            display.setSurface(surface)
             ScreenPictures.relay = relay
             FrameRing.video = ring
             ScreenChanges.watching = true

@@ -293,10 +293,10 @@ Settings › Help and diagnostics › Reading speed times all of it on the devic
 runs on.
 
 **Faster reading** (Settings › Text recognition, off at first, Android 13 and older)
-shortens that wait. While sentence audio or animated pictures already record the
-screen, the game's pictures come from that recording, which Android does not limit
-to three a second as it does screenshots. LFG first checks that both give the same
-pixels, and goes back to screenshots whenever they do not. It is not used while
+shortens that wait. Sentence audio alone records only sound. Faster reading uses
+the same permission as sentence audio or animated pictures to capture the screen
+more than three times a second. LFG first checks that the pictures match Android's
+screenshots, and goes back to screenshots if they differ. It is not used while
 furigana or known words show, nor behind an open entry. Same build, setting off and
 on, in both orders, on the 4-core x86_64 Android 13 emulator with software graphics
 (26 December 2026), from the whole line being on screen to its words being there to

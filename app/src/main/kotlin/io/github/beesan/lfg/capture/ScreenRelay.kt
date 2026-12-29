@@ -79,7 +79,7 @@ internal class ScreenRelay(val width: Int, val height: Int, private val ring: Vi
     }
 
     /** The newest frame goes to the encoder, no sooner than a tenth of a second after the one before; if frames are kept for cards at all. */
-    fun passOn() {
+    private fun passOn() {
         synchronized(this) {
             if (closed || passing || !ring.keeping) return
             passing = true
