@@ -1,0 +1,7 @@
+{
+  "name": "LFG",
+  "deck": "LFG",
+  "card": "Card 1",
+  "fields": ["Expression", "ExpressionReading", "MainDefinition", "Sentence", "Picture", "SentenceAudio", "Glossary", "MiscInfo", "SentenceTranslation", "ExpressionAudio"],
+  "added_later": ["SentenceTranslation", "ExpressionAudio"]
+}

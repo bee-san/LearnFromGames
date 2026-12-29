@@ -138,7 +138,8 @@ class PronunciationTest {
         assertEquals("1234", fields[6])
         assertTrue(NoteTypes.hasWordAudioField(Family.LAPIS, lapis))
         assertTrue(NoteTypes.hasWordAudioField(Family.SENREN, listOf("word", "wordAudio")))
-        assertFalse(NoteTypes.hasWordAudioField(Family.OWN, NoteTypes.OWN_FIELDS))
+        assertTrue(NoteTypes.hasWordAudioField(Family.OWN, listOf("Expression", "ExpressionAudio")))
+        assertFalse(NoteTypes.hasWordAudioField(Family.OWN, listOf("Expression", "SentenceAudio")))
         assertEquals("<ol><li>0</li><li>2</li></ol>", NoteTypes.fill(Family.LAPIS, lapis, content.copy(pitchPositions = listOf(0, 2)))[5])
     }
 

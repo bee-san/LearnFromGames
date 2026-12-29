@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.beesan.lfg
 
+import io.github.beesan.lfg.anki.CardContent
+import io.github.beesan.lfg.anki.Family
+import io.github.beesan.lfg.anki.NoteTypes
+import io.github.beesan.lfg.anki.OwnNoteType
 import io.github.beesan.lfg.capture.VoiceFinder
 import io.github.beesan.lfg.core.Blocks
 import io.github.beesan.lfg.core.Box
@@ -42,25 +46,54 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+private fun resource(name: String) = SharedCasesTest::class.java.getResourceAsStream(name)!!.readBytes()
+
+internal val JsonElement.text get() = jsonPrimitive.content
+internal val JsonElement.texts get() = jsonArray.map { it.text }
+internal fun JsonObject.text(key: String) = getValue(key).text
+internal fun JsonObject.yes(key: String) = getValue(key).jsonPrimitive.boolean
+
+/** Runs every case of a file and says all that went wrong at once. [answer] gives what the case wants, then what the app makes of it. */
+internal fun <T : JsonElement> each(file: String, answer: (T) -> Pair<Any?, Any?>) {
+    val cases = Json.parseToJsonElement(resource("/cases/$file").decodeToString()).jsonObject.getValue("cases").jsonArray
+    assertTrue("$file has no cases", cases.isNotEmpty())
+    val wrong = cases.mapNotNull { case ->
+        @Suppress("UNCHECKED_CAST")
+        val (wanted, got) = answer(case as T)
+        if (wanted == got) null else "$case\n    wanted $wanted\n    got    $got"
+    }
+    assertTrue("$file, ${wrong.size} of ${cases.size} wrong:\n${wrong.joinToString("\n")}", wrong.isEmpty())
+}
+
 /** The cases of `shared/test/cases`, which a second app runs too: see shared/README.md. */
 class SharedCasesTest {
-    private fun resource(name: String) = javaClass.getResourceAsStream(name)!!.readBytes()
 
-    private val JsonElement.text get() = jsonPrimitive.content
-    private val JsonElement.texts get() = jsonArray.map { it.text }
-    private fun JsonObject.text(key: String) = getValue(key).text
-    private fun JsonObject.yes(key: String) = getValue(key).jsonPrimitive.boolean
+    private val own = OwnNoteType.read { File("../shared/assets/anki/$it").inputStream() }
 
-    /** Runs every case of a file and says all that went wrong at once. [answer] gives what the case wants, then what the app makes of it. */
-    private fun <T : JsonElement> each(file: String, answer: (T) -> Pair<Any?, Any?>) {
-        val cases = Json.parseToJsonElement(resource("/cases/$file").decodeToString()).jsonObject.getValue("cases").jsonArray
-        assertTrue("$file has no cases", cases.isNotEmpty())
-        val wrong = cases.mapNotNull { case ->
-            @Suppress("UNCHECKED_CAST")
-            val (wanted, got) = answer(case as T)
-            if (wanted == got) null else "$case\n    wanted $wanted\n    got    $got"
-        }
-        assertTrue("$file, ${wrong.size} of ${cases.size} wrong:\n${wrong.joinToString("\n")}", wrong.isEmpty())
+    @Test
+    fun ankiCard() = each<JsonObject>("anki_card.json") { case ->
+        val card = case.getValue("card").jsonObject
+        val (before, word, after) = card.getValue("line").texts
+        val content = CardContent(
+            expression = card.text("word"), reading = card.text("reading"),
+            sentence = before + word + after, spanStart = before.length, spanEnd = before.length + word.length,
+            senses = listOf(card.text("definition")).filter { it.isNotEmpty() }, gameName = card.text("game"),
+        )
+        fun sound(key: String) = card[key]?.let { "[sound:${it.text}]" }.orEmpty()
+        val names = case["note_type"]?.texts ?: own.fields
+        val filled = NoteTypes.fill(Family.OWN, names, content, card["picture"]?.let { "<img src=\"${it.text}\">" }.orEmpty(), sound("word_sound"))
+        // The sentence's sound comes after the card, into the field MediaAttacher asks for.
+        NoteTypes.audioField(Family.OWN, names)?.let { filled[it] = sound("sentence_sound") }
+        val fields = names.zip(filled).filter { it.second.isNotEmpty() }.toMap()
+        (case.getValue("fields").jsonObject.mapValues { it.value.text } to case.getValue("tags").texts) to
+            (fields to listOf(NoteTypes.OWN_TAG, NoteTypes.gameTag(content.gameName)))
+    }
+
+    @Test
+    fun ankiNoteTypeShowsEachOfItsFields() {
+        val shown = Regex("""\{\{[#/^]?(\w+)\}\}""").findAll(own.front + own.back).map { it.groupValues[1] }.toSet()
+        assertEquals(own.fields.toSet(), shown)
+        assertTrue(own.fields.containsAll(own.addedLater))
     }
 
     @Test

@@ -4,12 +4,14 @@ import io.github.beesan.lfg.anki.CardContent
 import io.github.beesan.lfg.anki.Family
 import io.github.beesan.lfg.anki.NoteTypes
 import io.github.beesan.lfg.anki.NoteTypes.Candidate
+import io.github.beesan.lfg.anki.OwnNoteType
 import io.github.beesan.lfg.anki.Slot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class NoteTypesTest {
     private val lapis = listOf(
@@ -23,6 +25,10 @@ class NoteTypesTest {
         "hint", "picture", "wordAudio", "sentenceAudio", "selectionText", "definition", "glossary", "pitchAccents",
         "pitchPositions", "pitchCategories", "frequencies", "freqSort", "miscInfo", "dictionaryPreference",
     )
+    private val own = OwnNoteType.read { File("../shared/assets/anki/$it").inputStream() }
+
+    /** The app's own note type as it was first made, before SentenceTranslation. */
+    private val first = own.fields - own.addedLater.toSet()
     private val content = CardContent(
         expression = "不思議", reading = "ふしぎ", sentence = "森の奥で不思議な光を見たんだ。", spanStart = 4, spanEnd = 7,
         senses = listOf("wonderful; strange", "wonder; mystery"), gameName = "PPSSPP Gold",
@@ -96,19 +102,31 @@ class NoteTypesTest {
 
     @Test
     fun theAppsOwnNoteTypeUsesLapisNames() {
-        assertTrue(NoteTypes.coreMapped(Family.LAPIS, NoteTypes.OWN_FIELDS))
-        val byName = NoteTypes.OWN_FIELDS.zip(NoteTypes.fill(Family.OWN, NoteTypes.OWN_FIELDS, content.copy(senses = listOf("light"))).toList()).toMap()
+        assertTrue(NoteTypes.coreMapped(Family.LAPIS, own.fields))
+        val byName = own.fields.zip(NoteTypes.fill(Family.OWN, own.fields, content.copy(senses = listOf("light"))).toList()).toMap()
         assertEquals("light", byName["MainDefinition"])
         assertEquals("不思議", byName["Expression"])
     }
 
     @Test
     fun theAppsOwnNoteTypeKeepsTheLinesTranslation() {
-        val filled = NoteTypes.fill(Family.OWN, NoteTypes.OWN_FIELDS, content, translation = "I saw a strange light.")
-        assertEquals("I saw a strange light.", filled[NoteTypes.OWN_FIELDS.indexOf("SentenceTranslation")])
-        assertEquals(NoteTypes.OWN_FIELDS.indexOf("SentenceTranslation"), NoteTypes.translationField(Family.OWN, NoteTypes.OWN_FIELDS))
+        val filled = NoteTypes.fill(Family.OWN, own.fields, content, translation = "I saw a strange light.")
+        assertEquals("I saw a strange light.", filled[own.fields.indexOf("SentenceTranslation")])
+        assertEquals(own.fields.indexOf("SentenceTranslation"), NoteTypes.translationField(Family.OWN, own.fields))
         // One made before it had the field is still the app's own, with nowhere to put it.
-        assertNull(NoteTypes.translationField(Family.OWN, NoteTypes.OWN_CORE))
+        assertNull(NoteTypes.translationField(Family.OWN, first))
+    }
+
+    @Test
+    fun theAppsOwnNoteTypeIsKnownByItsNameAndFirstFields() {
+        assertTrue(own.isThis("LFG", own.fields))
+        assertTrue(own.isThis("LFG", first))
+        assertTrue(own.isThis("LFG", listOf("Mine") + own.fields))
+        // What a sync calls the second of two made apart.
+        assertTrue(own.isThis("LFG+", own.fields))
+        assertFalse(own.isThis("LFG", first - "MiscInfo"))
+        assertFalse(own.isThis("LFG copy", own.fields))
+        assertFalse(own.isThis("Lapis", own.fields))
     }
 
     @Test
