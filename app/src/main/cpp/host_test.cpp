@@ -81,7 +81,7 @@ int bench(const std::string& dir, int max_results) {
               times.size(), sum / times.size(), times[times.size() / 2], times[times.size() * 95 / 100], times.back());
   std::printf("answer size: mean %zu KB, max %zu KB\n", bytes / times.size() / 1024, worst_bytes / 1024);
 
-  // A controller word pass over every line, as the cursor's segmenting does.
+  // The longest match from every start of a line, as KanaRepair asks.
   times.clear();
   for (int pass = 0; pass < 3; ++pass) {
     for (const char* line : kLines) {
@@ -95,20 +95,21 @@ int bench(const std::string& dir, int max_results) {
   for (double x : times) sum += x;
   std::printf("match length, every start of a line: mean %.2f ms a line\n", sum / times.size());
 
-  // It must agree with the full lookup's first match, measured in UTF-16 units as Kotlin counts.
+  // It must agree with the longest of the full lookup's matches, measured in UTF-16 units as Kotlin counts.
   size_t agree = 0, total = 0;
   for (const char* line : kLines) {
     const std::string text = line;
     for (size_t at : starts(text)) {
-      const std::string json = session.lookup(text.substr(at), 8, 16);  // as the app looked up before
+      const std::string json = session.lookup(text.substr(at), 100, 16);
       int expected = 0;
-      const size_t m = json.find("\"matched\":\"");
-      if (m != std::string::npos) {
+      for (size_t m = json.find("\"matched\":\""); m != std::string::npos; m = json.find("\"matched\":\"", m + 1)) {
         const size_t from = m + 11, to = json.find('"', from);
+        int units = 0;
         for (size_t i = from; i < to; ++i) {
           const unsigned char c = json[i];
-          if ((c & 0xC0) != 0x80) expected += c >= 0xF0 ? 2 : 1;
+          if ((c & 0xC0) != 0x80) units += c >= 0xF0 ? 2 : 1;
         }
+        expected = std::max(expected, units);
       }
       ++total;
       if (session.match_length(text.substr(at), 16) == expected) ++agree;
