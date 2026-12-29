@@ -108,7 +108,7 @@ class SharedMichiTest {
 
     @Test
     fun lines() = each<JsonObject>("michi_lines.json") { case ->
-        val said = case.getValue("screen").jsonArray.map { (at, text) -> at.jsonPrimitive.long to text.text }
+        val said = case.getValue("screen").jsonArray.map { it.jsonArray[0].jsonPrimitive.long to it.jsonArray[1].text }
         val kept = Reader().read(said)
         val db = MichiSyncTest.Tables()
         val rows = sent(db) {
@@ -208,7 +208,7 @@ class SharedMichiTest {
                         override fun pixelsInto(out: IntArray) = true
                         override fun bitmap() = bitmap
                     }
-                    pipeline.onFrame(now, picture, Game(id = "g", packageName = "game", title = "One"), 0, START + now)
+                    pipeline.onFrame(now + 1, picture, Game(id = "g", packageName = "game", title = "One"), 0, START + now)
                 }
             }
             lines
