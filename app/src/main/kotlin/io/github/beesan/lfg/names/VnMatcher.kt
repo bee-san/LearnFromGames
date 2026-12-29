@@ -64,10 +64,11 @@ object VnMatcher {
 
     /** Package name, or its start, to VNDB platform code. Order matters only where one start would cover another. */
     private val PLATFORMS = listOf(
-        // Eden, yuzu, Citron
+        // Eden, yuzu, Citron, Peanuts Native
         "dev.eden.eden_emulator" to "swi",
         "org.yuzu.yuzu_emu" to "swi",
         "org.citron.citron_emu" to "swi",
+        "dev.nxnative.android" to "swi",
         // PPSSPP, and PPSSPP Gold (org.ppsspp.ppssppgold)
         "org.ppsspp.ppsspp" to "psp",
         "org.vita3k.emulator" to "psv",

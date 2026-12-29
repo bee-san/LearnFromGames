@@ -28,6 +28,7 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
     @Volatile private var steamNow: Named? = null
     @Volatile private var edenGrown: Pair<Long, Long>? = null // title ID, when its time last grew (elapsed ms)
     @Volatile private var edenNames: List<Pair<Long, String>> = emptyList()
+    @Volatile private var peanutsNow: Named? = null
 
     private var refreshing: Job? = null
     private var lastFiles = -FILES_MS
@@ -63,6 +64,7 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
         if (!steam) steamFor = null
         val live = when {
             Hosts.isEden(packageName) -> edenLive(now)
+            Hosts.isPeanuts(packageName) -> peanutsNow
             steam -> steamNow
             else -> null
         }
@@ -80,6 +82,7 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
         if (!Hosts.isEmulator(packageName)) return false
         if (p.cocoonFolder.isNotEmpty() || p.esdeFolder.isNotEmpty()) return true
         if (Hosts.isEden(packageName) && p.edenFolder.isNotEmpty()) return true
+        if (Hosts.isPeanuts(packageName) && p.peanutsFolder.isNotEmpty()) return true
         return packageName.startsWith("com.retroarch") && p.retroArchFolder.isNotEmpty()
     }
 
@@ -124,6 +127,7 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
                 each(RetroArchHistory.SOURCE) { folder(p.retroArchFolder)?.let(::retroArch) }?.let(::add)
             }
             if (Hosts.isEden(packageName)) each(Eden.SOURCE) { folder(p.edenFolder)?.let { eden(it, now) } }
+            if (Hosts.isPeanuts(packageName)) peanutsNow = each(Peanuts.SOURCE) { folder(p.peanutsFolder)?.let { peanuts(it) } }
             filesReadOnce = true
         }
         if (steam) {
@@ -162,6 +166,20 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
         val times = Eden.playTimes(folder.bytes(doc, MAX_BYTES))
         edenTimes?.let { before -> Eden.grown(before, times)?.let { edenGrown = it to now } }
         edenTimes = times
+    }
+
+    /** The game the newest log is for; each start of a game makes a new one. */
+    private fun peanuts(folder: Folder): Named? {
+        val dir = folder.find(Peanuts.LOGS) ?: return null
+        val doc = folder.children(dir.id).filter { Peanuts.titleId(it.name) != null }.maxByOrNull { it.modified } ?: return null
+        val id = Peanuts.titleId(doc.name) ?: return null
+        // The game is named in the log's first lines, so its start is read, not its end as cachedRead does of a long file.
+        val key = doc.uri.toString() + "#head"
+        @Suppress("UNCHECKED_CAST")
+        (read[key] as? Pair<Long, Any?>)?.let { (modified, value) -> if (modified == doc.modified) return value as? Named }
+        val value = Peanuts.game(String(folder.head(doc, MAX_BYTES), Charsets.UTF_8), id)
+        read[key] = doc.modified to value
+        return value
     }
 
     /** Reads a file again only when it has changed. */
@@ -260,6 +278,9 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
                         else -> Said(false, "Neither play_time nor log here. Choose Eden in the file picker's side menu.")
                     }
                 }
+                Peanuts.SOURCE -> folder(p.peanutsFolder)?.let { f ->
+                    peanuts(f)?.let { Said(true, "Last played: ${it.title}") } ?: Said(false, "No game log here yet. Choose the folder with logs in it.")
+                }
                 else -> null
             } ?: Said(false, "No folder chosen.")
         } catch (e: Exception) {
@@ -331,6 +352,18 @@ class Folder(private val context: Context, private val tree: Uri) {
         input.readBytes()
     } ?: ByteArray(0)
 
+    /** The file's first [max] bytes: all of it, if it is shorter. */
+    fun head(doc: Doc, max: Int): ByteArray = context.contentResolver.openInputStream(doc.uri)?.use { input ->
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (out.size() < max) {
+            val n = input.read(buffer, 0, minOf(buffer.size, max - out.size()))
+            if (n <= 0) break
+            out.write(buffer, 0, n)
+        }
+        out.toByteArray()
+    } ?: ByteArray(0)
+
     companion object {
         private val COLUMNS = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
@@ -342,13 +375,14 @@ class Folder(private val context: Context, private val tree: Uri) {
 
 /** The sources read from a folder, and which setting holds each one's. */
 object GameNameSources {
-    val ALL = listOf(CocoonLog.SOURCE, EsdeLog.SOURCE, RetroArchHistory.SOURCE, Eden.SOURCE)
+    val ALL = listOf(CocoonLog.SOURCE, EsdeLog.SOURCE, RetroArchHistory.SOURCE, Eden.SOURCE, Peanuts.SOURCE)
 
     fun folder(p: Prefs, source: String): String = when (source) {
         CocoonLog.SOURCE -> p.cocoonFolder
         EsdeLog.SOURCE -> p.esdeFolder
         RetroArchHistory.SOURCE -> p.retroArchFolder
         Eden.SOURCE -> p.edenFolder
+        Peanuts.SOURCE -> p.peanutsFolder
         else -> ""
     }
 
@@ -357,6 +391,7 @@ object GameNameSources {
         EsdeLog.SOURCE -> p.copy(esdeFolder = uri)
         RetroArchHistory.SOURCE -> p.copy(retroArchFolder = uri)
         Eden.SOURCE -> p.copy(edenFolder = uri)
+        Peanuts.SOURCE -> p.copy(peanutsFolder = uri)
         else -> p
     }
 }

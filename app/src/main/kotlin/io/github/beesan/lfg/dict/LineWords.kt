@@ -5,7 +5,7 @@ import io.github.beesan.lfg.core.Furigana
 import io.github.beesan.lfg.core.Language
 
 /**
- * A line cut into the words the dictionaries know, the longest match at each place, as stepping by word
+ * A line cut into the words the dictionaries know, the best match at each place, as stepping by word
  * does; and those words as an AI prompt is told them, so readings come from the dictionaries and not the model.
  */
 object LineWords {

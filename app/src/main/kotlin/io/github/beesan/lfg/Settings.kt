@@ -111,6 +111,7 @@ data class Prefs(
     val esdeFolder: String = "",
     val retroArchFolder: String = "",
     val edenFolder: String = "",
+    val peanutsFolder: String = "",
     /** The Steam profile asked what is being played: a SteamID64, a profile link or a custom name. */
     val steamAccount: String = "",
     /** The Steam Web API key. Kept apart from the rest, like the OpenRouter key. */
@@ -236,7 +237,7 @@ data class Prefs(
         openRouterKey = from.openRouterKey, steamKey = from.steamKey, steamAccount = from.steamAccount,
         backupFolder = from.backupFolder, backupEvery = from.backupEvery, backupKeep = from.backupKeep,
         backupPictures = from.backupPictures, backupLast = from.backupLast, backupLastSize = from.backupLastSize, gsmFile = from.gsmFile,
-        cocoonFolder = from.cocoonFolder, esdeFolder = from.esdeFolder, retroArchFolder = from.retroArchFolder, edenFolder = from.edenFolder,
+        cocoonFolder = from.cocoonFolder, esdeFolder = from.esdeFolder, retroArchFolder = from.retroArchFolder, edenFolder = from.edenFolder, peanutsFolder = from.peanutsFolder,
         keepScreensDays = from.keepScreensDays, wifiOnly = from.wifiOnly, updateDictionaries = from.updateDictionaries, updateApp = from.updateApp,
         widgetSize = from.widgetSize, interfaceApart = from.interfaceApart, fasterReading = from.fasterReading,
     )
@@ -340,6 +341,7 @@ class Settings(context: Context) {
             esdeFolder = store.getString("esdeFolder", d.esdeFolder) ?: d.esdeFolder,
             retroArchFolder = store.getString("retroArchFolder", d.retroArchFolder) ?: d.retroArchFolder,
             edenFolder = store.getString("edenFolder", d.edenFolder) ?: d.edenFolder,
+            peanutsFolder = store.getString("peanutsFolder", d.peanutsFolder) ?: d.peanutsFolder,
             steamAccount = store.getString("steamAccount", d.steamAccount) ?: d.steamAccount,
             steamKey = secrets.getString("steamKey", d.steamKey) ?: d.steamKey,
             keepAppLines = store.getBoolean("keepAppLines", d.keepAppLines),
@@ -438,6 +440,7 @@ class Settings(context: Context) {
             .putString("esdeFolder", next.esdeFolder)
             .putString("retroArchFolder", next.retroArchFolder)
             .putString("edenFolder", next.edenFolder)
+            .putString("peanutsFolder", next.peanutsFolder)
             .putString("steamAccount", next.steamAccount)
             .putBoolean("keepAppLines", next.keepAppLines)
             .putBoolean("readButton", next.readButton)

@@ -189,12 +189,14 @@ std::string Session::add_language(const std::string& language_json, const std::s
 
 namespace {
 
-// One lookup in one language, over every dictionary of the session.
+// One lookup in one language, over every dictionary of the session. `prefer_written`: LookupOptions::prefer_written.
 hd_lookup_results* run(const hd_lookup* lookup, const std::string& text, int max_results, size_t scan_length,
-                       const std::string& language, const hd_lookup_result** results, size_t* count) {
+                       const std::string& language, bool prefer_written, const hd_lookup_result** results,
+                       size_t* count) {
   hd_language_request request{};
   request.struct_size = sizeof request;
   request.language = language.c_str();
+  request.prefer_written = prefer_written;
   const char* error = nullptr;
   return hd_lookup_run_with_language(lookup, text.c_str(), max_results, scan_length, nullptr, &request, results, count,
                                      &error);
@@ -208,7 +210,7 @@ std::string Session::lookup(const std::string& text, int max_results, size_t sca
   if (lookup_ != nullptr && !text.empty()) {
     const hd_lookup_result* results = nullptr;
     size_t count = 0;
-    hd_lookup_results* handle = run(lookup_, text, max_results, scan_length, language, &results, &count);
+    hd_lookup_results* handle = run(lookup_, text, max_results, scan_length, language, language == "ja", &results, &count);
     if (handle != nullptr) {
       for (size_t i = 0; i < count; ++i) {
         if (i) out.push_back(',');
@@ -225,7 +227,7 @@ int Session::match_length(const std::string& text, size_t scan_length, const std
   if (lookup_ == nullptr || text.empty()) return 0;
   const hd_lookup_result* results = nullptr;
   size_t count = 0;
-  hd_lookup_results* handle = run(lookup_, text, 1, scan_length, language, &results, &count);
+  hd_lookup_results* handle = run(lookup_, text, 1, scan_length, language, false, &results, &count);
   if (handle == nullptr) return 0;
   int units = 0;
   if (count > 0) {

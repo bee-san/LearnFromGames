@@ -311,7 +311,7 @@ internal fun LfgAccessibilityService.hear(line: LookupLine) {
     }
 }
 
-/** The line cut into the words the dictionaries know, the longest match at each place, as stepping by word does. */
+/** The line cut into the words the dictionaries know, the best match at each place, as stepping by word does. */
 internal suspend fun LfgAccessibilityService.words(line: LookupLine): List<LfgAccessibilityService.Word> {
     val vn = app.characterNames.vnFor(line.gameId)
     val language = app.settings.prefs.value.learning
