@@ -177,7 +177,7 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
         val key = doc.uri.toString() + "#head"
         @Suppress("UNCHECKED_CAST")
         (read[key] as? Pair<Long, Any?>)?.let { (modified, value) -> if (modified == doc.modified) return value as? Named }
-        val value = Peanuts.named(String(folder.head(doc, MAX_BYTES), Charsets.UTF_8).lines(), id)
+        val value = Peanuts.game(String(folder.head(doc, MAX_BYTES), Charsets.UTF_8), id)
         read[key] = doc.modified to value
         return value
     }
@@ -279,7 +279,7 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
                     }
                 }
                 Peanuts.SOURCE -> folder(p.peanutsFolder)?.let { f ->
-                    peanuts(f)?.let { Said(true, "Last played: ${it.title}") } ?: Said(false, "No game log here yet. Choose Peanuts Native's own folder.")
+                    peanuts(f)?.let { Said(true, "Last played: ${it.title}") } ?: Said(false, "No game log here yet. Choose the folder with logs in it.")
                 }
                 else -> null
             } ?: Said(false, "No folder chosen.")

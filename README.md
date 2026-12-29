@@ -63,7 +63,7 @@ LFG looks at the screen the way you do. Nothing hooks into the game.
 
 | Knows the game in | Stays on your device |
 | --- | --- |
-| Cocoon, ES-DE, RetroArch, Eden, Steam | Reading, lookups, your lines |
+| Cocoon, ES-DE, RetroArch, Eden, Peanuts Native, Steam | Reading, lookups, your lines |
 
 Draw a box round a game's dialogue and only that is read. Lines leave the device only for AI translation, explanations and recaps, once you add an OpenRouter key, and for your own [Michi](#sending-your-reading-to-michi), if you turn on sending their text; without a key, Translate runs on the device. Your stats leave it only if you turn on Michi.
 
@@ -187,14 +187,14 @@ Area by area. All of it works on the Android 13 emulator; what has also run on t
 | Cards | Kiku, Lapis and Senren note types and their deck found by themselves; any note type, deck and field mapping chosen by hand; LFG's own note type otherwise. Sentence with the word marked, definition, the picture cut to the game without black bars (AVIF), word audio, sentence audio, SentenceTranslation, and the explanation with its questions in MiscInfo. A card of a whole line from the wheel, and "Update card image" for the last one. A word already in Anki can have its card given the line it was met in again: sentence, picture, sound and translation change, the word's own fields stay. Cards made while AnkiDroid cannot be reached wait and go later, and LFG says when they have gone, or which ones AnkiDroid refused, to try again or discard. |
 | Character names | A visual novel found on VNDB by its Steam ID or title (or linked by hand), confirmed over the game, then a dictionary of its cast built on the device: names with about 270 honorifics, portraits, descriptions with spoilers hidden unless asked. Names, on the wheel, lists the game's characters. |
 | Route guide | For visual novels [VN-Guide](https://kanjieater.github.io/VN-Guide/) has a guide for, found by the game's visual novel on VNDB: open the wheel, pick Route guide, then your route (a character's route shows their face). At each menu the answer to pick is outlined on the game, and a small note says when to save. It moves on by itself. Draw a Choice box, from the same wheel, where the answers show, so only that is looked at. After GameSentenceMiner's VN guide. |
-| Games | The game inside Cocoon, ES-DE, RetroArch, Eden and Steam (by your Steam profile and Web API key) named by itself; any game or app renamed. Steam games have their store header as a cover. A game can switch to a profile of its own as it starts. |
+| Games | The game inside Cocoon, ES-DE, RetroArch, Eden, Peanuts Native and Steam (by your Steam profile and Web API key) named by itself; any game or app renamed. Steam games have their store header as a cover. A game can switch to a profile of its own as it starts. |
 | Profiles | A language and settings for each, switched from a quick settings tile, the wheel or by game. Keys, backups and game folders shared. |
 | Backup and export | Lines, stats, recaps, waiting cards and settings in one file, with or without screenshots; automatic daily or weekly into a folder of your choice, keeping the last few. Lines as a spreadsheet, and a file GameSentenceMiner can import kept up to date. Keys never go in a backup. |
 | Updates | LFG fetches its new releases by itself and installs them after a tap. It goes straight to the newest, however many came out in between: Install checks once more, and gets a newer one first. With no internet, the one already downloaded goes in. Dictionaries with a known next release (Jitendex, JMdict, JMnedict, Jiten) updated daily, keeping their place. Downloads can wait for Wi-Fi. |
 | Look and sound | Light, dark or the system's; twelve colour schemes, from pink to Solarized. Six looks for dictionary entries, from compact to large. Buttons that click; a wheel and lookup you hear; a volume for both, quieter in headphones, never on a card's audio. |
 | Help | Settings › search finds any setting by name or what you would call it. A diagnostics report to copy or share. Dialogue screenshots saved and sent, to train a better reader. Full screenshots kept for as long as you choose, and cleaned up on request. |
 
-Not yet run on the emulator or the Thor, only checked by unit tests: links in a definition, and giving a card another line.
+Not yet run on the emulator or the Thor, only checked by unit tests: links in a definition, and giving a card another line. Peanuts Native's own folder cannot be chosen on the emulator, and has not been tried on the Thor.
 
 ### Against real apps
 

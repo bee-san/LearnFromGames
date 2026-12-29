@@ -215,9 +215,11 @@ object Eden {
 
 /**
  * Peanuts Native, which runs Switch games as Android apps (`dev.nxnative.android.peanuts`).
- * Its folder, which it shows in Android's file picker under Android/data, holds `logs/`:
- * one log for each start of a game, named `<title ID>-<time>.log`. The log's first
- * lines name the game, in the file it runs:
+ * Its folder, `Android/data/<app>/files`, holds `logs/`: one log for each start of a
+ * game, named `<title ID>-<time>.log`. Android 13's file picker refuses that folder
+ * (seen on the emulator, not tried on the Thor), and Peanuts Native 0.2.3 has no place
+ * of its own in the picker, as Eden has. The log's first lines name the game, in the
+ * file it runs:
  *
  *     [nxlaunch] env DM_ROMFS=/storage/emulated/0/ROMs/switch/CLANNAD/CLANNAD.nup:base/romfs
  */
@@ -225,15 +227,22 @@ object Peanuts {
     const val SOURCE = "Peanuts"
     val LOGS = listOf("logs")
     private val LOG_FILE = Regex("""^([0-9A-Fa-f]{16})-\d{8}-\d{6}\.log$""")
-    private val ROMFS = Regex("""DM_ROMFS=(?:[^\s]*/)?([^/\s:]+)\.nup[:/]""")
+    private const val ROMFS = "DM_ROMFS="
+    private val NUP = Regex("""$ROMFS(.+\.nup)[:/]""")
 
     /** The title ID in the name of a game's log, or null for any other file there. */
     fun titleId(fileName: String): Long? = LOG_FILE.find(fileName)?.let { java.lang.Long.parseUnsignedLong(it.groupValues[1], 16) }
 
     /** The game a log's first lines run, from the name of its `.nup`; the title ID alone when the file has another name. */
     fun named(lines: List<String>, id: Long): Named {
-        val name = lines.firstNotNullOfOrNull { ROMFS.find(it)?.groupValues?.get(1) }?.trim()
-        return if (name.isNullOrEmpty()) Eden.unnamed(id).copy(source = SOURCE) else GameTitle.named(name, SOURCE)
+        val file = lines.firstNotNullOfOrNull { NUP.find(it)?.groupValues?.get(1) }
+        return if (file == null) Eden.unnamed(id).copy(source = SOURCE) else GameTitle.named(GameTitle.fromFile(file), SOURCE)
+    }
+
+    /** The game a log is for; null until the line that names it is there whole, since Peanuts Native writes it a letter at a time. */
+    fun game(log: String, id: Long): Named? {
+        val written = log.substringBeforeLast('\n', "").lines()
+        return if (written.any { ROMFS in it }) named(written, id) else null
     }
 }
 
