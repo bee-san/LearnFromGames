@@ -45,26 +45,27 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+private fun resource(name: String) = SharedCasesTest::class.java.getResourceAsStream(name)!!.readBytes()
+
+internal val JsonElement.text get() = jsonPrimitive.content
+internal val JsonElement.texts get() = jsonArray.map { it.text }
+internal fun JsonObject.text(key: String) = getValue(key).text
+internal fun JsonObject.yes(key: String) = getValue(key).jsonPrimitive.boolean
+
+/** Runs every case of a file and says all that went wrong at once. [answer] gives what the case wants, then what the app makes of it. */
+internal fun <T : JsonElement> each(file: String, answer: (T) -> Pair<Any?, Any?>) {
+    val cases = Json.parseToJsonElement(resource("/cases/$file").decodeToString()).jsonObject.getValue("cases").jsonArray
+    assertTrue("$file has no cases", cases.isNotEmpty())
+    val wrong = cases.mapNotNull { case ->
+        @Suppress("UNCHECKED_CAST")
+        val (wanted, got) = answer(case as T)
+        if (wanted == got) null else "$case\n    wanted $wanted\n    got    $got"
+    }
+    assertTrue("$file, ${wrong.size} of ${cases.size} wrong:\n${wrong.joinToString("\n")}", wrong.isEmpty())
+}
+
 /** The cases of `shared/test/cases`, which a second app runs too: see shared/README.md. */
 class SharedCasesTest {
-    private fun resource(name: String) = javaClass.getResourceAsStream(name)!!.readBytes()
-
-    private val JsonElement.text get() = jsonPrimitive.content
-    private val JsonElement.texts get() = jsonArray.map { it.text }
-    private fun JsonObject.text(key: String) = getValue(key).text
-    private fun JsonObject.yes(key: String) = getValue(key).jsonPrimitive.boolean
-
-    /** Runs every case of a file and says all that went wrong at once. [answer] gives what the case wants, then what the app makes of it. */
-    private fun <T : JsonElement> each(file: String, answer: (T) -> Pair<Any?, Any?>) {
-        val cases = Json.parseToJsonElement(resource("/cases/$file").decodeToString()).jsonObject.getValue("cases").jsonArray
-        assertTrue("$file has no cases", cases.isNotEmpty())
-        val wrong = cases.mapNotNull { case ->
-            @Suppress("UNCHECKED_CAST")
-            val (wanted, got) = answer(case as T)
-            if (wanted == got) null else "$case\n    wanted $wanted\n    got    $got"
-        }
-        assertTrue("$file, ${wrong.size} of ${cases.size} wrong:\n${wrong.joinToString("\n")}", wrong.isEmpty())
-    }
 
     private val own = OwnNoteType.read { File("../shared/assets/anki/$it").inputStream() }
 

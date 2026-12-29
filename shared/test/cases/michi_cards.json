@@ -1,0 +1,14 @@
+{
+  "about": "What became of one card, first to last, and whether it counts as one made. \"already there\": Anki had the word.",
+  "cases": [
+    {"card": ["added"], "counts": 1},
+    {"card": ["already there"], "counts": 0},
+    {"card": ["failed"], "counts": 0},
+    {"card": ["waiting"], "counts": 1},
+    {"card": ["waiting", "added"], "counts": 1},
+    {"card": ["waiting", "already there"], "counts": 1},
+    {"card": ["waiting", "refused"], "counts": 0},
+    {"card": ["waiting", "refused", "added"], "counts": 1},
+    {"card": ["waiting", "removed"], "counts": 0}
+  ]
+}

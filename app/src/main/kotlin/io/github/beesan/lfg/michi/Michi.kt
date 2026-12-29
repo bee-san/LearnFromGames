@@ -52,9 +52,9 @@ class Michi(private val app: App) : MichiMemory {
                 is MichiAnswer.Trouble -> Test(false, answer.why)
                 is MichiAnswer.Taken -> Test(true, "Michi is there.")
                 is MichiAnswer.There -> when {
-                    answer.wrong -> Test(false, "Michi is there, but something went wrong with what LFG sent last. ${answer.has}".trim())
-                    answer.has.isEmpty() -> Test(true, "Michi is there. It has nothing from LFG yet.")
-                    else -> Test(true, "Michi is there. From LFG so far: ${answer.has}")
+                    answer.wrong -> Test(false, "Michi is there, but something went wrong with what this app sent last. ${answer.has}".trim())
+                    answer.has.isEmpty() -> Test(true, "Michi is there. It has nothing from this app yet.")
+                    else -> Test(true, "Michi is there. From this app so far: ${answer.has}")
                 }
             }
         }
