@@ -409,13 +409,19 @@ sets. On it, read as the app reads, on the x86_64 emulator (26 December 2026):
 VOCR and ScreenAI read 74% of the rows alike, and are then right 98.2% of the time.
 Where they differ, ScreenAI reads that part again, with 60 pixels round it, and what
 two of the three readings say is kept; when all three differ, the first stays.
-Columns are left to ScreenAI, since VOCR reads none: on 372 columns nothing changed.
+Columns are left to ScreenAI, since VOCR reads none: on 372 columns nothing changed. As the
+app reads them, 4.6% of their characters are wrong, 77.2% of columns are exactly right and
+6 are missed.
 
 **Leave out scenery** (off at first too) drops a row where VOCR saw no text at or near
-it. On 344 screens with every piece of text marked, 18 of the 128 rows read where
-there is none went, and with them 21 menu labels and 2 signs, but no dialogue, name or
-choice. On the rows above it lost three answers of PC menus.
+it. On 344 screens with every piece of text marked, 11 of the 22 rows read where
+there is none went, and with them 26 menu labels, 2 signs and a speaker's name, but no
+dialogue or choice. On the rows above it lost three answers of PC menus.
 It does little because ScreenAI is already given only the rows around what VOCR found.
+
+The columns and the marked screens were scored again on 29 December 2026, from the same
+readings: `tools/ocr_bench.py` had put the text marked on 35 pages of columns and 39 of
+the marked screens in the wrong place. The rows in the table were not touched by it.
 
 These are single screenshots, many of them JPEGs, not a game being played, and the
 PC rows were labelled by other readers agreeing and checked by hand in part. Neither

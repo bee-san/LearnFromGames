@@ -88,6 +88,12 @@ def on_screen(picture):
     return screen, lambda b: [dx + b[0] * scale, dy + b[1] * scale, dx + (b[0] + b[2]) * scale, dy + (b[1] + b[3]) * scale]
 
 
+def in_shot(box, dims, size):
+    """[box] (x, y, w, h), drawn on a frame of [dims], in the pixels of the screenshot itself, [size]."""
+    sx, sy = size[0] / dims[0], size[1] / dims[1]
+    return [box[0] * sx, box[1] * sy, box[2] * sx, box[3] * sy]
+
+
 def write_rows(path, rows):
     with path.open("w", encoding="utf-8") as f:
         for row in rows:
@@ -162,7 +168,7 @@ def vndb(args):
     truth, places, places_of, lost = [], [], {}, set()
 
     def page(row):
-        """The page of [row]'s screenshot, drawn once: its name and how its boxes move; None without it."""
+        """The page of [row]'s screenshot, drawn once: its name and how [row]'s boxes move; None without it."""
         url = row["url"]
         if url not in places_of:
             shot = fetched(url, row["sha256"], out / "shots")
@@ -170,11 +176,16 @@ def vndb(args):
                 lost.add(url)
                 places_of[url] = None
             else:
-                screen, moved = on_screen(Image.open(shot).convert("RGB"))
+                picture = Image.open(shot).convert("RGB")
+                screen, moved = on_screen(picture)
                 name = f"{row['vn']}_{shot.stem}.png"
                 screen.save(out / "pages" / name, compress_level=1)
-                places_of[url] = name, moved
-        return places_of[url]
+                places_of[url] = name, picture.size, moved
+        if places_of[url] is None:
+            return None
+        name, size, moved = places_of[url]
+        # Many boxes were drawn on a smaller or larger copy of the screenshot, whose size is the row's "dims".
+        return name, lambda box: moved(in_shot(box, row["dims"], size))
 
     for kind in args.sets:
         for manifest in VNDB[kind]:
