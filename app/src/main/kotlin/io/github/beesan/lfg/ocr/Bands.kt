@@ -9,7 +9,7 @@ import io.github.beesan.lfg.core.TextLine
  * said where the text is and how big it is. So the reader is given the parts of the picture around the probe's
  * boxes and nothing else, each band under the last with a strip of black between, and told how tall the
  * smallest text is ([textHeight]): it then looks for text at the scale that keeps that just tall enough to find
- * (tools/screenai/0006), whatever the size of the picture it is given, so a narrower picture is less work. What it
+ * (shared/screenai-patches/0006), whatever the size of the picture it is given, so a narrower picture is less work. What it
  * reads is then moved back to where it was on the picture.
  *
  * On 994 Vita and PSP screens with known text, as much of it was read right from the bands as from the whole

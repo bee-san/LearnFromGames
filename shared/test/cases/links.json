@@ -1,0 +1,19 @@
+{
+  "about": "The word a link in a dictionary entry points at, \"\" when it points at none.",
+  "cases": [
+    {"link": "?query=食べる&wildcards=off", "word": "食べる"},
+    {"link": "?wildcards=off&query=%E5%96%B0%E3%82%89%E3%81%86", "word": "喰らう"},
+    {"link": "?query=%23タグ&wildcards=off", "word": "#タグ"},
+    {"link": "?query=Q%26A&wildcards=off", "word": "Q&A"},
+    {"link": "?query=%E5%85%89&wildcards=off", "word": "光"},
+    {"link": "?query=C%2B%2B&wildcards=off", "word": "C++"},
+    {"link": "?query=100%", "word": "100%"},
+    {"link": "?query=食う", "word": "食う"},
+    {"link": "https://example.org/?query=食べる", "word": ""},
+    {"link": "?wildcards=off", "word": ""},
+    {"link": "?query=%20", "word": ""},
+    {"link": "", "word": ""},
+    {"link": "?query=", "word": ""},
+    {"link": "?query=A+B", "word": "A B"}
+  ]
+}

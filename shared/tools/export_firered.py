@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Exports FireRedVAD (non-streaming 16 kHz DFSMN) weights and CMVN stats for the app's Kotlin port.
+"""Exports FireRedVAD (non-streaming 16 kHz DFSMN) weights and CMVN stats for the apps' own ports.
 
-Reads the ONNX graph (`app/src/test/resources/vad/fireredvad_vad.onnx`) and Kaldi binary CMVN
-(`app/src/test/resources/vad/firered_cmvn.ark`) without requiring the `onnx` Python package,
-and writes `app/src/main/assets/vad/firered_vad_16k.bin` as:
+Reads the ONNX graph (`shared/test/vad/fireredvad_vad.onnx`) and Kaldi binary CMVN
+(`shared/test/vad/firered_cmvn.ark`) without requiring the `onnx` Python package,
+and writes `shared/assets/vad/firered_vad_16k.bin` as:
 
     - CMVN means [80] and inverse stds [80] as little-endian float32 (640 bytes)
     - Model weights (588,417 elements) as little-endian float16 (1,176,834 bytes),
@@ -26,9 +26,9 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-MODEL = ROOT / "app/src/test/resources/vad/fireredvad_vad.onnx"
-CMVN = ROOT / "app/src/test/resources/vad/firered_cmvn.ark"
-OUT = ROOT / "app/src/main/assets/vad/firered_vad_16k.bin"
+MODEL = ROOT / "test/vad/fireredvad_vad.onnx"
+CMVN = ROOT / "test/vad/firered_cmvn.ark"
+OUT = ROOT / "assets/vad/firered_vad_16k.bin"
 
 
 def read_varint(buf: bytes, pos: int):

@@ -1,0 +1,9 @@
+{
+  "about": "The lines in screenai/<screen>.pb, what the screen reader answered for the screen of that name, in its order. \"box\" is left, top, right, bottom, \"chars\" how many characters have a box of their own.",
+  "cases": [
+    {"screen": "dialogue", "lines": [{"text": "昨日の夜、森の奥で不思議な光を見たんだ。", "vertical": false, "box": [142, 812, 1219, 871], "chars": 20}, {"text": "でも、近づいたら消えてしまった。", "vertical": false, "box": [143, 905, 987, 957], "chars": 16}]},
+    {"screen": "furigana", "lines": [{"text": "ゆううつ", "vertical": false, "box": [258, 840, 341, 858], "chars": 4}, {"text": "あいまい", "vertical": false, "box": [582, 842, 667, 860], "chars": 4}, {"text": "うなず", "vertical": false, "box": [732, 838, 792, 859], "chars": 3}, {"text": "彼は憂鬱な表情で曖昧に領いた。", "vertical": false, "box": [140, 874, 911, 929], "chars": 15}]},
+    {"screen": "vertical", "lines": [{"text": "今日はいい天気ですね。", "vertical": false, "box": [139, 815, 715, 869], "chars": 11}, {"text": "不思議な光を見た", "vertical": true, "box": [1697, 97, 1757, 581], "chars": 8}]},
+    {"screen": "wrap", "lines": [{"text": "ユイ", "vertical": false, "box": [142, 775, 205, 800], "chars": 2}, {"text": "昨日の夜、森の奥で不思議な光を見たんだけど、近づい", "vertical": false, "box": [143, 831, 1481, 885], "chars": 25}, {"text": "たら消えてしまって、結局何だったのか分からない。", "vertical": false, "box": [144, 918, 1386, 974], "chars": 24}]}
+  ]
+}

@@ -26,7 +26,7 @@ class FireRedVadTest {
     // Float16 weight quantisation introduces at most ~1e-3 drift in sigmoid probabilities.
     private val tolerance = 5e-3f
 
-    private fun port() = File("src/main/assets/${VoiceFinder.ASSET}").inputStream().use { FireRedVad.load(it) }
+    private fun port() = File("../shared/assets/${VoiceFinder.ASSET}").inputStream().use { FireRedVad.load(it) }
 
     private class Reference : AutoCloseable {
         val env: OrtEnvironment = OrtEnvironment.getEnvironment()
@@ -50,7 +50,7 @@ class FireRedVadTest {
 
     /** The test voice, 16 kHz, on the int16 scale (`-32768..32767`). */
     private fun voice(): FloatArray {
-        val bytes = javaClass.getResourceAsStream("/sound/voice.s16le")!!.readBytes()
+        val bytes = javaClass.getResourceAsStream("/vad/voice.s16le")!!.readBytes()
         val shorts = ShortArray(bytes.size / 2).also { ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
         return FloatArray(shorts.size) { shorts[it].toFloat() }
     }

@@ -1,0 +1,36 @@
+# Shared files
+
+What LearnFromGames and a second app on the same parts both use: test cases, the files they run
+on, and code and data that is the same in both. LearnFromGames uses this folder as it is. The
+other app keeps a copy of it, pinned to a commit of this repository, and changes nothing in it.
+
+So a change here reaches both. Change a case only when the answer it asks for is wrong, and add
+one when both apps should give the answer. An answer only one app should give belongs in that
+app's own tests.
+
+## What is here
+
+| Folder | What | Whose, and its licence |
+|---|---|---|
+| `test/cases` | Inputs and the answers both apps must give | This project, GPL-3.0-or-later. All made up, but for the titles of a few real games. `name_suffixes.json` and the romaji cases follow [Japanese Character Name Dictionary](https://github.com/bee-san/Japanese_Character_Name_Dictionary) (MIT, also by Autumn) |
+| `test/dictionary/mini.zip` | A made-up Yomitan dictionary of 20 entries, for the lookups | This project, GPL-3.0-or-later |
+| `test/screens` | Drawn screens with text, no game's pictures: width, height and ARGB pixels, gzip'd | This project, GPL-3.0-or-later (`tools/make_test_screens.py` of this repository draws three of them) |
+| `test/screenai` | What the screen reader answered for those screens, as it gave it | This project, GPL-3.0-or-later |
+| `test/vad/voice.s16le` | A line read out by Windows' own voice, 16 kHz | Made for these tests |
+| `test/vad/fireredvad_vad.onnx`, `firered_cmvn.ark` | The voice detector as published, to check the apps' own ports against | [FireRedVAD](https://github.com/FireRedTeam/FireRedVAD), Apache-2.0 |
+| `assets/vad` | The voice detector's weights, as the apps ship them | FireRedVAD, Apache-2.0: `FIRERED-ATTRIBUTION.md` beside it |
+| `vocr` | The text finder's C files | [vita-vn-ocr](https://github.com/bee-san/vita-vn-ocr), GPL-3.0-or-later (`LICENSE` beside it) |
+| `screenai-patches` | The changes to the screen reader that are not for one system only | Changes to [screenai_ocr](https://github.com/AuroraWright/screenai_ocr), MPL-2.0 |
+| `tools` | What makes the dictionary and the weights | This project, GPL-3.0-or-later |
+
+No game's pictures, sound or text may come in here, nor anything from a dictionary people use:
+draw it or make it up.
+
+## The cases
+
+Each file of `test/cases` is JSON, `{"about": "...", "cases": [...]}`, one case to a line. `about`
+says what is asked. Offsets into text are left out, because the apps count them differently.
+
+`SharedCasesTest` runs them here: `./gradlew :app:testDebugUnitTest --tests '*SharedCasesTest'`.
+The lookups need the dictionary engine built for the computer the tests run on, which
+`tools/check.sh` does; without it that one test is skipped.

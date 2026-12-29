@@ -1,0 +1,27 @@
+{
+  "about": "The name of an accent. \"drop\" is the mora after which the pitch falls, 0 for none; \"pattern\" is highs and lows, the last one the particle's, and is used in place of \"drop\" where a dictionary gives it. An empty \"kind\" is an accent that is not shown.",
+  "cases": [
+    {"word": "桜", "reading": "さくら", "rules": "", "drop": 0, "kind": "heiban"},
+    {"word": "箸", "reading": "はし", "rules": "", "drop": 1, "kind": "atamadaka"},
+    {"word": "卵", "reading": "たまご", "rules": "", "drop": 2, "kind": "nakadaka"},
+    {"word": "橋", "reading": "はし", "rules": "", "drop": 2, "kind": "odaka"},
+    {"word": "食べる", "reading": "たべる", "rules": "v1", "drop": 2, "kind": "kifuku"},
+    {"word": "食べる", "reading": "たべる", "rules": "v1", "drop": 0, "kind": "heiban"},
+    {"word": "行く", "reading": "いく", "rules": "v5", "drop": 1, "kind": "kifuku"},
+    {"word": "行く", "reading": "いく", "rules": "v5", "drop": 0, "kind": "heiban"},
+    {"word": "来る", "reading": "くる", "rules": "vk", "drop": 1, "kind": "kifuku"},
+    {"word": "高い", "reading": "たかい", "rules": "adj-i", "drop": 2, "kind": "kifuku"},
+    {"word": "する", "reading": "する", "rules": "vs", "drop": 0, "kind": "heiban"},
+    {"word": "愛する", "reading": "あいする", "rules": "vs", "drop": 3, "kind": "kifuku"},
+    {"word": "信ずる", "reading": "しんずる", "rules": "vz", "drop": 3, "kind": "kifuku"},
+    {"word": "電話", "reading": "でんわ", "rules": "vs", "drop": 1, "kind": "atamadaka"},
+    {"word": "料理", "reading": "りょうり", "rules": "vs", "drop": 1, "kind": "atamadaka"},
+    {"word": "今日", "reading": "きょう", "rules": "", "drop": 1, "kind": "atamadaka"},
+    {"word": "猫", "reading": "ねこ", "rules": "", "drop": 1, "kind": "atamadaka"},
+    {"word": "卵", "reading": "たまご", "rules": "", "pattern": "LHLL", "kind": "nakadaka"},
+    {"word": "桜", "reading": "さくら", "rules": "", "pattern": "LHHH", "kind": "heiban"},
+    {"word": "猫", "reading": "ねこ", "rules": "", "pattern": "HLL", "kind": "atamadaka"},
+    {"word": "橋", "reading": "はし", "rules": "", "pattern": "LHL", "kind": "odaka"},
+    {"word": "橋", "reading": "はし", "rules": "", "pattern": "HHH", "kind": ""}
+  ]
+}
