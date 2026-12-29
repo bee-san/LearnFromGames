@@ -498,6 +498,7 @@ class ReadingPipeline(
     suspend fun onFrame(
         hash: Long, picture: Picture, game: Game, displayId: Int, nowMs: Long, offsetX: Int = 0, offsetY: Int = 0,
         covered: List<Box> = emptyList(), areas: List<Box> = emptyList(), ours: List<Box> = emptyList(), choices: List<Box> = emptyList(),
+        afterRest: Boolean = false,
     ): Boolean {
         val engine = reader() ?: return false
         forgetNow()
@@ -583,7 +584,7 @@ class ReadingPipeline(
                 // and is looked at as seldom: an emulator needs the processor more. A line appearing ends that.
                 return known != null && known.isEmpty()
             }
-            val settled = detector.offer(signature, nowMs)
+            val settled = detector.offer(signature, nowMs, afterRest)
             readMissed(engine, game, displayId, width, height, offsetX, offsetY, covered, cut, areas, ours)
             if (!settled) {
                 // The text last read is on the screen again, after a fade or with the game's text box shown again.

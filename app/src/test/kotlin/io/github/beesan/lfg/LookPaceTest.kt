@@ -3,6 +3,7 @@ package io.github.beesan.lfg
 
 import io.github.beesan.lfg.core.LookPace
 import io.github.beesan.lfg.core.ScreenshotLimit
+import io.github.beesan.lfg.core.SettleDetector
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -63,6 +64,19 @@ class LookPaceTest {
         // Text again.
         look(next, news = true)
         assertEquals(began + 340, next)
+    }
+
+    @Test
+    fun `a line after the long pause keeps its opening sound and still waits to be read`() {
+        rested()
+        val detector = SettleDetector()
+        detector.offer("前の行。", began)
+        val seen = next
+        assertFalse(detector.offer("こ", seen, afterRest = pace.resting))
+        assertEquals(seen, detector.stillSinceMs)
+        assertFalse(detector.offer("こんにちは。", seen + 340))
+        assertTrue(detector.offer("こんにちは。", seen + 680))
+        assertEquals(seen - 350, detector.changeStartedMs)
     }
 
     @Test

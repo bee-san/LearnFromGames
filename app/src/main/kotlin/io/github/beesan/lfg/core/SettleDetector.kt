@@ -113,7 +113,9 @@ class SettleDetector(stillMs: Long = STILL_MS, private val restlessMs: Long = 6_
     }
 
     /** Returns true once per new, settled signature. */
-    fun offer(signature: String, nowMs: Long): Boolean {
+    fun offer(signature: String, nowMs: Long, afterRest: Boolean = false): Boolean {
+        // A voice can start anywhere in the long pause. Count from halfway through it so the first word is kept.
+        val appearedMs = if (afterRest) nowMs - LookPace.PAUSE_MS else nowMs
         missed = false
         if (provisional) {
             if (signature == lastSettled || signature.isEmpty() || !same(signature, lastSettled)) {
@@ -136,7 +138,7 @@ class SettleDetector(stillMs: Long = STILL_MS, private val restlessMs: Long = 6_
             if (!waiting || !(again || signature.startsWith(candidate))) {
                 // Text that ended a sentence was waited on, and this is the text after it.
                 missed = atSentenceEnd && waiting && ended(candidate, lastSettled, dotEnds)
-                changeStartedMs = nowMs
+                changeStartedMs = appearedMs
             }
             if (!waiting || !again) candidateSince = nowMs
             candidate = signature
@@ -151,7 +153,7 @@ class SettleDetector(stillMs: Long = STILL_MS, private val restlessMs: Long = 6_
                 lastSettled = candidate
                 showing = candidate
             }
-            if (!growing || candidate == showing) changeStartedMs = nowMs
+            if (!growing || candidate == showing) changeStartedMs = appearedMs
             candidate = signature
             candidateSince = nowMs
             if (signature.isEmpty() || read(signature)) {
