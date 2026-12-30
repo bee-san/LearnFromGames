@@ -42,6 +42,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.float
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -54,6 +55,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.roundToInt
 
 private fun resource(name: String) = SharedCasesTest::class.java.getResourceAsStream(name)!!.readBytes()
 
@@ -266,6 +268,16 @@ class SharedCasesTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun sounds() = each<JsonObject>("sounds.json") { case ->
+        val name = case.text("sound")
+        val own = if (name == "button") ButtonSounds.VOLUME else GameSounds.Sound.valueOf(name.uppercase()).volume
+        val headphones = if (case.yes("headphones")) Headphones.QUIETER else 1f
+        val got = loudness(own, case.getValue("percent").jsonPrimitive.int / 100f, headphones, case.yes("quieter"))
+        fun Float.fine() = (this * 100_000).roundToInt()
+        case.getValue("volume").jsonPrimitive.float.fine() to got.fine()
     }
 
     @Test
