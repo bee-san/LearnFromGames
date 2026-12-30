@@ -38,7 +38,11 @@ says what is asked. Offsets into text are left out, because the apps count them 
 `colours.json` is the list of colour schemes both apps have. Each keeps the colours in its own code,
 and its test compares them with the list. Blood is the second app's own look.
 
-`SharedCasesTest`, and `SharedMichiTest` for `michi_*.json`, run them here:
+`guide_*.json` are route guides: what is read from [VN-Guide](https://github.com/kanjieater/VN-Guide)'s
+files, and how a route is followed. The guides in them are made up; nothing is copied from VN-Guide.
+
+`SharedCasesTest`, `SharedMichiTest` for `michi_*.json` and `SharedGuideTest` for `guide_*.json` run
+them here:
 `./gradlew :app:testDebugUnitTest --tests '*Shared*Test'`.
 The lookups need the dictionary engine built for the computer the tests run on, which
 `tools/check.sh` does; without it that one test is skipped.

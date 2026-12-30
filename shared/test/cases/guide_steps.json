@@ -1,0 +1,18 @@
+{
+  "about": "What a step of a route asks for: a choice, a save or a load. \"isLoad\" is what the route's file says; without it the words decide.",
+  "cases": [
+    {"text": "ここでセーブする", "isLoad": false, "kind": "save"},
+    {"text": "セーブデータ３をロードする", "isLoad": false, "kind": "load"},
+    {"text": "最初のセーブから始める", "isLoad": false, "kind": "save"},
+    {"text": "最初のセーブから始める", "isLoad": true, "kind": "load"},
+    {"text": "戻る", "isLoad": true, "kind": "load"},
+    {"text": "花を見に行く", "isLoad": false, "kind": "choice"},
+    {"text": "ｾｰﾌﾞしておく", "isLoad": false, "kind": "save"},
+    {"text": "Save here", "isLoad": false, "kind": "save"},
+    {"text": "ＬＯＡＤ　２", "isLoad": false, "kind": "load"},
+    {"text": "Load the save in slot 2", "isLoad": false, "kind": "load"},
+    {"text": "Saved by the bell", "isLoad": false, "kind": "choice"},
+    {"text": "Download the map", "isLoad": false, "kind": "choice"},
+    {"text": "LV1の部屋に入る", "isLoad": false, "kind": "choice"}
+  ]
+}
