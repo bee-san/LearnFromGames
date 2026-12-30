@@ -1,0 +1,15 @@
+{
+  "about": "Which field of a note type gets the translation of a card's sentence, by the note type's name and its fields in Anki's order. Empty when it has none: then no translation is made for its cards.",
+  "cases": [
+    {"note_type": "LFG", "fields": ["Expression", "ExpressionReading", "MainDefinition", "Sentence", "Picture", "SentenceAudio", "Glossary", "MiscInfo", "SentenceTranslation", "ExpressionAudio"], "field": "SentenceTranslation"},
+    {"note_type": "LFG", "fields": ["Expression", "ExpressionReading", "MainDefinition", "Sentence", "Picture", "SentenceAudio", "Glossary", "MiscInfo"], "field": ""},
+    {"note_type": "Lapis", "fields": ["Expression", "ExpressionFurigana", "ExpressionReading", "ExpressionAudio", "SelectionText", "MainDefinition", "DefinitionPicture", "Sentence", "SentenceFurigana", "SentenceTranslation", "SentenceAudio", "Picture", "Glossary", "Hint", "IsWordAndSentenceCard", "IsClickCard", "IsSentenceCard", "IsAudioCard", "PitchPosition", "PitchCategories", "Frequency", "FreqSort", "MiscInfo"], "field": "SentenceTranslation"},
+    {"note_type": "Lapis", "fields": ["Expression", "ExpressionFurigana", "ExpressionReading", "ExpressionAudio", "SelectionText", "MainDefinition", "DefinitionPicture", "Sentence", "SentenceFurigana", "SentenceAudio", "Picture", "Glossary", "Hint", "IsWordAndSentenceCard", "IsClickCard", "IsSentenceCard", "IsAudioCard", "PitchPosition", "PitchCategories", "Frequency", "FreqSort", "MiscInfo"], "field": ""},
+    {"note_type": "Kiku v2", "fields": ["Expression", "ExpressionFurigana", "ExpressionReading", "ExpressionAudio", "RelatedExpression", "SelectionText", "MainDefinition", "DefinitionPicture", "Sentence", "SentenceFurigana", "SentenceTranslation", "SentenceAudio", "Picture", "Glossary", "Hint", "IsWordAndSentenceCard", "IsClickCard", "IsSentenceCard", "IsAudioCard", "PitchPosition", "PitchCategories", "Frequency", "FreqSort", "MiscInfo"], "field": "SentenceTranslation"},
+    {"note_type": "Senren", "fields": ["word", "reading", "sentence", "sentenceFurigana", "sentenceTranslation", "sentenceCard", "audioCard", "notes", "hint", "picture", "wordAudio", "sentenceAudio", "selectionText", "definition", "glossary", "pitchAccents", "pitchPositions", "pitchCategories", "frequencies", "freqSort", "miscInfo", "dictionaryPreference"], "field": "sentenceTranslation"},
+    {"note_type": "My cards", "fields": ["Word", "Reading", "Sentence", "SentenceTranslation", "Meaning", "Picture"], "field": "SentenceTranslation"},
+    {"note_type": "My cards", "fields": ["Front", "Back", "Sentence", "Sentence English"], "field": "Sentence English"},
+    {"note_type": "My cards", "fields": ["Word", "Translation", "Meaning", "Sentence"], "field": "Translation"},
+    {"note_type": "My cards", "fields": ["Word", "Reading", "Sentence", "Meaning"], "field": ""}
+  ]
+}

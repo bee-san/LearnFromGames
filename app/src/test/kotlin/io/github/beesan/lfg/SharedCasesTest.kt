@@ -103,12 +103,21 @@ class SharedCasesTest {
         )
         fun sound(key: String) = card[key]?.let { "[sound:${it.text}]" }.orEmpty()
         val names = case["note_type"]?.texts ?: own.fields
-        val filled = NoteTypes.fill(Family.OWN, names, content, card["picture"]?.let { "<img src=\"${it.text}\">" }.orEmpty(), sound("word_sound"))
+        val filled = NoteTypes.fill(Family.OWN, names, content, card["picture"]?.let { "<img src=\"${it.text}\">" }.orEmpty(), sound("word_sound"), translation = card["translation"]?.text.orEmpty())
         // The sentence's sound comes after the card, into the field MediaAttacher asks for.
         NoteTypes.audioField(Family.OWN, names)?.let { filled[it] = sound("sentence_sound") }
         val fields = names.zip(filled).filter { it.second.isNotEmpty() }.toMap()
         (case.getValue("fields").jsonObject.mapValues { it.value.text } to case.getValue("tags").texts) to
             (fields to listOf(NoteTypes.OWN_TAG, NoteTypes.gameTag(content.gameName)))
+    }
+
+    @Test
+    fun ankiTranslationField() = each<JsonObject>("anki_translation.json") { case ->
+        val name = case.text("note_type")
+        val fields = case.getValue("fields").texts
+        val family = NoteTypes.family(name) ?: if (name == own.name) Family.OWN else Family.CUSTOM
+        val mapping = if (family == Family.CUSTOM) NoteTypes.defaultMapping(family, fields) else emptyMap()
+        case.text("field") to NoteTypes.translationField(family, fields, mapping)?.let { fields[it] }.orEmpty()
     }
 
     @Test
