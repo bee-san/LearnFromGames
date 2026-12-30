@@ -21,6 +21,8 @@ app's own tests.
 | `test/vad/fireredvad_vad.onnx`, `firered_cmvn.ark` | The voice detector as published, to check the apps' own ports against | [FireRedVAD](https://github.com/FireRedTeam/FireRedVAD), Apache-2.0 |
 | `assets/vad` | The voice detector's weights, as the apps ship them | FireRedVAD, Apache-2.0: `FIRERED-ATTRIBUTION.md` beside it |
 | `assets/anki` | The note type both apps make in Anki when no other suits: its fields, its card and its style | This project, GPL-3.0-or-later |
+| `sounds/res/raw/click_*.wav` | A key of a Hi75 keyboard going down and coming up, seven of each: a button's click | Cut from the "HI-75 soft" recordings of Josh Comeau's [button-sounds](https://github.com/joshwcomeau/button-sounds), MIT (`sounds/LICENSE`) |
+| `sounds/res/raw/sound_*.wav` | The wheel's and a lookup's sounds. `tools/sounds` of this repository says when each is heard and how it is made | Made from those keys (MIT, `sounds/LICENSE`) and from notes and a swish rendered by [Earshot](https://github.com/Leonxlnx/earshot) (MIT) |
 | `vocr` | The text finder's C files | [vita-vn-ocr](https://github.com/bee-san/vita-vn-ocr), GPL-3.0-or-later (`LICENSE` beside it) |
 | `screenai-patches` | The changes to the screen reader that are not for one system only | Changes to [screenai_ocr](https://github.com/AuroraWright/screenai_ocr), MPL-2.0 |
 | `tools` | What makes the dictionary and the weights | This project, GPL-3.0-or-later |
@@ -40,6 +42,13 @@ and its test compares them with the list. Blood is the second app's own look.
 `./gradlew :app:testDebugUnitTest --tests '*Shared*Test'`.
 The lookups need the dictionary engine built for the computer the tests run on, which
 `tools/check.sh` does; without it that one test is skipped.
+
+## The sounds
+
+All are 16-bit, 48 kHz and mono, so that an app can play them as they are. LearnFromGames takes
+`sounds/res` as a folder of Android resources, which is why they lie in `raw`. `sounds.json` says how
+loud each one plays. Both apps play the same key coming up as went down, a little higher or lower by
+chance (0.97 to 1.03).
 
 ## The Anki note type
 

@@ -658,7 +658,7 @@ The app is GPL-3.0-or-later, as hoshidicts is.
 - FireRedVAD (FireRedTeam) is Apache-2.0. Its model's weights ship from `shared/assets/vad`, run by the app's own port of it.
 - What is in `shared` is listed there with its licence.
 - Button sounds: the "HI-75 soft" recordings of Josh Comeau's [button-sounds](https://buttons.joshwcomeau.com/),
-  cut into `app/src/main/res/raw/click_*.ogg`, are MIT:
+  cut into `shared/sounds/res/raw/click_*.wav`, are MIT:
 
   > MIT License
   >
@@ -670,7 +670,7 @@ The app is GPL-3.0-or-later, as hoshidicts is.
   >
   > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-- The wheel's and lookup's sounds (`app/src/main/res/raw/sound_*.ogg`) were made for LFG from the Hi75
+- The wheel's and lookup's sounds (`shared/sounds/res/raw/sound_*.wav`) were made for LFG from the Hi75
   recordings above and from marimba notes and a swish that [Earshot](https://github.com/Leonxlnx/earshot)
   (MIT) renders in code. `tools/sounds` says how each is made.
 

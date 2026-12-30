@@ -9,6 +9,14 @@ import io.github.beesan.lfg.lookup.Heard
 import java.util.concurrent.ConcurrentHashMap
 
 /**
+ * How loud a sound of the app's own plays, of 1: [own] is its volume beside the others, [level] the one
+ * chosen in Settings and [headphones] what is left of it in headphones. A step comes many times in a row
+ * and is [quieter]. A second app keeps to the same: shared/test/cases/sounds.json.
+ */
+internal fun loudness(own: Float, level: Float, headphones: Float, quieter: Boolean = false): Float =
+    (own * level * headphones * if (quieter) 0.6f else 1f).coerceIn(0f, 1f)
+
+/**
  * What the wheel and a lookup sound like over a game: a tick for each slice
  * or word the player moves to, a thock for a pick, two notes going into a
  * wheel and coming back out. A card made is silent: only a failed one is heard.
@@ -92,7 +100,7 @@ object GameSounds {
         val pool = pool ?: return
         val sample = samples[sound.ordinal]
         if (sample !in ready) return
-        val volume = (sound.volume * level * Headphones.volume * if (quieter) 0.6f else 1f).coerceIn(0f, 1f)
+        val volume = loudness(sound.volume, level, Headphones.volume, quieter)
         runCatching { pool.play(sample, volume, volume, 1, 0, 1f) }
     }
 }

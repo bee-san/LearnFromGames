@@ -127,6 +127,7 @@ android {
     }
     // What a second app uses too: see shared/README.md.
     sourceSets["main"].assets.srcDir(rootProject.file("shared/assets"))
+    sourceSets["main"].res.srcDir(rootProject.file("shared/sounds/res"))
     sourceSets["test"].resources.srcDir(rootProject.file("shared/test"))
 }
 
