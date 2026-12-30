@@ -1,0 +1,8 @@
+{
+  "about": "How a line is asked to be translated: into which language, from which game (\"\": not known), after which lines of it.",
+  "cases": [
+    {"into": "English", "game": "", "before": [], "line": "雨だ。", "system": "You translate lines of Japanese games into English for someone learning Japanese. Keep the tone and who is speaking. Answer with the translation alone: no notes, no quotation marks, no romaji.", "prompt": "A line from a Japanese game.\n\nTranslate this line:\n<line>\n雨だ。\n</line>"},
+    {"into": "Spanish", "game": "Quest", "before": [], "line": "雨だ。", "system": "You translate lines of Japanese games into Spanish for someone learning Japanese. Keep the tone and who is speaking. Answer with the translation alone: no notes, no quotation marks, no romaji.", "prompt": "A line from Quest.\n\nTranslate this line:\n<line>\n雨だ。\n</line>"},
+    {"into": "English", "game": "Quest", "before": ["「どこへ行くの？」", "「海だ。\n遠いぞ。」"], "line": "「傘は？」\n「ない。」", "system": "You translate lines of Japanese games into English for someone learning Japanese. Keep the tone and who is speaking. Answer with the translation alone: no notes, no quotation marks, no romaji.", "prompt": "A line from Quest. The lines just before it, oldest first, are for context only; don't translate them:\n<before>\n「どこへ行くの？」\n「海だ。 遠いぞ。」\n</before>\n\nTranslate this line:\n<line>\n「傘は？」\n「ない。」\n</line>"}
+  ]
+}

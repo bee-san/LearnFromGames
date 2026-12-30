@@ -43,6 +43,12 @@ app's own lists by `tools/wheel_web_data.py`. An app may have only some of the t
 otherwise where it does something else there.
 
 `SharedCasesTest`, and `SharedMichiTest` for `michi_*.json`, run them here:
+
+`guide_*.json` are route guides: what is read from [VN-Guide](https://github.com/kanjieater/VN-Guide)'s
+files, and how a route is followed. The guides in them are made up; nothing is copied from VN-Guide.
+
+`SharedCasesTest`, `SharedMichiTest` for `michi_*.json` and `SharedGuideTest` for `guide_*.json` run
+them here:
 `./gradlew :app:testDebugUnitTest --tests '*Shared*Test'`.
 The lookups need the dictionary engine built for the computer the tests run on, which
 `tools/check.sh` does; without it that one test is skipped.
