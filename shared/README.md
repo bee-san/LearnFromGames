@@ -43,7 +43,8 @@ app's own lists by `tools/wheel_web_data.py`. An app may have only some of the t
 otherwise where it does something else there.
 
 `guide_*.json` are route guides: what is read from [VN-Guide](https://github.com/kanjieater/VN-Guide)'s
-files, and how a route is followed. The guides in them are made up; nothing is copied from VN-Guide.
+files, and how a route is followed, by hand and by the menus on the screen. The guides and screens in
+them are made up; nothing is copied from VN-Guide or a game.
 
 `SharedCasesTest`, `SharedMichiTest` for `michi_*.json` and `SharedGuideTest` for `guide_*.json` run
 them here:
