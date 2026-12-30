@@ -6,12 +6,14 @@ import io.github.beesan.lfg.anki.Family
 import io.github.beesan.lfg.anki.NoteTypes
 import io.github.beesan.lfg.anki.OwnNoteType
 import io.github.beesan.lfg.ask.OpenRouter
+import io.github.beesan.lfg.ask.PromptContext
 import io.github.beesan.lfg.ask.Translator
 import io.github.beesan.lfg.capture.VoiceFinder
 import io.github.beesan.lfg.core.Blocks
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.CharBox
 import io.github.beesan.lfg.core.Furigana
+import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.Palette
 import io.github.beesan.lfg.core.TextLine
 import io.github.beesan.lfg.core.Updates
@@ -20,12 +22,15 @@ import io.github.beesan.lfg.core.WheelAim
 import io.github.beesan.lfg.core.WheelIcons
 import io.github.beesan.lfg.core.WheelSet
 import io.github.beesan.lfg.core.WheelSize
+import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.dict.Entry
 import io.github.beesan.lfg.dict.EntryHtml
+import io.github.beesan.lfg.dict.LineWords
 import io.github.beesan.lfg.dict.Pitch
 import io.github.beesan.lfg.dict.PitchValue
 import io.github.beesan.lfg.dict.Pronunciation
 import io.github.beesan.lfg.games.GameTitle
+import io.github.beesan.lfg.names.Cast
 import io.github.beesan.lfg.names.Character
 import io.github.beesan.lfg.names.CharacterDictionary
 import io.github.beesan.lfg.names.DictSettings
@@ -39,6 +44,7 @@ import io.github.beesan.lfg.ui.ButtonSounds
 import io.github.beesan.lfg.ui.GameSounds
 import io.github.beesan.lfg.ui.Headphones
 import io.github.beesan.lfg.ui.loudness
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -366,7 +372,25 @@ class SharedCasesTest {
 
     @Test
     fun aiTranslate() = each<JsonObject>("ai_translate.json") { case ->
-        listOf(case.text("system"), case.text("prompt")) to
-            listOf(Translator.system(case.text("into")), Translator.prompt(case.text("game"), case.getValue("before").texts, case.text("line")))
+        val line = GameLine(
+            id = "a", gameId = "g", gameName = case.text("game"), lineText = case.text("line"),
+            timestamp = 0.0, createdAt = 0, lastModified = 0, source = "ocr", charCount = 0,
+        )
+        val told = object : PromptContext {
+            override suspend fun cast(gameId: String, lines: List<String>) =
+                Cast.block(Cast.named(Cast.read((case["cast"] ?: JsonArray(emptyList())).toString()), lines.joinToString("\n")))
+
+            override suspend fun words(line: GameLine): String {
+                var at = 0
+                val words = case["words"]?.jsonArray.orEmpty().map { it.jsonObject }.map { word ->
+                    val start = line.lineText.indexOf(word.text("text"), at)
+                    at = start + word.text("text").length
+                    LineWords.Word(start, at, word.text("form"), word.text("reading"))
+                }
+                return LineWords.block(line.lineText, words, Language.JAPANESE)
+            }
+        }
+        val prompt = runBlocking { Translator.fullPrompt(told, line, case.getValue("before").texts, Language.JAPANESE) }
+        listOf(case.text("system"), case.text("prompt")) to listOf(Translator.system(case.text("into")), prompt)
     }
 }

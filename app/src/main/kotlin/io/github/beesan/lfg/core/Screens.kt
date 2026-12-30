@@ -20,4 +20,13 @@ object Screens {
         if (seen.any { it.kind == Kind.UNKNOWN } && seen.size > 2) return null
         return seen.firstOrNull { it.id != game }?.id
     }
+
+    /**
+     * Whether something shown on a screen hides every app on it: Peanuts Native keeps a page of its own on
+     * the second screen, above the apps there, LFG's too. [shown] is that kind of window, [all] every window there.
+     */
+    fun covered(shown: List<Box>, all: List<Box>): Boolean {
+        val screen = all.reduceOrNull(Box::union) ?: return false
+        return shown.any { it.left <= screen.left && it.top <= screen.top && it.right >= screen.right && it.bottom >= screen.bottom }
+    }
 }

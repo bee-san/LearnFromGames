@@ -216,9 +216,9 @@ object Eden {
 /**
  * Peanuts Native, which runs Switch games as Android apps (`dev.nxnative.android.peanuts`).
  * Its folder, `Android/data/<app>/files`, holds `logs/`: one log for each start of a
- * game, named `<title ID>-<time>.log`. Android 13's file picker refuses that folder
- * (seen on the emulator, not tried on the Thor), and Peanuts Native 0.2.3 has no place
- * of its own in the picker, as Eden has. The log's first lines name the game, in the
+ * game, named `<title ID>-<time>.log`. Android 13's file picker shows nothing inside
+ * `Android/data`, but opened in that folder it lets it be chosen (AYN Thor), so LFG opens
+ * it there ([folderId]). The log's first lines name the game, in the
  * file it runs:
  *
  *     [nxlaunch] env DM_ROMFS=/storage/emulated/0/ROMs/switch/CLANNAD/CLANNAD.nup:base/romfs
@@ -226,6 +226,10 @@ object Eden {
 object Peanuts {
     const val SOURCE = "Peanuts"
     val LOGS = listOf("logs")
+
+    /** The folder of the app [packageName], as Android's file picker names it. */
+    fun folderId(packageName: String) = "primary:Android/data/$packageName/files"
+
     private val LOG_FILE = Regex("""^([0-9A-Fa-f]{16})-\d{8}-\d{6}\.log$""")
     private const val ROMFS = "DM_ROMFS="
     private val NUP = Regex("""$ROMFS(.+\.nup)[:/]""")

@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.beesan.lfg.ask.Explainer
+import io.github.beesan.lfg.capture.LfgAccessibilityService
 import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.lookup.LookupLine
@@ -361,11 +362,15 @@ internal fun OverlayHost.lookupLine(line: GameLine) = LookupLine(line.lineText, 
 internal fun OverlayHost.picture(line: GameLine): String? =
     line.screenshotPath?.takeIf { java.io.File(it).isFile } ?: line.cropPath?.takeIf { java.io.File(it).isFile }
 
-/** The app's own window, on the screen the lines are on. */
+/** The app's own window, on the screen the lines are on; over the game when another app's page would hide it there. */
 internal fun OverlayHost.openApp(asking: Intent? = null) {
     val intent = (asking ?: Intent()).setClass(service, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val options = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(panelDisplay.takeIf { it != Display.INVALID_DISPLAY } ?: Display.DEFAULT_DISPLAY)
+    val hidden = panelDisplay in LfgAccessibilityService.coveredScreens
+    // Left where it is put: else it would go to the second screen by itself.
+    if (hidden) intent.putExtra(MainActivity.EXTRA_MOVED, true)
+    val on = if (hidden) gameDisplay else panelDisplay
+    val options = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(on.takeIf { it != Display.INVALID_DISPLAY } ?: Display.DEFAULT_DISPLAY)
     try {
         service.startActivity(intent, options.toBundle())
     } catch (e: Exception) {

@@ -42,7 +42,7 @@ internal fun MainActivity.toSecondScreen(): Boolean {
     val here = display?.displayId ?: return false
     if (here != Display.DEFAULT_DISPLAY) return false
     val other = getSystemService(DisplayManager::class.java).otherScreen(here)
-    if (other == Display.INVALID_DISPLAY) return false
+    if (other == Display.INVALID_DISPLAY || other in LfgAccessibilityService.coveredScreens) return false
     val again = Intent(intent).setClass(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_MOVED, true)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
     return try {

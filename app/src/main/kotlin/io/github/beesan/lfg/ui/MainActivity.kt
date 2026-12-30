@@ -801,7 +801,7 @@ class MainActivity : ComponentActivity() {
                             onCheck = model::checkGameNames,
                             onChoose = { source ->
                                 pickingFor = source
-                                pickGameFolder.launch(null)
+                                pickGameFolder.launch(model.gameFolderStart(source))
                             },
                             onForget = model::forgetGameFolder,
                             onChange = model::updatePrefs,
