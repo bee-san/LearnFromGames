@@ -38,6 +38,10 @@ says what is asked. Offsets into text are left out, because the apps count them 
 `colours.json` is the list of colour schemes both apps have. Each keeps the colours in its own code,
 and its test compares them with the list. Blood is the second app's own look.
 
+`wheel_*.json` are the wheel's aiming, sizes, saved form and icons. `wheel_tiles.json` is made from the
+app's own lists by `tools/wheel_web_data.py`. An app may have only some of the tiles, and name one
+otherwise where it does something else there.
+
 `SharedCasesTest`, and `SharedMichiTest` for `michi_*.json`, run them here:
 `./gradlew :app:testDebugUnitTest --tests '*Shared*Test'`.
 The lookups need the dictionary engine built for the computer the tests run on, which
