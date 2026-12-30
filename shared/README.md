@@ -46,8 +46,8 @@ have only some of the tiles, and name one otherwise where it does something else
 files, and how a route is followed, by hand and by the menus on the screen. The guides and screens in
 them are made up; nothing is copied from VN-Guide or a game.
 
-`SharedCasesTest`, `SharedMichiTest` for `michi_*.json` and `SharedGuideTest` for `guide_*.json` run
-them here:
+`SharedCasesTest`, `SharedMichiTest` for `michi_*.json`, `SharedGuideTest` for `guide_*.json` and
+`SharedAiWheelTest` for the wheel's AI slices run them here:
 `./gradlew :app:testDebugUnitTest --tests '*Shared*Test'`.
 The lookups need the dictionary engine built for the computer the tests run on, which
 `tools/check.sh` does; without it that one test is skipped.
