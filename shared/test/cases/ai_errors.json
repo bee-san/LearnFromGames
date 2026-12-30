@@ -1,0 +1,18 @@
+{
+  "about": "What is said when OpenRouter answers with something else than 200, by the status and the body. {settings} stands for where the app has the key and the model.",
+  "cases": [
+    {"status": 400, "body": "", "why": "OpenRouter returned an error (400). Try again."},
+    {"status": 400, "body": "{\"error\": {\"code\": 1, \"message\": \"Bad request\"}}", "why": "OpenRouter returned an error (400): Bad request"},
+    {"status": 401, "body": "{\"error\": {\"code\": 1, \"message\": \"No auth credentials found\"}}", "why": "OpenRouter rejected the key. Check it in {settings}."},
+    {"status": 402, "body": "{\"error\": {\"code\": 1, \"message\": \"Insufficient credits\"}}", "why": "Your OpenRouter account is out of credit. Add some at openrouter.ai."},
+    {"status": 403, "body": "{\"error\": {\"code\": 1, \"message\": \"Your input was flagged\"}}", "why": "OpenRouter returned an error (403): Your input was flagged"},
+    {"status": 404, "body": "{\"error\": {\"code\": 1, \"message\": \"No endpoints found for maker/model-1.\"}}", "why": "Model not found on OpenRouter. Check the model name in {settings}."},
+    {"status": 404, "body": "{\"error\": {\"code\": 1, \"message\": \"No endpoints found that support image input\"}}", "why": "This model doesn't support images. Ask without a screenshot, or pick another model in {settings}."},
+    {"status": 404, "body": "{\"error\": {\"code\": 1, \"message\": \"No endpoints found that support tool use\"}}", "why": "This model can't search the web. Pick another model in {settings}."},
+    {"status": 429, "body": "{\"error\": {\"code\": 1, \"message\": \"Rate limit exceeded\"}}", "why": "OpenRouter is busy. Try again in a minute."},
+    {"status": 302, "body": "", "why": "OpenRouter returned an error (302). Try again."},
+    {"status": 500, "body": "{\"error\": \"down\"}", "why": "OpenRouter returned an error (500). Try again."},
+    {"status": 502, "body": "<html>Bad gateway</html>", "why": "OpenRouter returned an error (502). Try again."},
+    {"status": 503, "body": "{\"error\": {\"code\": 1, \"message\": \"The provider is overloaded. The provider is overloaded. The provider is overloaded. The provider is overloaded. The provider is overloaded. The provider is overloaded. The provider is overloaded. The provider is overloaded. \"}}", "why": "OpenRouter returned an error (503): The provider is overloaded. The provider is overloaded. The provider is overloaded. The provider is overloaded. The provider is overloaded. The provider is over"}
+  ]
+}

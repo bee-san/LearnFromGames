@@ -5,6 +5,8 @@ import io.github.beesan.lfg.anki.CardContent
 import io.github.beesan.lfg.anki.Family
 import io.github.beesan.lfg.anki.NoteTypes
 import io.github.beesan.lfg.anki.OwnNoteType
+import io.github.beesan.lfg.ask.OpenRouter
+import io.github.beesan.lfg.ask.Translator
 import io.github.beesan.lfg.capture.VoiceFinder
 import io.github.beesan.lfg.core.Blocks
 import io.github.beesan.lfg.core.Box
@@ -42,6 +44,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -281,5 +284,40 @@ class SharedCasesTest {
                 assertEquals("$scheme, dark ${p.dark}", line.filterKeys { it !in setOf("id", "name", "dark") }.mapValues { it.value.text }, own.mapValues { hex(it.value) })
             }
         }
+    }
+
+    /** Where this app has the key and the model. */
+    private fun JsonObject.said(key: String) = text(key).replace("{settings}", "Settings › Translation")
+
+    @Test
+    fun aiRequest() = each<JsonObject>("ai_request.json") { case ->
+        val body = Json.parseToJsonElement(OpenRouter.body(case.text("model"), case.text("system"), case.text("prompt"))).jsonObject
+        // What OpenRouter.request adds when the answer is shown as it comes.
+        case.getValue("sent") to JsonObject(body + ("stream" to JsonPrimitive(true)))
+    }
+
+    @Test
+    fun aiStream() = each<JsonObject>("ai_stream.json") { case ->
+        // A byte at a time, as a slow connection may give them.
+        val bytes = object : ByteArrayInputStream(case.text("stream").encodeToByteArray()) {
+            override fun read(b: ByteArray, off: Int, len: Int) = super.read(b, off, minOf(len, 1))
+        }
+        val got = try {
+            OpenRouter.answer(OpenRouter.streamed(bytes.bufferedReader().lineSequence(), {})) to ""
+        } catch (e: OpenRouter.Failure) {
+            "" to e.message
+        }
+        (case.text("answer") to case.said("error")) to got
+    }
+
+    @Test
+    fun aiErrors() = each<JsonObject>("ai_errors.json") { case ->
+        case.said("why") to OpenRouter.failure(case.getValue("status").jsonPrimitive.int, OpenRouter.errorMessage(case.text("body")))
+    }
+
+    @Test
+    fun aiTranslate() = each<JsonObject>("ai_translate.json") { case ->
+        listOf(case.text("system"), case.text("prompt")) to
+            listOf(Translator.system(case.text("into")), Translator.prompt(case.text("game"), case.getValue("before").texts, case.text("line")))
     }
 }
