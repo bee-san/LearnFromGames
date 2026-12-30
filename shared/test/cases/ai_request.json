@@ -1,7 +1,9 @@
 {
-  "about": "What is sent to OpenRouter for one question whose answer comes in pieces.",
+  "about": "What is sent to the AI service for one question whose answer comes in pieces: OpenRouter's own, and with \"service\": \"another\" the plain chat completion, without anything of OpenRouter's own.",
   "cases": [
     {"model": "~deepseek/deepseek-flash-latest", "system": "Answer briefly.", "prompt": "Is this rude?", "sent": {"model": "~deepseek/deepseek-flash-latest", "messages": [{"role": "system", "content": "Answer briefly."}, {"role": "user", "content": "Is this rude?"}], "reasoning": {"effort": "low", "exclude": true}, "stream": true}},
-    {"model": "maker/model-1", "system": "Say \"yes\" or \"no\".", "prompt": "One\nline\\two\n「雨だ。」 🌧", "sent": {"model": "maker/model-1", "messages": [{"role": "system", "content": "Say \"yes\" or \"no\"."}, {"role": "user", "content": "One\nline\\two\n「雨だ。」 🌧"}], "reasoning": {"effort": "low", "exclude": true}, "stream": true}}
+    {"model": "maker/model-1", "system": "Say \"yes\" or \"no\".", "prompt": "One\nline\\two\n「雨だ。」 🌧", "sent": {"model": "maker/model-1", "messages": [{"role": "system", "content": "Say \"yes\" or \"no\"."}, {"role": "user", "content": "One\nline\\two\n「雨だ。」 🌧"}], "reasoning": {"effort": "low", "exclude": true}, "stream": true}},
+    {"service": "another", "model": "llama3.2", "system": "Answer briefly.", "prompt": "Is this rude?", "sent": {"model": "llama3.2", "messages": [{"role": "system", "content": "Answer briefly."}, {"role": "user", "content": "Is this rude?"}], "stream": true}},
+    {"service": "another", "model": "llama3.2", "system": "Answer briefly.", "prompt": "Is this rude?", "talk": ["Not really.", "Why?"], "sent": {"model": "llama3.2", "messages": [{"role": "system", "content": "Answer briefly."}, {"role": "user", "content": "Is this rude?"}, {"role": "assistant", "content": "Not really."}, {"role": "user", "content": "Why?"}], "stream": true}}
   ]
 }

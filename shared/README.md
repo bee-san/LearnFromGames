@@ -38,6 +38,11 @@ says what is asked. Offsets into text are left out, because the apps count them 
 `colours.json` is the list of colour schemes both apps have. Each keeps the colours in its own code,
 and its test compares them with the list. Blood is the second app's own look.
 
+`ai_*.json` are what the apps ask of an AI service and how its answers are read. OpenRouter is the
+usual one; a case with `"host"` or `"service": "another"` is for another service with OpenRouter's
+request shape, which its messages name by the host. `ai_address.json` is an address for another
+service as typed: the host, where its questions and model list go, or what is wrong with it.
+
 `wheel_*.json` are the wheel's aiming, sizes, saved form and icons, and what changing its slices
 does. `wheel_inside.json` is about wheels that a slice of another opens, their names, and icons of
 one's own. `wheel_tiles.json` and `wheel_icons.json` are made from the app's own lists by
