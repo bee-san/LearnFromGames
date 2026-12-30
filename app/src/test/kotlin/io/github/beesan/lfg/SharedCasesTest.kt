@@ -5,6 +5,7 @@ import io.github.beesan.lfg.anki.CardContent
 import io.github.beesan.lfg.anki.Family
 import io.github.beesan.lfg.anki.NoteTypes
 import io.github.beesan.lfg.anki.OwnNoteType
+import io.github.beesan.lfg.ask.Asker
 import io.github.beesan.lfg.ask.Explainer
 import io.github.beesan.lfg.ask.OpenRouter
 import io.github.beesan.lfg.ask.PromptContext
@@ -26,6 +27,7 @@ import io.github.beesan.lfg.core.WheelSet
 import io.github.beesan.lfg.core.WheelSize
 import io.github.beesan.lfg.core.WheelSlice
 import io.github.beesan.lfg.data.GameLine
+import io.github.beesan.lfg.data.QuestionRow
 import io.github.beesan.lfg.dict.Entry
 import io.github.beesan.lfg.dict.EntryHtml
 import io.github.beesan.lfg.dict.LineWords
@@ -403,7 +405,9 @@ class SharedCasesTest {
 
     @Test
     fun aiRequest() = each<JsonObject>("ai_request.json") { case ->
-        val body = Json.parseToJsonElement(OpenRouter.body(case.text("model"), case.text("system"), case.text("prompt"))).jsonObject
+        val body = Json.parseToJsonElement(
+            OpenRouter.body(case.text("model"), case.text("system"), case.text("prompt"), webSearch = "search" in case, image = case["image"]?.text),
+        ).jsonObject
         // What OpenRouter.request adds when the answer is shown as it comes.
         case.getValue("sent") to JsonObject(body + ("stream" to JsonPrimitive(true)))
     }
@@ -420,6 +424,12 @@ class SharedCasesTest {
             "" to e.message
         }
         (case.text("answer") to case.said("error")) to got
+    }
+
+    @Test
+    fun aiSources() = each<JsonObject>("ai_sources.json") { case ->
+        case.getValue("sources").jsonArray.map { it.jsonObject.text("url") to it.jsonObject.text("title") } to
+            OpenRouter.sources(OpenRouter.streamed(case.text("stream").lineSequence(), {})).map { it.url to it.title }
     }
 
     @Test
@@ -452,6 +462,18 @@ class SharedCasesTest {
     fun aiTranslate() = each<JsonObject>("ai_translate.json") { case ->
         val prompt = runBlocking { Translator.fullPrompt(told(case), line(case), case.getValue("before").texts, Language.JAPANESE) }
         listOf(case.text("system"), case.text("prompt")) to listOf(Translator.system(case.text("into")), prompt)
+    }
+
+    @Test
+    fun aiAsk() = each<JsonObject>("ai_ask.json") { case ->
+        // Put together as Asker.ask does, which needs the database.
+        val read = case.getValue("read").texts.takeLast(Asker.LINES)
+        val earlier = case.getValue("earlier").jsonArray.map { it.jsonObject }.takeLast(Asker.EARLIER).map {
+            QuestionRow(gameId = "g", question = it.text("question"), answer = it.text("answer"), sources = "", withScreen = false, model = "m", createdAt = 0)
+        }
+        val prompt = Asker.prompt(case.text("game"), read, earlier, case.text("question"), case.yes("picture")) +
+            runBlocking { told(case).askCast("g", read, case.text("question")) }
+        listOf(case.text("system"), case.text("prompt")) to listOf(Asker.system(case.text("into")), prompt)
     }
 
     @Test
