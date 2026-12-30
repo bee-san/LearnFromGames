@@ -35,6 +35,10 @@ import io.github.beesan.lfg.names.NameReadingsParser
 import io.github.beesan.lfg.names.VnInfo
 import io.github.beesan.lfg.names.Vndb
 import io.github.beesan.lfg.ocr.ScreenAi
+import io.github.beesan.lfg.ui.ButtonSounds
+import io.github.beesan.lfg.ui.GameSounds
+import io.github.beesan.lfg.ui.Headphones
+import io.github.beesan.lfg.ui.loudness
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
