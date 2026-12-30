@@ -5,6 +5,7 @@ import io.github.beesan.lfg.anki.CardContent
 import io.github.beesan.lfg.anki.Family
 import io.github.beesan.lfg.anki.NoteTypes
 import io.github.beesan.lfg.anki.OwnNoteType
+import io.github.beesan.lfg.ask.Explainer
 import io.github.beesan.lfg.ask.OpenRouter
 import io.github.beesan.lfg.ask.PromptContext
 import io.github.beesan.lfg.ask.Translator
@@ -346,27 +347,55 @@ class SharedCasesTest {
         case.said("why") to OpenRouter.failure(case.getValue("status").jsonPrimitive.int, OpenRouter.errorMessage(case.text("body")))
     }
 
+    private fun line(case: JsonObject) = GameLine(
+        id = "a", gameId = "g", gameName = case.text("game"), lineText = case.text("line"),
+        timestamp = 0.0, createdAt = 0, lastModified = 0, source = "ocr", charCount = 0,
+    )
+
+    /** The case's characters and words, told as the app tells them. */
+    private fun told(case: JsonObject) = object : PromptContext {
+        override suspend fun cast(gameId: String, lines: List<String>) =
+            Cast.block(Cast.named(Cast.read((case["cast"] ?: JsonArray(emptyList())).toString()), lines.joinToString("\n")))
+
+        override suspend fun words(line: GameLine): String {
+            var at = 0
+            val words = case["words"]?.jsonArray.orEmpty().map { it.jsonObject }.map { word ->
+                val start = line.lineText.indexOf(word.text("text"), at)
+                at = start + word.text("text").length
+                LineWords.Word(start, at, word.text("form"), word.text("reading"))
+            }
+            return LineWords.block(line.lineText, words, Language.JAPANESE)
+        }
+    }
+
     @Test
     fun aiTranslate() = each<JsonObject>("ai_translate.json") { case ->
-        val line = GameLine(
-            id = "a", gameId = "g", gameName = case.text("game"), lineText = case.text("line"),
-            timestamp = 0.0, createdAt = 0, lastModified = 0, source = "ocr", charCount = 0,
-        )
-        val told = object : PromptContext {
-            override suspend fun cast(gameId: String, lines: List<String>) =
-                Cast.block(Cast.named(Cast.read((case["cast"] ?: JsonArray(emptyList())).toString()), lines.joinToString("\n")))
-
-            override suspend fun words(line: GameLine): String {
-                var at = 0
-                val words = case["words"]?.jsonArray.orEmpty().map { it.jsonObject }.map { word ->
-                    val start = line.lineText.indexOf(word.text("text"), at)
-                    at = start + word.text("text").length
-                    LineWords.Word(start, at, word.text("form"), word.text("reading"))
-                }
-                return LineWords.block(line.lineText, words, Language.JAPANESE)
-            }
-        }
-        val prompt = runBlocking { Translator.fullPrompt(told, line, case.getValue("before").texts, Language.JAPANESE) }
+        val prompt = runBlocking { Translator.fullPrompt(told(case), line(case), case.getValue("before").texts, Language.JAPANESE) }
         listOf(case.text("system"), case.text("prompt")) to listOf(Translator.system(case.text("into")), prompt)
+    }
+
+    @Test
+    fun aiExplain() = each<JsonObject>("ai_explain.json") { case ->
+        val line = line(case)
+        val before = case.getValue("before").texts
+        // Put together as Explainer.fullPrompt does, which needs the database.
+        val prompt = runBlocking { Explainer.prompt(line.gameName, before, line.lineText) + told(case).cast("g", before + line.lineText) + told(case).words(line) }
+        listOf(case.text("system"), case.text("prompt")) to listOf(Explainer.system(case.text("into")), prompt)
+    }
+
+    @Test
+    fun aiExplainNext() = each<JsonObject>("ai_explain_next.json") { case ->
+        val so = Explainer.Conversation(case.text("explanation"), case.getValue("turns").jsonArray.map { it.jsonObject }.map { Explainer.Turn(it.text("question"), it.text("answer")) })
+        val body = OpenRouter.body("m", Explainer.followUp(case.text("into")), case.text("prompt"), talk = Explainer.talk(so, case.text("question")))
+        (case.yes("full") to case.getValue("messages")) to (so.full to Json.parseToJsonElement(body).jsonObject["messages"])
+    }
+
+    @Test
+    fun aiExplainAnswer() = each<JsonObject>("ai_explain_answer.json") { case ->
+        val answer = case.text("answer")
+        // Without repeats: what is on the screen changes only when there is more to show.
+        val shown = answer.indices.map { Explainer.shown(answer.take(it + 1)) }.let { all -> all.filterIndexed { i, text -> i == 0 || text != all[i - 1] } }
+        Triple(case.text("text"), case.getValue("questions").texts, case["shown"]?.texts) to
+            Explainer.split(answer).let { (text, questions) -> Triple(text, questions, shown.takeIf { "shown" in case }) }
     }
 }
