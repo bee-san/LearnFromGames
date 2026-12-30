@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Writes docs/wheel/tiles.js, the tiles and icons the web wheel editor offers,
-from the app's own lists (core/Wheel.kt and core/WheelIcons.kt). WheelWebTest
-fails when the two disagree: run this again after adding a tile or an icon.
+"""Writes docs/wheel/tiles.js, the tiles and icons the web wheel editor offers, and
+shared/test/cases/wheel_tiles.json, those the desktop app checks its own against,
+from the app's own lists (core/Wheel.kt and core/WheelIcons.kt). WheelWebTest and
+SharedCasesTest fail when they disagree: run this again after adding a tile or an icon.
 
     python3 tools/wheel_web_data.py
 """
@@ -13,6 +14,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CORE = ROOT / "app/src/main/kotlin/io/github/beesan/lfg/core"
 OUT = ROOT / "docs/wheel/tiles.js"
+SHARED = ROOT / "shared/test/cases/wheel_tiles.json"
+ABOUT = (
+    "The wheel's tiles: `tile` names one in a saved wheel, `icon` is its drawing as an SVG path on a square of 24 units, "
+    "drawn with a line 1.9 wide and round ends. Made by tools/wheel_web_data.py of LearnFromGames; don't edit by hand."
+)
 
 STR = r'"((?:[^"\\]|\\.)*)"'
 
@@ -57,6 +63,11 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(text)
     print(f"{OUT.relative_to(ROOT)}: {len(tiles)} tiles, {len(data['lfgIcons']) + len(data['moreIcons'])} icons")
+
+    shared = [{"tile": t["id"], "label": t["label"], "icon": data["lfgIcons"][t["id"]]} for t in tiles if t["id"] in data["lfgIcons"]]
+    lines = ",\n".join("    " + json.dumps(case, ensure_ascii=False) for case in shared)
+    SHARED.write_text('{\n  "about": ' + json.dumps(ABOUT) + ',\n  "cases": [\n' + lines + "\n  ]\n}\n")
+    print(f"{SHARED.relative_to(ROOT)}: {len(shared)} tiles")
 
 
 if __name__ == "__main__":
