@@ -154,6 +154,7 @@ class GameNamesTest {
         assertEquals(clannad, Peanuts.titleId("0100A3A00CC7E000-20261229-172331.log"))
         assertNull(Peanuts.titleId("0100A3A00CC7E000-20261229-172331.digest.txt"))
         assertNull(Peanuts.titleId("ctl.txt"))
+        assertEquals("primary:Android/data/dev.nxnative.android.peanuts/files", Peanuts.folderId("dev.nxnative.android.peanuts"))
 
         val log = listOf(
             "[nxlaunch] build peanuts-native-0.2.3-dev · signer 9b1d6e1bd488877a",
