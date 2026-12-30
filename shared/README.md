@@ -53,8 +53,9 @@ one's own. `wheel_tiles.json` and `wheel_icons.json` are made from the app's own
 does something else there; it has all the icons, so that a saved wheel looks the same in both.
 
 `guide_*.json` are route guides: what is read from [VN-Guide](https://github.com/kanjieater/VN-Guide)'s
-files, and how a route is followed, by hand and by the menus on the screen. The guides and screens in
-them are made up; nothing is copied from VN-Guide or a game.
+files, how a route is followed, by hand, by the menus on the screen and by a box drawn round them, and
+whose face a route shows. The guides, screens and people in them are made up; nothing is copied from
+VN-Guide or a game.
 
 `SharedCasesTest`, `SharedMichiTest` for `michi_*.json`, `SharedGuideTest` for `guide_*.json` and
 `SharedAiWheelTest` for the wheel's AI slices run them here:

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.beesan.lfg
 
+import io.github.beesan.lfg.capture.splitChoiceRows
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.TextLine
 import io.github.beesan.lfg.guide.Choices
@@ -10,8 +11,11 @@ import io.github.beesan.lfg.guide.GuideGame
 import io.github.beesan.lfg.guide.GuideLibrary
 import io.github.beesan.lfg.guide.GuideStep
 import io.github.beesan.lfg.guide.GuideTracker
+import io.github.beesan.lfg.guide.RouteFaces
 import io.github.beesan.lfg.guide.StepKind
+import io.github.beesan.lfg.names.CastMember
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -74,17 +78,39 @@ class SharedGuideTest {
             when (event["press"]?.jsonPrimitive?.content) {
                 "next" -> tracker.next()
                 "back" -> tracker.back()
-                else -> {
-                    val lines = event.getValue("read").jsonArray.map { it.jsonObject }.map { line ->
-                        val (left, top, right, bottom) = line.getValue("box").jsonArray.map { it.jsonPrimitive.int }
-                        TextLine(line.text("text"), Box(left, top, right, bottom), emptyList(), line.yes("vertical"))
-                    }
-                    tracker.observe(Choices.rows(lines, 1000, 1000), nowMs = 0)
-                }
+                else -> tracker.observe(Choices.rows(event.read, 1000, 1000), nowMs = 0)
             }
-            val ring = tracker.seen?.let { row -> listOf(row.x1, row.y1, row.x3, row.y3).map { (it * 1000).roundToInt() } }
-            tracker.index to ring.orEmpty()
+            tracker.index to tracker.ring
         }
-        then.map { it.getValue("at").jsonPrimitive.int to it.getValue("ring").jsonArray.map { edge -> edge.jsonPrimitive.int } } to got
+        then.map { it.getValue("at").jsonPrimitive.int to it.getValue("ring").numbers } to got
     }
+
+    @Test
+    fun choicesBox() = each<JsonObject>("guide_choices_box.json") { case ->
+        val steps = case.getValue("steps").texts.map { GuideStep(it, GuideFormat.kindOf(it)) }
+        val tracker = GuideTracker(steps, case.getValue("start").jsonPrimitive.int)
+        val then = case.getValue("then").jsonArray.map { it.jsonObject }
+        val got = then.map { event ->
+            val (story, choices) = splitChoiceRows(event.read, listOfNotNull(event["text_box"]?.box), listOf(event.getValue("box").box))
+            val rows = Choices.rows(choices, 1000, 1000, boxed = true)
+            // As RouteGuides.applyReading does.
+            if (rows.isNotEmpty() || story.isNotEmpty()) tracker.observe(rows, nowMs = 0, blank = false)
+            Triple(tracker.index, tracker.ring, event["said"]?.let { story.map { row -> row.text } })
+        }
+        then.map { Triple(it.getValue("at").jsonPrimitive.int, it.getValue("ring").numbers, it["said"]?.texts) } to got
+    }
+
+    @Test
+    fun faces() = each<JsonObject>("guide_faces.json") { case ->
+        val cast = case.getValue("cast").jsonArray.map { it.jsonObject }.map { person ->
+            CastMember(person.text("written"), romanised = person.text("romanised"), aliases = person.getValue("aliases").texts)
+        }
+        case.text("whose") to RouteFaces.whose(case.text("title"), cast)?.written.orEmpty()
+    }
+
+    private val JsonElement.numbers get() = jsonArray.map { it.jsonPrimitive.int }
+    private val JsonElement.box get() = numbers.let { (left, top, right, bottom) -> Box(left, top, right, bottom) }
+    private val JsonObject.read
+        get() = getValue("read").jsonArray.map { it.jsonObject }.map { TextLine(it.text("text"), it.getValue("box").box, emptyList(), it.yes("vertical")) }
+    private val GuideTracker.ring get() = seen?.let { row -> listOf(row.x1, row.y1, row.x3, row.y3).map { (it * 1000).roundToInt() } }.orEmpty()
 }
