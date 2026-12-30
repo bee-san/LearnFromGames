@@ -17,11 +17,13 @@ import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.Palette
 import io.github.beesan.lfg.core.TextLine
 import io.github.beesan.lfg.core.Updates
+import io.github.beesan.lfg.core.Wheel
 import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.core.WheelAim
 import io.github.beesan.lfg.core.WheelIcons
 import io.github.beesan.lfg.core.WheelSet
 import io.github.beesan.lfg.core.WheelSize
+import io.github.beesan.lfg.core.WheelSlice
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.dict.Entry
 import io.github.beesan.lfg.dict.EntryHtml
@@ -307,6 +309,21 @@ class SharedCasesTest {
     fun `saved wheels`() = each<JsonObject>("wheel_saved.json") { case ->
         val wanted = (case.getValue("tiles") as? JsonArray)?.texts
         wanted to WheelSet.decode(case.text("saved"))?.top?.slices?.map { it.action.id }
+    }
+
+    @Test
+    fun `a wheel's slices changed`() = each<JsonObject>("wheel_edit.json") { case ->
+        fun tiles(key: String) = case.getValue(key).jsonArray.texts
+        val before = WheelSet(mapOf(WheelSet.TOP to Wheel("Wheel", tiles("tiles").map { WheelSlice(WheelAction.of(it)!!) })))
+        val (after, at) = when (val change = case.text("do")) {
+            "add" -> before.add(WheelSet.TOP, WheelAction.of(case.text("tile"))!!)
+            "remove" -> before.remove(WheelSet.TOP, case.getValue("slice").jsonPrimitive.int) to -1
+            "move" -> before.move(WheelSet.TOP, case.getValue("slice").jsonPrimitive.int, case.getValue("by").jsonPrimitive.int)
+            else -> error("no change called $change")
+        }
+        val saved = after.encode()
+        listOf(tiles("then"), tiles("then"), case.getValue("at").jsonPrimitive.int, case.text("saved")) to
+            listOf(after.top.slices.map { it.action.id }, WheelSet.decode(saved)?.top?.slices?.map { it.action.id }, at, saved)
     }
 
     @Test

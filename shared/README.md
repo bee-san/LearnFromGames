@@ -38,9 +38,9 @@ says what is asked. Offsets into text are left out, because the apps count them 
 `colours.json` is the list of colour schemes both apps have. Each keeps the colours in its own code,
 and its test compares them with the list. Blood is the second app's own look.
 
-`wheel_*.json` are the wheel's aiming, sizes, saved form and icons. `wheel_tiles.json` is made from the
-app's own lists by `tools/wheel_web_data.py`. An app may have only some of the tiles, and name one
-otherwise where it does something else there.
+`wheel_*.json` are the wheel's aiming, sizes, saved form and icons, and what changing its slices
+does. `wheel_tiles.json` is made from the app's own lists by `tools/wheel_web_data.py`. An app may
+have only some of the tiles, and name one otherwise where it does something else there.
 
 `guide_*.json` are route guides: what is read from [VN-Guide](https://github.com/kanjieater/VN-Guide)'s
 files, and how a route is followed. The guides in them are made up; nothing is copied from VN-Guide.
