@@ -3,6 +3,7 @@ package io.github.beesan.lfg.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.lifecycle.viewModelScope
 import io.github.beesan.lfg.Diagnostics
 import io.github.beesan.lfg.backup.Backup
@@ -12,6 +13,8 @@ import io.github.beesan.lfg.core.DialogueBox
 import io.github.beesan.lfg.core.WheelSet
 import io.github.beesan.lfg.data.Game
 import io.github.beesan.lfg.games.GameNameSources
+import io.github.beesan.lfg.games.Hosts
+import io.github.beesan.lfg.games.Peanuts
 import io.github.beesan.lfg.names.VnResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -103,6 +106,22 @@ fun MainViewModel.checkGameNames() = viewModelScope.launch {
 fun MainViewModel.testSteam() = viewModelScope.launch {
     _steamTest.value = "Testing Steam…"
     _steamTest.value = app.gameFinder.testSteam()
+}
+
+/**
+ * Where the file picker opens for a source's folder, or null for where it likes. Android 13's picker shows
+ * nothing inside Android/data, so Peanuts Native's folder cannot be walked to, but opened there it can be chosen.
+ */
+fun MainViewModel.gameFolderStart(source: String): Uri? {
+    if (source != Peanuts.SOURCE) return null
+    val installed = try {
+        app.packageManager.getInstalledApplications(0).map { it.packageName }.filter(Hosts::isPeanuts)
+    } catch (_: Exception) {
+        emptyList()
+    }
+    // The app itself before its test apps.
+    val name = installed.minByOrNull { it.length } ?: return null
+    return DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", Peanuts.folderId(name))
 }
 
 /** A source's folder, kept with Android's leave to read it after a restart. */

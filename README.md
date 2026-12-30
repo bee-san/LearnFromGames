@@ -194,7 +194,7 @@ Area by area. All of it works on the Android 13 emulator; what has also run on t
 | Look and sound | Light, dark or the system's; twelve colour schemes, from pink to Solarized. Six looks for dictionary entries, from compact to large. Buttons that click; a wheel and lookup you hear; a volume for both, quieter in headphones, never on a card's audio. |
 | Help | Settings › search finds any setting by name or what you would call it. A diagnostics report to copy or share. Dialogue screenshots saved and sent, to train a better reader. Full screenshots kept for as long as you choose, and cleaned up on request. |
 
-Not yet run on the emulator or the Thor, only checked by unit tests: links in a definition, and giving a card another line. Peanuts Native's own folder cannot be chosen on the emulator, and has not been tried on the Thor.
+Not yet run on the emulator or the Thor, only checked by unit tests: links in a definition, and giving a card another line.
 
 ### Against real apps
 
