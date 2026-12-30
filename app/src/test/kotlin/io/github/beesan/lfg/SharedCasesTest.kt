@@ -18,6 +18,11 @@ import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.Palette
 import io.github.beesan.lfg.core.TextLine
 import io.github.beesan.lfg.core.Updates
+import io.github.beesan.lfg.core.WheelAction
+import io.github.beesan.lfg.core.WheelAim
+import io.github.beesan.lfg.core.WheelIcons
+import io.github.beesan.lfg.core.WheelSet
+import io.github.beesan.lfg.core.WheelSize
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.dict.Entry
 import io.github.beesan.lfg.dict.EntryHtml
@@ -292,6 +297,34 @@ class SharedCasesTest {
         val got = loudness(own, case.getValue("percent").jsonPrimitive.int / 100f, headphones, case.yes("quieter"))
         fun Float.fine() = (this * 100_000).roundToInt()
         case.getValue("volume").jsonPrimitive.float.fine() to got.fine()
+    }
+
+    private fun JsonObject.number(key: String) = getValue(key).jsonPrimitive.float
+
+    @Test
+    fun `where the wheel is aimed`() = each<JsonObject>("wheel_aim.json") { case ->
+        val count = case.getValue("count").jsonPrimitive.int
+        case.getValue("slice").jsonPrimitive.int to (WheelAim.slice(case.number("x"), case.number("y"), count, case.number("dead")) ?: -1)
+    }
+
+    @Test
+    fun `how big a wheel is`() = each<JsonObject>("wheel_size.json") { case ->
+        val count = case.getValue("count").jsonPrimitive.int
+        (case.number("outer") to case.number("inner")) to (WheelSize.outer(count) to WheelSize.inner(count))
+    }
+
+    @Test
+    fun `saved wheels`() = each<JsonObject>("wheel_saved.json") { case ->
+        val wanted = (case.getValue("tiles") as? JsonArray)?.texts
+        wanted to WheelSet.decode(case.text("saved"))?.top?.slices?.map { it.action.id }
+    }
+
+    @Test
+    fun `the wheel's tiles`() {
+        val found = Json.parseToJsonElement(resource("/cases/wheel_tiles.json").decodeToString()).jsonObject.getValue("cases").jsonArray
+            .map { it.jsonObject }.map { Triple(it.text("tile"), it.text("label"), it.text("icon")) }
+        val own = WheelAction.entries.mapNotNull { tile -> WheelIcons.LFG[tile.id]?.let { Triple(tile.id, tile.label, it) } }
+        assertEquals("Run tools/wheel_web_data.py", own, found)
     }
 
     @Test

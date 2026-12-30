@@ -1,0 +1,11 @@
+{
+  "about": "How big a wheel of `count` slices is: the radius of its ring outside and inside, in the design's units. 182 of them are 155 dp or points.",
+  "cases": [
+    {"count": 0, "outer": 170, "inner": 71},
+    {"count": 1, "outer": 170, "inner": 71},
+    {"count": 5, "outer": 170, "inner": 71},
+    {"count": 6, "outer": 182, "inner": 76},
+    {"count": 8, "outer": 216, "inner": 91},
+    {"count": 12, "outer": 284, "inner": 119}
+  ]
+}
