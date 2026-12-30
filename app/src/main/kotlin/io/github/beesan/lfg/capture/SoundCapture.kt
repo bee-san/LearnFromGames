@@ -39,6 +39,7 @@ import android.util.Log
 import android.view.Display
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
+import io.github.beesan.lfg.core.ListenAgain
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -281,30 +282,27 @@ class SoundService : Service() {
     /** A recorder begun since the one being read, for the reading thread to change over to. */
     private val fresh = AtomicReference<Listening?>()
     private val main = Handler(Looper.getMainLooper())
-    private var listenedAt = 0L
+    private val again = ListenAgain()
 
     /**
      * On some devices (the AYN Thor) a sound that starts while a recorder is
      * already listening reaches it as silence, and only a recorder begun after
      * the sound hears it. So each time one more thing is playing, listening
-     * begins again.
+     * begins again, unless it is only a game's sound coming back ([ListenAgain]).
      */
     private val players = object : AudioManager.AudioPlaybackCallback() {
-        private var playing = 0
-
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
-            if (configs.size > playing) {
-                main.removeCallbacks(listenAgain)
-                main.postAtTime(listenAgain, listenedAt + RELISTEN_EVERY_MS)
-            }
-            playing = configs.size
+            val at = again.playing(configs.size, SystemClock.uptimeMillis()) ?: return
+            main.removeCallbacks(listenAgain)
+            main.postAtTime(listenAgain, at)
         }
     }
 
     /** Begins a new recorder beside the one being read, which goes on being read until the new one is recording. */
     private val listenAgain = Runnable {
         val granted = projection ?: return@Runnable
-        listenedAt = SystemClock.uptimeMillis()
+        if (!again.due()) return@Runnable
+        again.begun(SystemClock.uptimeMillis())
         thread(name = "lfg-sound-again") {
             try {
                 fresh.getAndSet(listen(granted))?.record?.release()
@@ -357,9 +355,11 @@ class SoundService : Service() {
             if (canRecordAudio) {
                 val first = listen(granted).record
                 record = first
-                listenedAt = SystemClock.uptimeMillis()
+                val audio = getSystemService(AudioManager::class.java)
+                again.playing(audio.activePlaybackConfigurations.size, SystemClock.uptimeMillis())
+                again.begun(SystemClock.uptimeMillis())
                 reading = true
-                getSystemService(AudioManager::class.java).registerAudioPlaybackCallback(players, main)
+                audio.registerAudioPlaybackCallback(players, main)
                 thread(name = "lfg-sound") {
                     val buffer = ShortArray(4096)
                     var current = first
@@ -557,8 +557,5 @@ class SoundService : Service() {
         private const val TAG = "LfgSound"
         private const val CHANNEL = "sound"
         private const val NOTIFICATION = 1
-
-        /** Listening begins again no more often than this, however many sounds start. */
-        private const val RELISTEN_EVERY_MS = 1000L
     }
 }

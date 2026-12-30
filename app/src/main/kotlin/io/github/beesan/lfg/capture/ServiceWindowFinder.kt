@@ -18,6 +18,7 @@ import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.CaptureProof
 import io.github.beesan.lfg.core.Perf
 import io.github.beesan.lfg.core.ScreenshotLimit
+import io.github.beesan.lfg.core.Screens
 import io.github.beesan.lfg.data.Game
 import io.github.beesan.lfg.games.Covers
 import io.github.beesan.lfg.games.Hosts
@@ -172,8 +173,10 @@ internal suspend fun LfgAccessibilityService.findFront(): LfgAccessibilityServic
         val all = windowsOnAllDisplays
         val alive = HashSet<Int>()
         val own = HashSet<Int>()
+        val covers = HashSet<Int>()
         for (i in 0 until all.size()) {
             val windows = all.valueAt(i)
+            if (coveredByAnother(windows)) covers += all.keyAt(i)
             // Windows come front to back: the first app window is the one on top of its screen.
             val top = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION } ?: continue
             alive += top.id
@@ -200,7 +203,9 @@ internal suspend fun LfgAccessibilityService.findFront(): LfgAccessibilityServic
                 .map { Box(it.left, it.top, it.right, it.bottom) }
             candidates += Candidate(top, all.keyAt(i), name, !bars, covered)
         }
-        ownAppOn = own
+        // A page of LFG's that is under another app's is not in use: the lines are drawn there, above both.
+        ownAppOn = own - covers
+        LfgAccessibilityService.coveredScreens = covers
         if (packageOfWindow.size > 32) packageOfWindow.keys.retainAll(alive)
         if (textItems.size > 32) textItems.keys.retainAll(alive)
     } catch (e: Exception) {
@@ -280,6 +285,19 @@ internal suspend fun LfgAccessibilityService.findFront(): LfgAccessibilityServic
     neverFront = never.takeIf { ordinary == null }
     return null
 }
+
+/**
+ * Whether the app windows of a screen, whose [windows] these are front to back, are all under a window
+ * another app shows there without opening on it (Android's `Presentation`, which it lists as of no kind it knows).
+ */
+private fun coveredByAnother(windows: List<AccessibilityWindowInfo>): Boolean {
+    fun box(w: AccessibilityWindowInfo) = Rect().also(w::getBoundsInScreen).let { Box(it.left, it.top, it.right, it.bottom) }
+    val shown = windows.takeWhile { it.type != AccessibilityWindowInfo.TYPE_APPLICATION }.filter { it.type == UNKNOWN_WINDOW }
+    return shown.isNotEmpty() && Screens.covered(shown.map(::box), windows.map(::box))
+}
+
+/** What Android gives as the type of a window that is none of [AccessibilityWindowInfo]'s types. */
+private const val UNKNOWN_WINDOW = -1
 
 /** In an emulator or a Steam player, the game a front-end, Eden or Steam says it has open; else the app's own row. */
 internal suspend fun LfgAccessibilityService.namedInside(host: Game): Game {
