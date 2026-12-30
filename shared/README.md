@@ -39,8 +39,10 @@ says what is asked. Offsets into text are left out, because the apps count them 
 and its test compares them with the list. Blood is the second app's own look.
 
 `wheel_*.json` are the wheel's aiming, sizes, saved form and icons, and what changing its slices
-does. `wheel_tiles.json` is made from the app's own lists by `tools/wheel_web_data.py`. An app may
-have only some of the tiles, and name one otherwise where it does something else there.
+does. `wheel_inside.json` is about wheels that a slice of another opens, their names, and icons of
+one's own. `wheel_tiles.json` and `wheel_icons.json` are made from the app's own lists by
+`tools/wheel_web_data.py`. An app may have only some of the tiles, and name one otherwise where it
+does something else there; it has all the icons, so that a saved wheel looks the same in both.
 
 `guide_*.json` are route guides: what is read from [VN-Guide](https://github.com/kanjieater/VN-Guide)'s
 files, and how a route is followed. The guides in them are made up; nothing is copied from VN-Guide.

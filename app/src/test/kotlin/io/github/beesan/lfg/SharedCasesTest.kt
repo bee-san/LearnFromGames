@@ -53,6 +53,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.float
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -324,6 +325,35 @@ class SharedCasesTest {
         val saved = after.encode()
         listOf(tiles("then"), tiles("then"), case.getValue("at").jsonPrimitive.int, case.text("saved")) to
             listOf(after.top.slices.map { it.action.id }, WheelSet.decode(saved)?.top?.slices?.map { it.action.id }, at, saved)
+    }
+
+    @Test
+    fun `wheels inside the wheel`() = each<JsonObject>("wheel_inside.json") { case ->
+        val change = case["do"]?.text
+        val id = case["in"]?.text.orEmpty()
+        val slice = case["slice"]?.jsonPrimitive?.int ?: 0
+        val typed = case["text"]?.text.orEmpty()
+        val read = WheelSet.decode(case.text("saved"))
+        val after = when (change) {
+            null -> read
+            "new" -> read!!.add(id, WheelAction.WHEEL).first
+            "rename" -> read!!.rename(id, typed)
+            "remove" -> read!!.remove(id, slice)
+            "icon" -> read!!.edit(id, slice) { it.copy(icon = typed, glyph = "") }
+            "glyph" -> read!!.edit(id, slice) { was ->
+                WheelIcons.lastGlyph(typed).let { if (it.isEmpty()) was.copy(glyph = "") else was.copy(glyph = it, icon = "") }
+            }
+            else -> error("no change called $change")
+        }
+        val says = after?.level(WheelSet.TOP)?.filter { it.action == WheelAction.WHEEL }?.map { "${it.label}: ${it.about}" }
+        (case.getValue("then").jsonPrimitive.contentOrNull to (case.getValue("says") as? JsonArray)?.texts) to (after?.encode() to says)
+    }
+
+    @Test
+    fun `the wheel's icons`() {
+        val found = Json.parseToJsonElement(resource("/cases/wheel_icons.json").decodeToString()).jsonObject.getValue("cases").jsonArray
+            .associate { it.jsonObject.text("icon") to it.jsonObject.text("path") }
+        assertEquals("Run tools/wheel_web_data.py", WheelIcons.LFG + WheelIcons.MORE, found)
     }
 
     @Test
