@@ -192,7 +192,7 @@ internal class AnswerCard(
                 alpha = if (c.enabled || c.chosen) 1f else 0.5f
                 setTextColor(if (c.chosen) Ink.ON_FILL else Ink.TEXT)
                 background = rounded(
-                    if (c.chosen) Ink.FILL else Ink.SURFACE, if (c.marked) Color.WHITE else if (c.chosen) Ink.FILL else Ink.BORDER_STRONG,
+                    if (c.chosen) Ink.FILL else Ink.SURFACE, if (c.marked) Color.WHITE else if (c.chosen) Ink.EDGE else Ink.BORDER_STRONG,
                     context.dp(19f).toFloat(), if (c.marked) context.dp(2.5f) else 1,
                 )
             }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = context.dp(8f) })

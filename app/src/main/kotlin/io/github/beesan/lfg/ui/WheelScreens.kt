@@ -645,7 +645,7 @@ fun WheelEditScreen(
                                 val corners = RoundedCornerShape(10.dp)
                                 Box(
                                     Modifier.weight(1f).height(48.dp).focusRing(corners).clip(corners).background(if (on) Lfg.Fill else Lfg.Sunken)
-                                        .border(1.dp, if (on) Lfg.Fill else Lfg.Border, corners)
+                                        .border(1.dp, if (on) Lfg.Edge else Lfg.Border, corners)
                                         .clickable { edit { it.copy(icon = key, glyph = "") } }
                                         .semantics { contentDescription = key },
                                     contentAlignment = Alignment.Center,

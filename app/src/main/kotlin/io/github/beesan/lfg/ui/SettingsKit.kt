@@ -287,7 +287,7 @@ internal fun SettingsEntryRow(entry: SettingsEntry, tone: Color, modifier: Modif
 internal fun LanguageChip(title: String, own: String, on: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Column(
-        Modifier.focusRing(shape).clip(shape).background(if (on) Lfg.Fill else Lfg.Sunken).border(1.dp, if (on) Lfg.Fill else Lfg.Border, shape)
+        Modifier.focusRing(shape).clip(shape).background(if (on) Lfg.Fill else Lfg.Sunken).border(1.dp, if (on) Lfg.Edge else Lfg.Border, shape)
             .selectable(selected = on, role = Role.RadioButton, onClick = onClick)
             .widthIn(min = 96.dp).padding(horizontal = 14.dp, vertical = 9.dp),
     ) {

@@ -81,6 +81,7 @@ object Lfg {
     val Dim get() = Color(palette.dim)
     val Accent get() = Color(palette.accent)
     val Fill get() = Color(palette.fill)
+    val Edge get() = Color(palette.edge)
     val Soft get() = Color(palette.soft)
     val OnFill get() = Color(palette.onFill)
     val Wash get() = Color(palette.wash)
@@ -244,7 +245,7 @@ fun LfgButton(
         enabled = enabled,
         modifier = modifier.focusRing(RoundedCornerShape(10.dp)).defaultMinSize(minHeight = if (compact) 36.dp else 44.dp),
         shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, if (!enabled) Lfg.Soft else if (primary) Lfg.Fill else Lfg.BorderStrong),
+        border = BorderStroke(1.dp, if (!enabled) Lfg.Soft else if (primary) Lfg.Edge else Lfg.BorderStrong),
         contentPadding = if (compact) PaddingValues(horizontal = 12.dp, vertical = 4.dp) else PaddingValues(horizontal = 18.dp, vertical = 8.dp),
         // Material's button draws its own press, so the click of [ClickSounds] is asked for here.
         interactionSource = rememberClickSource(),

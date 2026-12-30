@@ -359,7 +359,7 @@ internal class WheelView(
             val on = i == hover
             val off = whyNot(actions[i]) != null
             fill.color = if (on && !off) Ink.FILL else Ink.SURFACE
-            edge.color = if (on && !off) Ink.FILL else Ink.BORDER_STRONG
+            edge.color = if (on && !off) Ink.EDGE else Ink.BORDER_STRONG
             canvas.drawPath(shapes[i], fill)
             canvas.drawPath(shapes[i], edge)
             // A rim on a slice that opens a wheel, and on the one pointed at.
@@ -472,7 +472,7 @@ internal class WheelView(
         // Above the box, or inside it when it is at the top of the screen.
         val top = if (b.top - pad - h - context.dp(3f) >= 0) b.top - pad - h - context.dp(3f) else b.top - pad + context.dp(3f)
         fill.color = if (on) Ink.FILL else Ink.SURFACE
-        edge.color = if (on) Ink.FILL else Ink.BORDER_STRONG
+        edge.color = if (on) Ink.EDGE else Ink.BORDER_STRONG
         val r = context.dp(4f).toFloat()
         canvas.drawRoundRect(left, top, left + w, top + h, r, r, fill)
         canvas.drawRoundRect(left, top, left + w, top + h, r, r, edge)
