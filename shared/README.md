@@ -42,8 +42,6 @@ and its test compares them with the list. Blood is the second app's own look.
 app's own lists by `tools/wheel_web_data.py`. An app may have only some of the tiles, and name one
 otherwise where it does something else there.
 
-`SharedCasesTest`, and `SharedMichiTest` for `michi_*.json`, run them here:
-
 `guide_*.json` are route guides: what is read from [VN-Guide](https://github.com/kanjieater/VN-Guide)'s
 files, and how a route is followed. The guides in them are made up; nothing is copied from VN-Guide.
 
