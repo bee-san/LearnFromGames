@@ -1,5 +1,5 @@
 {
-  "about": "An address as typed for another AI service: the host errors name, and where its questions and its list of models go, or what is wrong with it. {why} is said as it is.",
+  "about": "An address as typed for another AI service: the host errors name, and where its questions and its list of models go, or what is wrong with it. A case with chat and models is accepted; one without them is refused, said as its why (empty while nothing was typed yet).",
   "cases": [
     {"typed": "https://api.openai.com/v1", "host": "api.openai.com", "chat": "https://api.openai.com/v1/chat/completions", "models": "https://api.openai.com/v1/models"},
     {"typed": "https://api.openai.com/v1/", "host": "api.openai.com", "chat": "https://api.openai.com/v1/chat/completions", "models": "https://api.openai.com/v1/models"},
