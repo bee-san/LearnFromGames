@@ -1,0 +1,25 @@
+{
+  "about": "Following a route. \"steps\" are its instructions, \"start\" the place kept from the last time, \"press\" what is pressed after that: next, back, or the number of a step to go to. Then \"at\" is the step shown (as many as there are steps: the route is done), and \"saves\" the saves shown with it. \"fingerprint\" is what a kept place is remembered with, so that a changed route starts again: SHA-256 of KIND, a zero byte, the words and a byte 1 for each step, the first 12 bytes of it.",
+  "cases": [
+    {"steps": ["ここでセーブする", "花を見に行く", "家に帰る"], "start": 0, "press": [], "at": 1, "saves": ["ここでセーブする"], "fingerprint": "d0354dc747f81ea93c3ec464"},
+    {"steps": ["ここでセーブする", "花を見に行く", "家に帰る"], "start": 0, "press": ["next"], "at": 2, "saves": [], "fingerprint": "d0354dc747f81ea93c3ec464"},
+    {"steps": ["ここでセーブする", "花を見に行く", "家に帰る"], "start": 0, "press": ["next", "back"], "at": 1, "saves": ["ここでセーブする"], "fingerprint": "d0354dc747f81ea93c3ec464"},
+    {"steps": ["ここでセーブする", "花を見に行く", "家に帰る"], "start": 0, "press": ["back"], "at": 1, "saves": ["ここでセーブする"], "fingerprint": "d0354dc747f81ea93c3ec464"},
+    {"steps": ["花を見に行く", "ここでセーブする", "もう一つセーブする", "家に帰る"], "start": 0, "press": [], "at": 0, "saves": [], "fingerprint": "76012e89fe9a8fcadbb4c67e"},
+    {"steps": ["花を見に行く", "ここでセーブする", "もう一つセーブする", "家に帰る"], "start": 0, "press": ["next"], "at": 3, "saves": ["ここでセーブする", "もう一つセーブする"], "fingerprint": "76012e89fe9a8fcadbb4c67e"},
+    {"steps": ["花を見に行く", "ここでセーブする", "もう一つセーブする", "家に帰る"], "start": 0, "press": ["next", "back"], "at": 0, "saves": [], "fingerprint": "76012e89fe9a8fcadbb4c67e"},
+    {"steps": ["花を見に行く", "ここでセーブする", "もう一つセーブする", "家に帰る"], "start": 0, "press": ["2"], "at": 3, "saves": ["ここでセーブする", "もう一つセーブする"], "fingerprint": "76012e89fe9a8fcadbb4c67e"},
+    {"steps": ["花を見に行く", "ここでセーブする", "もう一つセーブする", "家に帰る"], "start": 2, "press": [], "at": 3, "saves": ["ここでセーブする", "もう一つセーブする"], "fingerprint": "76012e89fe9a8fcadbb4c67e"},
+    {"steps": ["ここでセーブする", "セーブデータをロードする", "花を見に行く"], "start": 0, "press": [], "at": 0, "saves": [], "fingerprint": "1259f566c9901737427d12c5"},
+    {"steps": ["ここでセーブする", "セーブデータをロードする", "花を見に行く"], "start": 0, "press": ["next"], "at": 1, "saves": [], "fingerprint": "1259f566c9901737427d12c5"},
+    {"steps": ["ここでセーブする", "セーブデータをロードする", "花を見に行く"], "start": 0, "press": ["next", "next"], "at": 2, "saves": [], "fingerprint": "1259f566c9901737427d12c5"},
+    {"steps": ["ここでセーブする", "セーブデータをロードする", "花を見に行く"], "start": 0, "press": ["next", "next", "back"], "at": 1, "saves": [], "fingerprint": "1259f566c9901737427d12c5"},
+    {"steps": ["花を見に行く", "ここでセーブする"], "start": 0, "press": ["next"], "at": 1, "saves": [], "fingerprint": "29db2b5df35977f17b8607aa"},
+    {"steps": ["花を見に行く", "ここでセーブする"], "start": 0, "press": ["next", "next"], "at": 2, "saves": [], "fingerprint": "29db2b5df35977f17b8607aa"},
+    {"steps": ["花を見に行く", "ここでセーブする"], "start": 0, "press": ["next", "next", "next"], "at": 2, "saves": [], "fingerprint": "29db2b5df35977f17b8607aa"},
+    {"steps": ["花を見に行く", "ここでセーブする"], "start": 0, "press": ["next", "next", "next", "back"], "at": 1, "saves": [], "fingerprint": "29db2b5df35977f17b8607aa"},
+    {"steps": ["花を見に行く", "ここでセーブする"], "start": 2, "press": ["back", "back"], "at": 0, "saves": [], "fingerprint": "29db2b5df35977f17b8607aa"},
+    {"steps": ["花を見に行く", "家に帰る", "屋上へ向かう"], "start": 9, "press": [], "at": 0, "saves": [], "fingerprint": "9bebb356ae71638c781c759f"},
+    {"steps": ["花を見に行く", "家に帰る", "屋上へ向かう"], "start": 1, "press": ["3", "back", "0"], "at": 0, "saves": [], "fingerprint": "9bebb356ae71638c781c759f"}
+  ]
+}
