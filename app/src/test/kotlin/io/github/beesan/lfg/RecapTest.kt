@@ -142,7 +142,7 @@ class RecapTest {
         id = id, gameId = "g", gameName = "Quest", lineText = text, timestamp = id.toDouble(), createdAt = 0, lastModified = 0, source = "ocr", charCount = text.length,
     )
 
-    private companion object {
+    internal companion object {
         /** A table of which a test uses only what it writes itself. */
         inline fun <reified T> unused(): T =
             Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ -> error("${method.name} is not for this test") } as T
