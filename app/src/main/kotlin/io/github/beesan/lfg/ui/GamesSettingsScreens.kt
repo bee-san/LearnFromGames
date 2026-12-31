@@ -41,6 +41,8 @@ import io.github.beesan.lfg.games.RetroArchHistory
 @Composable
 fun GamesScreen(
     games: List<Game>, ownPackage: String, onUpdate: (Game) -> Unit, onBack: () -> Unit,
+    /** A two-screen handheld: only then is "Use one screen for this game" worth showing. */
+    hasSecondScreen: Boolean = false,
     /** A game's box 1 (its dialogue box), extra boxes and choice box, by its id; its last picture, to show them on; and what draws and takes one away. */
     boxes: Map<String, DialogueBox> = emptyMap(), extraBoxes: Map<String, List<DialogueBox>> = emptyMap(),
     choiceBoxes: Map<String, DialogueBox> = emptyMap(),
@@ -119,6 +121,12 @@ fun GamesScreen(
                 }
             }
             profileRow(game)
+            // On a two-screen handheld, a game that uses both screens itself keeps them: LFG stays on the game's screen.
+            if (hasSecondScreen && !game.app) {
+                CardSection("Use one screen for this game", "The game keeps both screens · LFG's entry shows over the game") {
+                    OnOff(game.oneScreen) { on -> onUpdate(game.copy(oneScreen = on)) }
+                }
+            }
             // An ordinary app is read when asked, a region at a time: only what is read by itself has boxes.
             if (!game.app) {
                 HorizontalDivider(color = Lfg.Border)

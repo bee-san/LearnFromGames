@@ -116,15 +116,19 @@ fun ControlsScreen(
         }
     }
     if (hasSecondScreen) {
+        val everyGame = prefs.oneScreenEveryGame
         Group("Two screens") {
+            Card("Use one screen for every game", "Games keep both screens · LFG's entry shows over the game") {
+                OnOff(everyGame) { v -> onChange { it.copy(oneScreenEveryGame = v) } }
+            }
             Card("Lines on the other screen", "As they are read") {
-                OnOff(prefs.secondScreenPanel) { v -> onChange { it.copy(secondScreenPanel = v) } }
+                OnOff(prefs.secondScreenPanel, enabled = !everyGame) { v -> onChange { it.copy(secondScreenPanel = v) } }
             }
             Card("LFG on the second screen", "Leaves the first to the game") {
-                OnOff(prefs.appOnSecondScreen) { v -> onChange { it.copy(appOnSecondScreen = v) } }
+                OnOff(prefs.appOnSecondScreen, enabled = !everyGame) { v -> onChange { it.copy(appOnSecondScreen = v) } }
             }
             Card("Dictionary entry", "Where it opens") {
-                Choice(listOf(Prefs.ENTRY_OVER_GAME to "Over the game", Prefs.ENTRY_OTHER_SCREEN to "Other screen"), prefs.entryPlace) { v -> onChange { it.copy(entryPlace = v) } }
+                Choice(listOf(Prefs.ENTRY_OVER_GAME to "Over the game", Prefs.ENTRY_OTHER_SCREEN to "Other screen"), prefs.entryPlace, enabled = !everyGame) { v -> onChange { it.copy(entryPlace = v) } }
             }
         }
     }
