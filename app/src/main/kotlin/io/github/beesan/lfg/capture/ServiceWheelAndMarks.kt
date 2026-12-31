@@ -11,7 +11,6 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.net.Uri
-import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.Display
@@ -200,7 +199,6 @@ internal fun LfgAccessibilityService.wheelTile(slice: WheelSlice, line: LookupLi
             getSystemService(ClipboardManager::class.java)
                 .setPrimaryClip(ClipData.newPlainText("Line", copied.text))
             // Android 13 and later show their own notice of what was copied.
-            if (Build.VERSION.SDK_INT < 33) overlays.say("Copied")
         }
         WheelAction.STATS -> overlays.openPage(MainActivity.PAGE_STATS, playing?.game?.id)
         WheelAction.NAMES -> overlays.openPage(MainActivity.PAGE_NAMES, playing?.game?.id)

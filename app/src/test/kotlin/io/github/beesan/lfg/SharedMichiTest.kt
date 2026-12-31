@@ -3,7 +3,6 @@ package io.github.beesan.lfg
 
 import android.graphics.Bitmap
 import io.github.beesan.lfg.capture.ChangeProbe
-import io.github.beesan.lfg.capture.Picture
 import io.github.beesan.lfg.capture.ReadingPipeline
 import io.github.beesan.lfg.capture.TextReader
 import io.github.beesan.lfg.core.Box
@@ -12,7 +11,6 @@ import io.github.beesan.lfg.core.ReadingStats
 import io.github.beesan.lfg.core.TextLine
 import io.github.beesan.lfg.data.Game
 import io.github.beesan.lfg.data.GameLine
-import io.github.beesan.lfg.data.LfgDatabase
 import io.github.beesan.lfg.data.LineDao
 import io.github.beesan.lfg.data.LineStore
 import io.github.beesan.lfg.games.GameTitle
@@ -27,7 +25,6 @@ import io.github.beesan.lfg.ocr.Frame
 import io.github.beesan.lfg.ui.michiStatus
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.double
@@ -163,29 +160,10 @@ class SharedMichiTest {
             }
         } as LineDao
 
-        private class Lines(val dao: LineDao) : LfgDatabase() {
-            override fun lines() = dao
-            override fun games() = error("unused")
-            override fun lookups() = error("unused")
-            override fun cards() = error("unused")
-            override fun recaps() = error("unused")
-            override fun questions() = error("unused")
-            override fun explanations() = error("unused")
-            override fun michi() = error("unused")
-            override fun clearAllTables() = Unit
-            override fun createInvalidationTracker() = error("unused")
-        }
-
-        private inline fun <reified T> made(): T {
-            val unsafe = Class.forName("sun.misc.Unsafe")
-            val it = unsafe.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
-            return unsafe.getMethod("allocateInstance", Class::class.java).invoke(it, T::class.java) as T
-        }
-
         private val bitmap = made<Bitmap>()
 
         private val pipeline = ReadingPipeline(
-            LineStore(made<Lines>().also { room -> Lines::class.java.getDeclaredField("dao").apply { isAccessible = true }.set(room, dao) }), File("unused"),
+            LineStore(made<Lines>().also { it.dao = dao }), File("unused"),
             reader = {
                 object : TextReader {
                     override val name = "test"
@@ -202,13 +180,7 @@ class SharedMichiTest {
                 val until = minOf(at + 1_000, said.getOrNull(i + 1)?.first ?: Long.MAX_VALUE)
                 screen = text
                 for (now in at until until step 100) {
-                    val picture = object : Picture {
-                        override val width = 40
-                        override val height = 10
-                        override fun pixelsInto(out: IntArray) = true
-                        override fun bitmap() = bitmap
-                    }
-                    pipeline.onFrame(now + 1, picture, Game(id = "g", packageName = "game", title = "One"), 0, START + now)
+                    pipeline.onFrame(now + 1, testPicture(bitmap), Game(id = "g", packageName = "game", title = "One"), 0, START + now)
                 }
             }
             lines
