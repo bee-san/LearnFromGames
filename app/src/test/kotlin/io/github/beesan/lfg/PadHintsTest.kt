@@ -55,7 +55,8 @@ class PadHintsTest {
 
     @Test
     fun aSchemeThatComesOneWayIsThatWayInEitherTheme() {
-        // Miku and Solarized have both.
+        // Blood, Miku and Solarized have both.
+        assertNull(Palette.fixed(Palette.BLOOD))
         assertNull(Palette.fixed(Palette.MIKU))
         assertNull(Palette.fixed(Palette.SOLARIZED))
         assertTrue(Palette.of(Palette.MIKU, Palette.THEME_DARK, systemDark = false).dark)
@@ -76,7 +77,7 @@ class PadHintsTest {
     @Test
     fun everySchemeCanBeRead() {
         val palettes = Palette.SCHEMES.flatMap { (scheme, _) -> listOf(true, false).map { scheme to Palette.of(scheme, Palette.THEME_SYSTEM, it) } }.distinct()
-        assertEquals(19, palettes.size)
+        assertEquals(21, palettes.size)
         for ((scheme, p) in palettes) {
             fun holds(what: String, colour: Int, least: Double, vararg grounds: Int) = grounds.forEach { ground ->
                 val got = Palette.contrast(colour, ground)

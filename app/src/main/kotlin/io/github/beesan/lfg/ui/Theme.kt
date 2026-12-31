@@ -3,7 +3,9 @@ package io.github.beesan.lfg.ui
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
 import android.view.InputDevice
+import android.view.Window
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
@@ -100,6 +102,18 @@ fun Context.palette(prefs: Prefs): Palette = Palette.of(
     prefs.theme,
     systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES,
 )
+
+/**
+ * The window's background and its two system bars in the scheme's own ground.
+ * On a phone not shown edge to edge the bars are drawn by the system from the
+ * theme's colours, which only know Pink's light ground and black.
+ */
+@Suppress("DEPRECATION")
+fun Window.paintScheme(palette: Palette) {
+    setBackgroundDrawable(ColorDrawable(palette.bg))
+    statusBarColor = palette.bg
+    navigationBarColor = palette.bg
+}
 
 /**
  * A ring in the accent colour round whatever has the controller's focus,
