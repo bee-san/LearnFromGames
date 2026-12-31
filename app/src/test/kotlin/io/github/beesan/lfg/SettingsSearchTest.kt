@@ -108,5 +108,10 @@ class SettingsSearchTest {
         assertTrue("Show furigana" in names("furigana"))
         assertTrue("Highlight known words" in names("known words"))
         assertTrue("Custom shortcut" in names("paddle"))
+        assertTrue("Use one screen for every game" in names("one screen"))
+        assertTrue("Use one screen for this game" in names("one screen"))
+        assertEquals(Page.CONTROLS, SettingsIndex.search("one screen").first { it.name == "Use one screen for every game" }.page)
+        assertEquals(Page.GAMES, SettingsIndex.search("one screen").first { it.name == "Use one screen for this game" }.page)
+        assertTrue("Use one screen for this game" in names("ds"))
     }
 }
