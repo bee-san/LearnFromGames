@@ -49,13 +49,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
@@ -77,7 +75,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.PathParser
 import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.Wheels
 import io.github.beesan.lfg.core.WheelAction
@@ -217,21 +214,6 @@ fun WheelSettingsScreen(
 }
 
 // ── Edit wheel ───────────────────────────────────────────────────────────────
-
-/** The icons' paths, parsed once each. Main thread only, as drawing is. */
-private val iconPaths = HashMap<String, Path>()
-
-private fun iconPath(data: String): Path = iconPaths.getOrPut(data) { PathParser.createPathFromPathData(data).asComposePath() }
-
-/** One of the wheel's icons: strokes on a 24-unit square, drawn at [size]. */
-@Composable
-private fun WheelIcon(data: String, tint: Color, size: Dp = 24.dp) {
-    Canvas(Modifier.size(size)) {
-        scale(this.size.width / 24f, pivot = Offset.Zero) {
-            drawPath(iconPath(data), tint, style = Stroke(1.9f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-    }
-}
 
 /** A point of the wheel: [r] from the middle at [c], [degrees] clockwise from straight up. */
 private fun polar(c: Float, r: Float, degrees: Float): Offset {
@@ -649,7 +631,7 @@ fun WheelEditScreen(
                                         .clickable { edit { it.copy(icon = key, glyph = "") } }
                                         .semantics { contentDescription = key },
                                     contentAlignment = Alignment.Center,
-                                ) { WheelIcon(data, if (on) Lfg.OnFill else Lfg.Text) }
+                                ) { StrokeIcon(data, if (on) Lfg.OnFill else Lfg.Text, 24.dp, 1.9f) }
                             }
                             repeat(7 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
@@ -718,7 +700,7 @@ fun WheelEditScreen(
                 Modifier.offset { IntOffset((d.at.x - origin.x - half).roundToInt(), (d.at.y - origin.y - half * 1.6f).roundToInt()) }.size(64.dp)
                     .clip(RoundedCornerShape(12.dp)).background(Lfg.Wash).border(1.dp, Lfg.Accent, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
-            ) { WheelIcon(WheelIcons.ALL.getValue(d.action.id), Lfg.Text) }
+            ) { StrokeIcon(WheelIcons.ALL.getValue(d.action.id), Lfg.Text, 24.dp, 1.9f) }
         }
     }
 }
@@ -759,7 +741,7 @@ private fun Tile(
             .clickable(onClick = onAdd).semantics { contentDescription = action.label + ". " + action.more }.padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
-        WheelIcon(WheelIcons.ALL.getValue(action.id), Lfg.Text)
+        StrokeIcon(WheelIcons.ALL.getValue(action.id), Lfg.Text, 24.dp, 1.9f)
         Text(action.label, color = Lfg.Text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 14.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -279,12 +279,12 @@ object SettingsIndex {
 
 /** Where a setting is searched for: one line, with a button that empties it once something is typed. */
 @Composable
-fun SettingsSearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String = "Search settings") {
+fun SettingsSearchField(query: String, onQuery: (String) -> Unit, placeholder: String = "Search settings") {
     val shape = RoundedCornerShape(14.dp)
     val keyboard = LocalSoftwareKeyboardController.current
     val input = LocalInputModeManager.current
     val field = remember { FocusRequester() }
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BasicTextField(
             value = query,
             onValueChange = onQuery,
