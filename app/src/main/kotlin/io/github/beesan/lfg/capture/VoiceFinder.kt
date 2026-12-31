@@ -22,17 +22,12 @@ class VoiceFinder(private val vad: FireRedVad) {
     fun trim(samples: ShortArray, sampleRate: Int, marginMs: Int = 150): ShortArray {
         val span = speechSpan(probabilities(resampleInt16(samples, sampleRate))) ?: return ShortArray(0)
         val margin = sampleRate.toLong() * marginMs / 1000
-        val from = (span.first.toLong() * HOP * sampleRate / RATE - margin).coerceIn(0, samples.size.toLong()).toInt()
-        val to = ((span.last.toLong() * HOP + WINDOW) * sampleRate / RATE + margin).coerceIn(0, samples.size.toLong()).toInt()
+        val from = (span.first.toLong() * FireRedVad.HOP * sampleRate / FireRedVad.RATE - margin).coerceIn(0, samples.size.toLong()).toInt()
+        val to = ((span.last.toLong() * FireRedVad.HOP + FireRedVad.WINDOW) * sampleRate / FireRedVad.RATE + margin).coerceIn(0, samples.size.toLong()).toInt()
         return if (to > from) samples.copyOfRange(from, to) else ShortArray(0)
     }
 
     companion object {
-        const val RATE = FireRedVad.RATE
-        const val WINDOW = FireRedVad.WINDOW
-        const val HOP = FireRedVad.HOP
-        const val STEP_MS = FireRedVad.STEP_MS
-
         /** Where the model's weights and CMVN are kept among the app's assets. */
         const val ASSET = "vad/firered_vad_16k.bin"
 
@@ -48,10 +43,10 @@ class VoiceFinder(private val vad: FireRedVad) {
         /** 16-bit samples at any rate resampled to 16 kHz on the int16 scale (`-32768f..32767f`) expected by FireRedVAD's Fbank. */
         fun resampleInt16(samples: ShortArray, fromRate: Int): FloatArray {
             if (samples.isEmpty()) return FloatArray(0)
-            if (fromRate == RATE) return FloatArray(samples.size) { samples[it].toFloat() }
-            val n = (samples.size.toLong() * RATE / fromRate).toInt()
+            if (fromRate == FireRedVad.RATE) return FloatArray(samples.size) { samples[it].toFloat() }
+            val n = (samples.size.toLong() * FireRedVad.RATE / fromRate).toInt()
             return FloatArray(n) { i ->
-                val at = i.toDouble() * fromRate / RATE
+                val at = i.toDouble() * fromRate / FireRedVad.RATE
                 val a = at.toInt().coerceAtMost(samples.size - 1)
                 val b = (a + 1).coerceAtMost(samples.size - 1)
                 val t = (at - a).toFloat()
@@ -76,8 +71,8 @@ class VoiceFinder(private val vad: FireRedVad) {
                 val count = minOf(i + 1, SMOOTH_WINDOW)
                 smoothed[i] = (sum / count).toFloat()
             }
-            val minSpeech = MIN_SPEECH_MS / STEP_MS
-            val minSilence = MIN_SILENCE_MS / STEP_MS
+            val minSpeech = MIN_SPEECH_MS / FireRedVad.STEP_MS
+            val minSilence = MIN_SILENCE_MS / FireRedVad.STEP_MS
             var first = -1
             var last = -1
             var state = 0 // 0=silence, 1=possible_speech, 2=speech, 3=possible_silence
