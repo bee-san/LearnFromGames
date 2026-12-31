@@ -52,7 +52,7 @@ def fin(x, peak=0.7):
     n = int(0.004 * SR); x = x.copy(); x[-n:] *= np.linspace(1, 0, n)
     return x / np.abs(x).max() * peak
 
-A5, C6, E6, A6, E5, D5, A4 = 880.0, 1046.5, 1318.5, 1760.0, 659.3, 587.3, 440.0
+A5, C6, E6, A6, A4 = 880.0, 1046.5, 1318.5, 1760.0, 440.0
 out = {}
 # Moving: a short hollow pitched tick. Three weights of it.
 out["move_tick_a"] = room(mix(tone(A5 * 1.5, 0.07, 0.011, glide=1.25, harm=[(2.0, 0.25, 0.004)]), 0.35 * click(0.01, 1500, 6000, 0.0015)), wet=0.10)
