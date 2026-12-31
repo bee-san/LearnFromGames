@@ -3,14 +3,12 @@ package io.github.beesan.lfg
 
 import android.graphics.Bitmap
 import io.github.beesan.lfg.capture.ChangeProbe
-import io.github.beesan.lfg.capture.Picture
 import io.github.beesan.lfg.capture.ReadingPipeline
 import io.github.beesan.lfg.capture.TextReader
 import io.github.beesan.lfg.core.Box
 import io.github.beesan.lfg.core.TextLine
 import io.github.beesan.lfg.data.Game
 import io.github.beesan.lfg.data.GameLine
-import io.github.beesan.lfg.data.LfgDatabase
 import io.github.beesan.lfg.data.LineDao
 import io.github.beesan.lfg.data.LineStore
 import io.github.beesan.lfg.ocr.Frame
@@ -41,20 +39,6 @@ class ReadingPipelineTest {
         if (method.name == "lastLines") kept.reversed() else error("${method.name} is not for this test")
     } as LineDao
 
-    private class Lines : LfgDatabase() {
-        lateinit var dao: LineDao
-        override fun lines() = dao
-        override fun games() = error("unused")
-        override fun lookups() = error("unused")
-        override fun cards() = error("unused")
-        override fun recaps() = error("unused")
-        override fun questions() = error("unused")
-        override fun explanations() = error("unused")
-        override fun michi() = error("unused")
-        override fun clearAllTables() = Unit
-        override fun createInvalidationTracker() = error("unused")
-    }
-
     private val pipeline = ReadingPipeline(
         LineStore(made<Lines>().also { it.dao = dao }), File("unused"),
         reader = {
@@ -69,13 +53,6 @@ class ReadingPipelineTest {
         probe = { object : ChangeProbe { override suspend fun signature(frame: Frame) = screen } },
     )
 
-    /** One that was never set up: nothing here gets as far as asking it. */
-    private inline fun <reified T> made(): T {
-        val unsafe = Class.forName("sun.misc.Unsafe")
-        val it = unsafe.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
-        return unsafe.getMethod("allocateInstance", Class::class.java).invoke(it, T::class.java) as T
-    }
-
     private val bitmap = made<Bitmap>()
 
     /** Two looks at [text], as the game's screen is looked at. */
@@ -83,13 +60,7 @@ class ReadingPipelineTest {
         screen = text
         repeat(2) {
             now += 340
-            val picture = object : Picture {
-                override val width = 40
-                override val height = 10
-                override fun pixelsInto(out: IntArray) = true
-                override fun bitmap() = bitmap
-            }
-            pipeline.onFrame(text.hashCode() + 1L, picture, game, 0, now)
+            pipeline.onFrame(text.hashCode() + 1L, testPicture(bitmap), game, 0, now)
         }
     }
 
