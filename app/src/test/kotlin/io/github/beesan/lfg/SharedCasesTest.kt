@@ -92,6 +92,22 @@ internal fun <T : JsonElement> each(file: String, answer: (T) -> Pair<Any?, Any?
     assertTrue("$file, ${wrong.size} of ${cases.size} wrong:\n${wrong.joinToString("\n")}", wrong.isEmpty())
 }
 
+/** The case's characters and words, told as the app tells them. */
+internal fun told(case: JsonObject) = object : PromptContext {
+    override suspend fun cast(gameId: String, lines: List<String>) =
+        Cast.block(Cast.named(Cast.read((case["cast"] ?: JsonArray(emptyList())).toString()), lines.joinToString("\n")))
+
+    override suspend fun words(line: GameLine): String {
+        var at = 0
+        val words = case["words"]?.jsonArray.orEmpty().map { it.jsonObject }.map { word ->
+            val start = line.lineText.indexOf(word.text("text"), at)
+            at = start + word.text("text").length
+            LineWords.Word(start, at, word.text("form"), word.text("reading"))
+        }
+        return LineWords.block(line.lineText, words, Language.JAPANESE)
+    }
+}
+
 /** The cases of `shared/test/cases`, which a second app runs too: see shared/README.md. */
 class SharedCasesTest {
 
@@ -488,22 +504,6 @@ class SharedCasesTest {
         id = "a", gameId = "g", gameName = case.text("game"), lineText = case.text("line"),
         timestamp = 0.0, createdAt = 0, lastModified = 0, source = "ocr", charCount = 0,
     )
-
-    /** The case's characters and words, told as the app tells them. */
-    private fun told(case: JsonObject) = object : PromptContext {
-        override suspend fun cast(gameId: String, lines: List<String>) =
-            Cast.block(Cast.named(Cast.read((case["cast"] ?: JsonArray(emptyList())).toString()), lines.joinToString("\n")))
-
-        override suspend fun words(line: GameLine): String {
-            var at = 0
-            val words = case["words"]?.jsonArray.orEmpty().map { it.jsonObject }.map { word ->
-                val start = line.lineText.indexOf(word.text("text"), at)
-                at = start + word.text("text").length
-                LineWords.Word(start, at, word.text("form"), word.text("reading"))
-            }
-            return LineWords.block(line.lineText, words, Language.JAPANESE)
-        }
-    }
 
     @Test
     fun aiTranslate() = each<JsonObject>("ai_translate.json") { case ->

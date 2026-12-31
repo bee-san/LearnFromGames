@@ -4,20 +4,15 @@ package io.github.beesan.lfg
 import io.github.beesan.lfg.RecapTest.Companion.unused
 import io.github.beesan.lfg.ask.LineAsker
 import io.github.beesan.lfg.ask.OpenRouter
-import io.github.beesan.lfg.ask.PromptContext
 import io.github.beesan.lfg.ask.Recapper
-import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.core.WheelSet
 import io.github.beesan.lfg.core.takeCharacters
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.data.LineDao
 import io.github.beesan.lfg.data.RecapDao
-import io.github.beesan.lfg.dict.LineWords
-import io.github.beesan.lfg.names.Cast
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
@@ -33,22 +28,6 @@ class SharedAiWheelTest {
         id = "a", gameId = "g", gameName = game, lineText = text,
         timestamp = 0.0, createdAt = 0, lastModified = 0, source = "ocr", charCount = 0,
     )
-
-    /** The case's characters and words, told as the app tells them. */
-    private fun told(case: JsonObject) = object : PromptContext {
-        override suspend fun cast(gameId: String, lines: List<String>) =
-            Cast.block(Cast.named(Cast.read((case["cast"] ?: JsonArray(emptyList())).toString()), lines.joinToString("\n")))
-
-        override suspend fun words(line: GameLine): String {
-            var at = 0
-            val words = case["words"]?.jsonArray.orEmpty().map { it.jsonObject }.map { word ->
-                val start = line.lineText.indexOf(word.text("text"), at)
-                at = start + word.text("text").length
-                LineWords.Word(start, at, word.text("form"), word.text("reading"))
-            }
-            return LineWords.block(line.lineText, words, Language.JAPANESE)
-        }
-    }
 
     private fun JsonObject.orNull(key: String) = getValue(key).jsonPrimitive.contentOrNull
 
