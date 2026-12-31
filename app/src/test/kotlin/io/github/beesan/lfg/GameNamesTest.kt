@@ -209,4 +209,38 @@ class GameNamesTest {
         assertEquals("Senren Banka", Peanuts.game("$build$line\n[nxlaunch] env DM_SAVE=/sto", id)!!.title)
         assertEquals("switch:0100A3A00CC7E000", Peanuts.game("$build[nxlaunch] env DM_ROMFS=/storage/emulated/0/zelda/romfs\n", id)!!.key)
     }
+
+    @Test
+    fun aGameStartedFromEsdeOrCocoonNamesTheGameInPeanutsNative() {
+        // ES-DE's log for the rule in Peanuts Native's own launcher guide (es_find_rules.xml:
+        // dev.nxnative.android.peanuts/dev.peanuts.launch.LaunchActivity), as ES-DE writes it.
+        val esde = listOf(
+            """Dec 30 19:02:11 Info:   Launching game "Senren Banka" from system "Peanuts Native (peanutsnative)"...""",
+            "Dec 30 19:02:11 Info:   Expanded emulator launch arguments:",
+            "Dec 30 19:02:11 Info:   Package: dev.nxnative.android.peanuts",
+            "Dec 30 19:02:11 Info:   Activity: dev.peanuts.launch.LaunchActivity",
+        )
+        val now = LocalDateTime.of(2026, 12, 31, 12, 0).toInstant(utc).toEpochMilli()
+        val fromEsde = EsdeLog.launches(esde, now, utc)
+        assertEquals(listOf("Senren Banka" to "dev.nxnative.android.peanuts"), fromEsde.map { it.title to it.packageName })
+
+        val cocoon = cocoonBlock(
+            "Launch", "Senren Banka", "Senren Banka.nup",
+            "Peanuts Native (dev.nxnative.android.peanuts/dev.peanuts.launch.LaunchActivity)", "2026-12-30 19:02:11",
+        )
+        val fromCocoon = CocoonLog.launches(cocoon, utc)
+        assertEquals(listOf("Senren Banka" to "dev.nxnative.android.peanuts"), fromCocoon.map { it.title to it.packageName })
+
+        // Peanuts Native's own folder is empty or not chosen: a front-end's log still names the game.
+        for (launches in listOf(fromEsde, fromCocoon)) {
+            val named = GameNames.pick("dev.nxnative.android.peanuts", null, launches)!!
+            assertEquals("Senren Banka", named.title)
+            assertEquals(launches[0].source, named.source)
+            // The same game as Peanuts Native's own log names, so its cast, boxes and guide carry over.
+            assertEquals(peanuts("/storage/emulated/0/ROMs/switch/Senren Banka.nup:base/romfs").key, named.key)
+        }
+        // A game the Peanuts folder names is the live one, and wins.
+        val live = GameTitle.named("CLANNAD", Peanuts.SOURCE)
+        assertEquals(live, GameNames.pick("dev.nxnative.android.peanuts", live, fromEsde))
+    }
 }

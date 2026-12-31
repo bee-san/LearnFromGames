@@ -216,16 +216,23 @@ object Eden {
 /**
  * Peanuts Native, which runs Switch games as Android apps (`dev.nxnative.android.peanuts`).
  * Its folder, `Android/data/<app>/files`, holds `logs/`: one log for each start of a
- * game, named `<title ID>-<time>.log`. Android 13's file picker shows nothing inside
- * `Android/data`, but opened in that folder it lets it be chosen (AYN Thor), so LFG opens
- * it there ([folderId]). The log's first lines name the game, in the
+ * game, named `<title ID>-<time>.log`. The log's first lines name the game, in the
  * file it runs:
  *
  *     [nxlaunch] env DM_ROMFS=/storage/emulated/0/ROMs/switch/CLANNAD/CLANNAD.nup:base/romfs
+ *
+ * Android 13's file picker shows nothing inside `Android/data`; opened there it lets the
+ * folder be chosen on the AYN Thor but still refuses it on the emulator, so LFG opens it
+ * there ([folderId]). Android may refuse it, then. Starting a game from ES-DE names it
+ * from ES-DE's log (`Package: dev.nxnative.android.peanuts`), and Cocoon's log would
+ * too. [FOLDER_HELP] is what Settings says about it.
  */
 object Peanuts {
     const val SOURCE = "Peanuts"
     val LOGS = listOf("logs")
+
+    /** Settings' words for the folder: Android may refuse it, so name the way that works. */
+    const val FOLDER_HELP = "Android may refuse this folder · Choose ES-DE above · Start games from ES-DE"
 
     /** The folder of the app [packageName], as Android's file picker names it. */
     fun folderId(packageName: String) = "primary:Android/data/$packageName/files"
