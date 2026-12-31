@@ -30,8 +30,8 @@ class LineAsker(
         val task = task(action, p.translateInto, question, language) ?: throw OpenRouter.Failure("This slice doesn't ask a question about a line.")
         val before = if (p.translateContext > 0) db.lines().before(line.gameId, line.timestamp, p.translateContext, line.id).reversed().map { it.lineText } else emptyList()
         val told = extra.cast(line.gameId, before + line.lineText) + extra.words(line)
-        return OpenRouter.ask(p.openRouterKey, p.model, system(p.translateInto, task, language), prompt(line.gameName, before, line.lineText, language) + told, onText).trim()
-            .ifBlank { throw OpenRouter.Failure("OpenRouter sent no answer. Try again.") }
+        return OpenRouter.ask(p.aiKey, p.aiModel, system(p.translateInto, task, language), prompt(line.gameName, before, line.lineText, language) + told, onText, p.service).trim()
+            .ifBlank { throw OpenRouter.Failure(OpenRouter.noAnswer(p.service.host)) }
     }
 
     companion object {

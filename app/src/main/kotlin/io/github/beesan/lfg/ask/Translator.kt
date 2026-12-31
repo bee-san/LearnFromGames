@@ -32,7 +32,7 @@ class Translator(
     /** The characters the lines name, for the prompt. */
     private val extra: PromptContext = PromptContext.None,
     /** Asks the model. */
-    private val ask: suspend (key: String, model: String, system: String, prompt: String, onText: ((String) -> Unit)?) -> String = OpenRouter::ask,
+    private val ask: suspend (key: String, model: String, system: String, prompt: String, onText: ((String) -> Unit)?, service: AiAddress) -> String = OpenRouter::ask,
     /** A line has a new translation; it had [before] (null for none): its cards take the new one. */
     private val onTranslated: suspend (lineId: String, before: String?) -> Unit = { _, _ -> },
 ) {
@@ -55,8 +55,8 @@ class Translator(
         val before = if (p.translateContext > 0) lines.before(line.gameId, line.timestamp, p.translateContext, line.id).reversed() else emptyList()
         val text = try {
             ask(
-                p.openRouterKey, p.model, system(p.translateInto, language), fullPrompt(extra, line, before.map { it.lineText }, language),
-                onText,
+                p.aiKey, p.aiModel, system(p.translateInto, language), fullPrompt(extra, line, before.map { it.lineText }, language),
+                onText, p.service,
             ).also { prepareOffline(language, p) }
         } catch (e: OpenRouter.Failure) {
             // Only for want of internet: a refused key or an empty account is said as it is.
@@ -80,9 +80,9 @@ class Translator(
      * [WAIT_MS] at most; they go on arriving after. Throws [OpenRouter.Failure] when it cannot be done.
      */
     private suspend fun onDevice(line: GameLine, language: Language, p: Prefs): String {
-        val offline = offline ?: throw OpenRouter.Failure(NEEDS_KEY)
+        val offline = offline ?: throw OpenRouter.Failure(p.aiSetup)
         if (offline.code(language) == null || offline.code(p.translateInto) == null) {
-            throw OpenRouter.Failure("${language.title} can't be translated on this device. Add an OpenRouter key in Settings › Translation.")
+            throw OpenRouter.Failure("${language.title} can't be translated on this device. ${p.aiSetup}")
         }
         if (!offline.ready(language, p.translateInto)) {
             val came = withTimeoutOrNull(WAIT_MS) { offline.prepare(language, p.translateInto, p.wifiOnly) }
@@ -150,8 +150,6 @@ class Translator(
     companion object {
         /** After a translation made on the device. */
         const val OFFLINE_MARK = "(Google Translate, offline)"
-
-        const val NEEDS_KEY = "Add an OpenRouter key in Settings › Translation."
 
         /** Longest a translation asked for by hand waits for the device's models to arrive. */
         const val WAIT_MS = 45_000L

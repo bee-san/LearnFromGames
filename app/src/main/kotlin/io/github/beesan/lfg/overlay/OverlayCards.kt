@@ -290,7 +290,7 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
             val (text, color) = when {
                 line == null -> "Nothing has been read on this screen yet." to Ink.DIM
                 id == null -> "This text wasn't saved to your history, so it can't be $doing." to Ink.DIM
-                !ready -> "${what.label} uses the model in Settings › Translation, with your OpenRouter key." to Ink.DIM
+                !ready -> p.aiNotReady("${what.label} uses the model") to Ink.DIM
                 answer?.error != null -> answer.error to Ink.ACCENT
                 answer?.writing != null -> answer.writing!! to Ink.TEXT
                 answer?.busy == true && !translate -> "Explaining…" to Ink.DIM
@@ -371,7 +371,7 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
             val chosen = recapOf.takeIf { mine }
             val answer = chosen?.let { recaps[it] }
             val (text, tone) = when {
-                !p.aiReady -> "Recaps use the model in Settings › Translation, with your OpenRouter key." to Tone.DIM
+                !p.aiReady -> p.aiNotReady("Recaps use the model") to Tone.DIM
                 game == null -> "Nothing has been read in this game yet." to Tone.DIM
                 chosen == null -> "Which recap? The current scene, the last session, or the story so far. " +
                     "No spoilers past what you've read." to Tone.DIM
@@ -431,7 +431,7 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
             val game = gameLineNow()
             val answer = recaps[OverlayHost.RecapOf.NEXT]?.takeIf { game != null && recapGame == game.gameId }
             val (text, tone) = when {
-                !p.aiReady -> "This uses the model in Settings › Translation, with your OpenRouter key." to Tone.DIM
+                !p.aiReady -> p.aiNotReady("This uses the model") to Tone.DIM
                 game == null -> "Nothing has been read in this game yet." to Tone.DIM
                 else -> nextSays(answer, waiting = nextWaiting != null)
             }
@@ -447,7 +447,7 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
         WheelAction.ASK -> {
             val answer = gameAnswer
             val (text, color) = when {
-                !p.aiReady -> "Ask uses the model in Settings › Translation, with your OpenRouter key." to Ink.DIM
+                !p.aiReady -> p.aiNotReady("Ask uses the model") to Ink.DIM
                 !p.ask -> "Turn on Ask in Settings › Translation." to Ink.DIM
                 answer?.writing != null -> answer.writing!! to Ink.TEXT
                 answer?.busy == true -> "Asking…" to Ink.DIM
@@ -493,7 +493,7 @@ internal fun OverlayHost.cardContent(what: WheelAction): CardContent {
             val (text, color) = when {
                 line == null -> "Nothing has been read on this screen yet." to Ink.DIM
                 id == null -> "This text wasn't saved to your history." to Ink.DIM
-                !p.aiReady -> "${what.label} uses the model in Settings › Translation, with your OpenRouter key." to Ink.DIM
+                !p.aiReady -> p.aiNotReady("${what.label} uses the model") to Ink.DIM
                 answer?.error != null -> answer.error to Ink.ACCENT
                 answer?.writing != null -> answer.writing!! to Ink.TEXT
                 answer?.busy == true -> "Asking…" to Ink.DIM

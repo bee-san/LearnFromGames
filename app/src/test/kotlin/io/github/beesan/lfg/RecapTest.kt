@@ -48,7 +48,7 @@ class RecapTest {
         },
         { Prefs(openRouterKey = "key", translateInto = "English") },
         ZoneOffset.UTC,
-        request = { _, body, onText ->
+        request = { _, body, onText, _ ->
             sent += body to (onText != null)
             var clock = 0L
             val events = pieces.map { """data: {"choices":[{"delta":{"content":${JsonPrimitive(it)}}}]}""" }

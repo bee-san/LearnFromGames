@@ -26,9 +26,10 @@ import java.util.zip.ZipOutputStream
 
 /**
  * A backup is one zip: the database (lines, so the stats, recaps,
- * cards waiting for AnkiDroid), the settings (never the OpenRouter key,
- * which is kept apart), and, if wanted, the pictures of lines.
- * Automatic backups go to a folder picked in Settings, the newest few kept;
+ * cards waiting for AnkiDroid), the settings (never a key, which is kept apart),
+ * and, if wanted, the pictures of lines. Another AI service's address and model are
+ * settings and go in it; its key and OpenRouter's are both left out, and a restore
+ * puts back neither. Automatic backups go to a folder picked in Settings, the newest few kept;
  * each also writes [LINES_FILE], every line in the CSV GameSentenceMiner's
  * ExStatic import reads, so a sync app can carry it to a desktop.
  */

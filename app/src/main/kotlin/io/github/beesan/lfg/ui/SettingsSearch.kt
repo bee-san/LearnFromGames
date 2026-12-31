@@ -97,14 +97,19 @@ object SettingsIndex {
             setting("Send now", "Sends what is new, without waiting", "michi sync upload")
             setting("Send everything again", "For a Michi that lost its data", "michi sync upload resend repair")
         },
-        page(Page.TRANSLATION, "Translation", "Translate and explain lines with your OpenRouter key", "ai llm translate") {
+        page(Page.TRANSLATION, "Translation", "Translate and explain lines with OpenRouter or another service", "ai llm translate") {
             setting("Translate", "When asked, or every line as it's read", "ai automatic auto explain")
+            setting("Service", "OpenRouter, or another service like OpenAI, Groq or one on your PC", "ai llm openai deepseek groq ollama lm studio local server api")
             setting("OpenRouter key", "Kept on this device, and never in a backup", "api key ai openrouter token password")
-            setting("Ask", "Questions about a game go to OpenRouter, which searches the web", "ai question chat web search")
-            setting("Model", "Translates and explains lines, writes recaps and answers questions", "ai llm gpt claude gemini")
+            setting("Address", "Another service's address, as its guide gives it", "ai llm url host server endpoint local ollama")
+            setting("Key", "Another service's key, if it needs one", "api key ai token password openai groq")
+            setting("Ask", "Questions about a game go to the service; OpenRouter searches the web for them", "ai question chat web search")
+            setting("Model", "Translates and explains lines, writes recaps and answers questions", "ai llm gpt claude gemini llama")
             setting("Into", "The language translations, explanations, recaps and answers are in", "english target")
             setting("Lines before", "Sent with the line, so the answer knows who's speaking", "context history ai")
+            setting("List models", "Asks another service which models it has", "ai list pick choose models ollama llama")
             setting("Test key", "Checks that your OpenRouter key works", "api ai check try test the key")
+            setting("Test", "Checks that the service answers", "api ai check try test the address service")
         },
         page(Page.DICTIONARIES, "Dictionaries", "Add, order and remove dictionaries", "dictionary yomitan yomichan jmdict jitendex") {
             setting("Add dictionary…", "Add a dictionary from a file on this device", "import install zip")

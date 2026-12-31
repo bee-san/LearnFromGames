@@ -5,6 +5,7 @@ import io.github.beesan.lfg.anki.CardContent
 import io.github.beesan.lfg.anki.Family
 import io.github.beesan.lfg.anki.NoteTypes
 import io.github.beesan.lfg.anki.OwnNoteType
+import io.github.beesan.lfg.ask.AiAddress
 import io.github.beesan.lfg.ask.Asker
 import io.github.beesan.lfg.ask.Explainer
 import io.github.beesan.lfg.ask.OpenRouter
@@ -398,8 +399,10 @@ class SharedCasesTest {
         }
     }
 
-    /** Where this app has the key and the model. */
-    private fun JsonObject.said(key: String) = text(key).replace("{settings}", "Settings › Translation")
+    /** Where this app has the key and the model, and what it calls the service in use (its host, or OpenRouter). */
+    private fun JsonObject.said(key: String) = text(key)
+        .replace("{settings}", "Settings › Translation")
+        .replace("{host}", this["host"]?.text.orEmpty())
 
     @Test
     fun aiRequest() = each<JsonObject>("ai_request.json") { case ->
@@ -433,6 +436,52 @@ class SharedCasesTest {
     @Test
     fun aiErrors() = each<JsonObject>("ai_errors.json") { case ->
         case.said("why") to OpenRouter.failure(case.getValue("status").jsonPrimitive.int, OpenRouter.errorMessage(case.text("body")))
+    }
+
+    @Test
+    fun aiAddress() = each<JsonObject>("ai_address.json") { case ->
+        val address = AiAddress.read(case.text("typed"))
+        if ("chat" in case) {
+            listOf(case.text("host"), case.text("chat"), case.text("models")) to listOf(address.host, address.chat, address.models)
+        } else {
+            listOf(case.text("why")) to listOf((address as? AiAddress.Bad)?.why ?: "accepted")
+        }
+    }
+
+    @Test
+    fun aiServiceRequest() = each<JsonObject>("ai_service_request.json") { case ->
+        val body = Json.parseToJsonElement(
+            OpenRouter.body(
+                case.text("model"), case.text("system"), case.text("prompt"),
+                talk = case["talk"]?.texts.orEmpty(), openRouter = case.text("service") == "openrouter",
+            ),
+        ).jsonObject
+        // What OpenRouter.request adds when the answer is shown as it comes.
+        case.getValue("sent") to JsonObject(body + ("stream" to JsonPrimitive(true)))
+    }
+
+    @Test
+    fun aiServiceStream() = each<JsonObject>("ai_service_stream.json") { case ->
+        val host = case["host"]?.text.orEmpty()
+        // A byte at a time, as a slow connection may give them.
+        val bytes = object : ByteArrayInputStream(case.text("stream").encodeToByteArray()) {
+            override fun read(b: ByteArray, off: Int, len: Int) = super.read(b, off, minOf(len, 1))
+        }
+        val got = try {
+            OpenRouter.answer(OpenRouter.streamed(bytes.bufferedReader().lineSequence(), {}, host), host) to ""
+        } catch (e: OpenRouter.Failure) {
+            "" to e.message
+        }
+        (case.text("answer") to case.said("error")) to got
+    }
+
+    @Test
+    fun aiServiceErrors() = each<JsonObject>("ai_service_errors.json") { case ->
+        val host = case["host"]?.text.orEmpty()
+        val status = case.getValue("status").jsonPrimitive.int
+        val got = if (status == 0) OpenRouter.unreached(host)
+        else OpenRouter.failure(status, OpenRouter.errorMessage(case["body"]?.text.orEmpty()), host)
+        case.said("why") to got
     }
 
     private fun line(case: JsonObject) = GameLine(

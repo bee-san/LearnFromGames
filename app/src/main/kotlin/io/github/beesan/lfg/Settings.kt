@@ -82,6 +82,16 @@ data class Prefs(
     val translate: String = TRANSLATE_OFF,
     /** The OpenRouter key translations and recaps use. Kept apart from the rest, so a backup never carries it. */
     val openRouterKey: String = "",
+    /** The service asked: [AI_OPENROUTER], or [AI_ANOTHER] at [aiAddress]. */
+    val aiService: String = AI_OPENROUTER,
+    /** Another service's address, as typed; [service] says what it reads as. */
+    val aiAddress: String = "",
+    /** Another service's model. It has no usual one. */
+    val aiOtherModel: String = "",
+    /** Another service's key. Kept apart like [openRouterKey], and sent only to [otherKeyHost]. */
+    val otherKey: String = "",
+    /** The host [otherKey] was saved for: a different host is never sent it, and is asked for it again. */
+    val otherKeyHost: String = "",
     /**
      * The OpenRouter model that translates and writes recaps: DeepSeek's newest Flash, chosen 2026-11-29 for being among
      * the cheapest that reads pictures (Ask with the screen) and searches the web. Replaced gpt-oss-120b, which reads no pictures.
@@ -204,8 +214,44 @@ data class Prefs(
 ) {
     val goals: ReadingGoals get() = ReadingGoals(goalMinutes, goalChars)
 
-    /** Translate and Explain are offered wherever a line shows, once there is a key to ask with. */
-    val aiReady: Boolean get() = openRouterKey.isNotBlank()
+    /** Where questions go: OpenRouter, or the other service at [aiAddress]. */
+    val service: io.github.beesan.lfg.ask.AiAddress
+        get() = if (aiService == AI_OPENROUTER) io.github.beesan.lfg.ask.AiAddress.OpenRouter else io.github.beesan.lfg.ask.AiAddress.read(aiAddress)
+
+    /** The service in use, as its messages name it: "OpenRouter", or another service's host. */
+    val aiName: String get() = service.host.ifEmpty { "OpenRouter" }
+
+    /** The model asked: OpenRouter's [model], else the other service's own. */
+    val aiModel: String get() = if (aiService == AI_OPENROUTER) model else aiOtherModel.trim()
+
+    /** The key for the service in use: another service's is sent only to the host it was saved for. */
+    val aiKey: String
+        get() = if (aiService == AI_OPENROUTER) openRouterKey.trim()
+        else (service as? io.github.beesan.lfg.ask.AiAddress.Another)?.let { a -> if (otherKeyHost == a.host) otherKey.trim() else "" }.orEmpty()
+
+    /** Translate and Explain are offered wherever a line shows: OpenRouter with a key, or another service with an address and a model. */
+    val aiReady: Boolean
+        get() = if (aiService == AI_OPENROUTER) openRouterKey.isNotBlank()
+        else aiModel.isNotEmpty() && service is io.github.beesan.lfg.ask.AiAddress.Another
+
+    /** Said when AI is not set up for the service in use. */
+    val aiSetup: String
+        get() = if (aiService == AI_OPENROUTER) "Add an OpenRouter key in Settings › Translation."
+        else "Add the service's address and a model in Settings › Translation."
+
+    /** Said where AI is not set up, naming the service in use: [what] is a clause like "Ask uses the model"; [tap] adds that tapping LFG sets it up. */
+    fun aiNotReady(what: String, tap: Boolean = false): String = when {
+        aiService == AI_OPENROUTER -> "$what in Settings › Translation, with your OpenRouter key." + if (tap) " Tap LFG to add one." else ""
+        service.host.isEmpty() -> "$what in Settings › Translation." + if (tap) " Tap LFG to set it up." else ""
+        else -> "$what in Settings › Translation, going to ${service.host}." + if (tap) " Tap LFG to set it up." else ""
+    }
+
+    /** Another service's address changed: a key saved for another host is forgotten, so it is asked for again. */
+    fun withAddress(address: String): Prefs {
+        val next = copy(aiAddress = address)
+        val host = next.service.host
+        return if (next.otherKey.isNotEmpty() && next.otherKeyHost != host) next.copy(otherKey = "", otherKeyHost = "") else next
+    }
 
     /** Readings or strokes stand over the game's text, line after line. */
     val marksText: Boolean get() = furigana || knownWords
@@ -234,7 +280,7 @@ data class Prefs(
     fun withShared(from: Prefs): Prefs = copy(
         setupDone = from.setupDone, setupStep = from.setupStep,
         keepDialogue = from.keepDialogue, keepDialogueAsked = from.keepDialogueAsked,
-        openRouterKey = from.openRouterKey, steamKey = from.steamKey, steamAccount = from.steamAccount,
+        openRouterKey = from.openRouterKey, otherKey = from.otherKey, otherKeyHost = from.otherKeyHost, steamKey = from.steamKey, steamAccount = from.steamAccount,
         backupFolder = from.backupFolder, backupEvery = from.backupEvery, backupKeep = from.backupKeep,
         backupPictures = from.backupPictures, backupLast = from.backupLast, backupLastSize = from.backupLastSize, gsmFile = from.gsmFile,
         cocoonFolder = from.cocoonFolder, esdeFolder = from.esdeFolder, retroArchFolder = from.retroArchFolder, edenFolder = from.edenFolder, peanutsFolder = from.peanutsFolder,
@@ -268,6 +314,8 @@ data class Prefs(
         val SEE_THROUGH_STEPS = listOf(0, 6, 12, 20, 30, 40)
         const val DEFAULT_MODEL = "~deepseek/deepseek-flash-latest"
         const val OLD_DEFAULT_MODEL = "openai/gpt-oss-120b"
+        const val AI_OPENROUTER = "openrouter"
+        const val AI_ANOTHER = "another"
         const val TRANSLATE_OFF = "off"
         const val TRANSLATE_ASK = "ask"
         const val TRANSLATE_EVERY = "every"
@@ -325,6 +373,11 @@ class Settings(context: Context) {
             entryLook = store.getString("entryLook", d.entryLook) ?: d.entryLook,
             translate = store.getString("translate", d.translate) ?: d.translate,
             openRouterKey = secrets.getString("openRouterKey", d.openRouterKey) ?: d.openRouterKey,
+            aiService = store.getString("aiService", d.aiService) ?: d.aiService,
+            aiAddress = store.getString("aiAddress", d.aiAddress) ?: d.aiAddress,
+            aiOtherModel = store.getString("aiOtherModel", d.aiOtherModel) ?: d.aiOtherModel,
+            otherKey = secrets.getString("otherKey", d.otherKey) ?: d.otherKey,
+            otherKeyHost = secrets.getString("otherKeyHost", d.otherKeyHost) ?: d.otherKeyHost,
             // The old default is the new one: it was kept for everyone who changed any setting, not chosen.
             model = (store.getString("model", d.model) ?: d.model).let { if (it == Prefs.OLD_DEFAULT_MODEL) Prefs.DEFAULT_MODEL else it },
             translateInto = store.getString("translateInto", d.translateInto) ?: d.translateInto,
@@ -385,7 +438,7 @@ class Settings(context: Context) {
     fun update(change: (Prefs) -> Prefs) {
         val next = change(_prefs.value)
         write(store.edit(), next).apply()
-        secrets.edit().putString("openRouterKey", next.openRouterKey).putString("steamKey", next.steamKey).apply()
+        secrets.edit().putString("openRouterKey", next.openRouterKey).putString("otherKey", next.otherKey).putString("otherKeyHost", next.otherKeyHost).putString("steamKey", next.steamKey).apply()
         _prefs.value = next
     }
 
@@ -425,6 +478,9 @@ class Settings(context: Context) {
             .putString("theme", next.theme)
             .putString("entryLook", next.entryLook)
             .putString("translate", next.translate)
+            .putString("aiService", next.aiService)
+            .putString("aiAddress", next.aiAddress)
+            .putString("aiOtherModel", next.aiOtherModel)
             .putString("model", next.model)
             .putString("translateInto", next.translateInto)
             .putInt("translateContext", next.translateContext)

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.ask.Recapper
 import io.github.beesan.lfg.data.Game
 import java.text.SimpleDateFormat
@@ -65,7 +66,7 @@ import java.util.Locale
 fun RecapScreen(
     state: MainViewModel.RecapState,
     games: List<Game>,
-    hasKey: Boolean,
+    prefs: Prefs,
     onWrite: () -> Unit,
     onAsk: (String) -> Unit,
     onClearTalk: () -> Unit,
@@ -77,7 +78,7 @@ fun RecapScreen(
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().padScroll(scroll)) {
         PageHeader("Recap") {
-            if (hasKey) LfgButton(if (state.busy) "Writing…" else if (state.recap == null) "Write" else "Write again", onWrite, enabled = !state.busy && state.gameId != null)
+            if (prefs.aiReady) LfgButton(if (state.busy) "Writing…" else if (state.recap == null) "Write" else "Write again", onWrite, enabled = !state.busy && state.gameId != null)
             LfgButton("Back", onBack)
         }
         HorizontalDivider(color = Lfg.Border)
@@ -91,10 +92,10 @@ fun RecapScreen(
                 Text(game.title, color = Lfg.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text("No spoilers past what you've read.", color = Lfg.Dim, fontSize = 14.sp)
             }
-            if (!hasKey) {
+            if (!prefs.aiReady) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Recaps use the model in Settings › Translation, with your OpenRouter key.", color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    LfgButton("Add key…", onKey, primary = true)
+                    Text(prefs.aiNotReady("Recaps use the model"), color = Lfg.Dim, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    LfgButton(if (prefs.aiService == Prefs.AI_OPENROUTER) "Add key…" else "Open settings", onKey, primary = true)
                 }
             }
             if (state.busy) Text("Writing the recap…", color = Lfg.Dim, fontSize = 15.sp)
@@ -151,7 +152,7 @@ fun RecapScreen(
             }
 
             // Opened from over a game to ask, the box is there even before a recap is written: the question needs none.
-            if (hasKey && game != null && (askNow || recap != null || !state.currentRecap.isNullOrBlank() || state.talk.turns.isNotEmpty())) {
+            if (prefs.aiReady && game != null && (askNow || recap != null || !state.currentRecap.isNullOrBlank() || state.talk.turns.isNotEmpty())) {
                 HorizontalDivider(color = Lfg.Border, modifier = Modifier.padding(top = 8.dp))
                 RecapTalk(state, onAsk, onClearTalk, askNow)
             }
