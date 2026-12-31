@@ -71,7 +71,6 @@ import io.github.beesan.lfg.core.ReadingStats
 import io.github.beesan.lfg.data.GameLine
 import io.github.beesan.lfg.data.LineStore
 import io.github.beesan.lfg.dict.EntryHtml
-import io.github.beesan.lfg.lookup.CardButton
 import io.github.beesan.lfg.lookup.LookupState
 import java.text.SimpleDateFormat
 import java.time.ZoneId
@@ -482,13 +481,6 @@ class LinePad(
     /** Start: the card the word already has takes this line, or a word with none is marked as known. */
     val onUpdate: () -> Unit = {},
 )
-
-fun cardButtonLabel(button: CardButton) = when (button) {
-    CardButton.ADD -> "Add card"
-    CardButton.ADDING -> "Adding…"
-    CardButton.IN_ANKI -> "In Anki"
-    CardButton.WAITING -> "Waiting for AnkiDroid"
-}
 
 /** One stored line, opened: tap a word, read every entry in one scrolling list, make a card from one. */
 @Composable

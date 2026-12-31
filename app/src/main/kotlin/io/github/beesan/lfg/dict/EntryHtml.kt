@@ -80,18 +80,6 @@ object EntryHtml {
     }
 
     /**
-     * Every entry of a lookup, one under the other, for the popup over a game:
-     * Hachidori's and Yomitan's popup keep all the entries in one scrolling
-     * list rather than paging through them. Each entry carries its own Add card
-     * button ([CARD_URL]) and audio button. The buttons' states and the entry
-     * the controller is on are set afterwards by the page's one script,
-     * `lfgState`, so pressing a button does not reload the page and lose the
-     * scroll.
-     */
-    fun list(entries: List<Entry>, styles: List<Style>, look: EntryStyle, css: String = "", audio: (Entry) -> Boolean): String =
-        listHead(styles, look, css) + listBody(entries, audio = audio) + LIST_END
-
-    /**
      * The list's page up to its body: the styles and the script. It changes only
      * with the dictionaries or the look, so a WebView keeps it loaded and
      * swaps in each lookup's [listBody] with `lfgShow`, rather than parsing the
