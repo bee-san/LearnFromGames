@@ -1,0 +1,58 @@
+name: Device
+on:
+  push:
+    branches: ["tmp/device-**"]
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platforms;android-36 build-tools;36.0.0 ndk;29.0.14206865
+      - name: Tools
+        run: |
+          pipx install cmake==3.31.6
+          sudo apt-get update && sudo apt-get install -y ninja-build sqlite3
+          pip install --break-system-packages uiautomator2
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build the branch, then main
+        run: |
+          mkdir apks
+          python3 devicetest/instrument.py
+          ./gradlew :app:assembleDebug --console=plain
+          cp app/build/outputs/apk/debug/app-debug.apk apks/new.apk
+          git fetch -q --depth 1 origin main
+          git checkout FETCH_HEAD -- app/src/main
+          python3 devicetest/instrument.py
+          ./gradlew :app:assembleDebug --console=plain
+          cp app/build/outputs/apk/debug/app-debug.apk apks/main.apk
+          ls -l apks
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APKS: main=apks/main.apk new=apks/new.apk
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          cores: 4
+          ram-size: 4096M
+          script: python3 -u devicetest/peanuts.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out
+          path: out
