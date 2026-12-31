@@ -33,7 +33,7 @@ class TranslatorTest {
 
     private val translator = Translator(
         table, prefs = { prefs },
-        ask = { _, _, _, _, _ -> "answer ${++asked}" },
+        ask = { _, _, _, _, _, _ -> "answer ${++asked}" },
         onTranslated = { id, before -> told += id to before },
     )
 

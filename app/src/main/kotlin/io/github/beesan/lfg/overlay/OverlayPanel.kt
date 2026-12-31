@@ -107,7 +107,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
             stats = host.session?.second ?: "No reading yet this session",
             rows = rows.map { row -> rowUi(row, row.key == lit) },
             empty = "Waiting for text in the game. Each line appears here as it's read." +
-                if (host.prefs().aiReady) "" else "\n\nAdd an OpenRouter key in Settings › Translation to translate and explain lines.",
+                if (host.prefs().aiReady) "" else "\n\n" + host.prefs().aiSetup.removeSuffix(".") + " to translate and explain lines.",
             sheet = sheet,
             lookup = host.state,
             picking = host.picking,
@@ -160,7 +160,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
             writing != null -> writing
             asked?.busy == true && known == null -> if (translating) "Translating…" else "Explaining…"
             known != null -> known
-            !ai -> "$name uses the model in Settings › Translation, with your OpenRouter key. Tap LFG to add one."
+            !ai -> host.prefs().aiNotReady("$name uses the model", tap = true)
             else -> ""
         }
         return PanelSheet.Answer(
@@ -190,7 +190,7 @@ internal class OverlayPanelView(private val host: OverlayHost, context: Context)
         val answer = chosen?.let { host.recaps[it] }
         val gameId = recapGameLine()?.gameId ?: host.recapGame?.takeIf { host.recapGameName == title() }
         val (text, tone) = when {
-            !ai -> "Recaps use the model in Settings › Translation, with your OpenRouter key. Tap LFG to add one." to Tone.DIM
+            !ai -> host.prefs().aiNotReady("Recaps use the model", tap = true) to Tone.DIM
             chosen == null -> "Which recap? The current scene, the last session, or the story so far. " +
                 "No spoilers past what you've read." to Tone.DIM
             else -> recapSays(answer)

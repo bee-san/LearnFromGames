@@ -90,27 +90,52 @@ fun MainViewModel.forgetKeyTest() {
     _keyTest.value = null
 }
 
-/** Settings › Translation's change: a new key or model forgets the test of the old one. */
+/** Settings › Translation's change: a new key, model or service forgets the test of the old one. */
 fun MainViewModel.updateTranslation(change: (Prefs) -> Prefs) {
     val before = app.settings.prefs.value
     updatePrefs(change)
     val after = change(before)
-    if (after.openRouterKey != before.openRouterKey || after.model != before.model) forgetKeyTest()
+    if (after.aiKey != before.aiKey || after.aiModel != before.aiModel || after.service != before.service) forgetKeyTest()
 }
 
 fun MainViewModel.testKey() {
-    _keyTest.value = true to "Testing OpenRouter…"
+    val start = app.settings.prefs.value
+    _keyTest.value = true to "Testing ${start.aiName}…"
     viewModelScope.launch {
         val p = app.settings.prefs.value
         val said = try {
-            val answer = OpenRouter.ask(p.openRouterKey, p.model, Translator.system(p.translateInto), Translator.prompt("", emptyList(), TEST_LINE))
+            val answer = OpenRouter.ask(
+                p.aiKey, p.aiModel, Translator.system(p.translateInto), Translator.prompt("", emptyList(), TEST_LINE), service = p.service,
+            )
             true to "Works: 「$TEST_LINE」 → “$answer”"
         } catch (e: OpenRouter.Failure) {
             false to (e.message ?: "")
         }
-        // The key or the model changed while it was asked: this is not what the new one would say.
+        // The key, model or service changed while it was asked: this is not what the new one would say.
         val now = app.settings.prefs.value
-        _keyTest.value = if (now.openRouterKey == p.openRouterKey && now.model == p.model) said else null
+        _keyTest.value = if (now.aiKey == p.aiKey && now.aiModel == p.aiModel && now.service == p.service) said else null
+    }
+}
+
+/** Asks another service which models it lists: `GET <address>/models`. Typing a model always works. */
+fun MainViewModel.listAiModels() {
+    val p = app.settings.prefs.value
+    val service = p.service
+    if (service.chat.isEmpty()) return
+    _aiModels.value = MainViewModel.AiModelList(asking = true, at = p.aiAddress.trim())
+    viewModelScope.launch {
+        val found = try {
+            val names = OpenRouter.models(service, p.aiKey)
+            MainViewModel.AiModelList(
+                names = names,
+                why = if (names.isEmpty()) "Nothing is listed there. Type the model in." else null,
+                at = p.aiAddress.trim(),
+            )
+        } catch (e: OpenRouter.Failure) {
+            MainViewModel.AiModelList(why = e.message ?: "Couldn't list models.", at = p.aiAddress.trim())
+        }
+        // Another address was typed while they were asked: they are not its models.
+        if (app.settings.prefs.value.aiAddress.trim() == found.at) _aiModels.value = found
     }
 }
 
@@ -161,7 +186,7 @@ fun MainViewModel.recapGame(gameId: String?, currentRecap: String? = null) {
         val row = app.database.recaps().latest(gameId)
         showRecap(gameId, row)
         val newest = lines.value.firstOrNull { it.gameId == gameId }
-        if (currentRecap.isNullOrBlank() && (row == null || newest?.id != row.lastLineId) && app.settings.prefs.value.openRouterKey.isNotBlank()) writeRecap()
+        if (currentRecap.isNullOrBlank() && (row == null || newest?.id != row.lastLineId) && app.settings.prefs.value.aiReady) writeRecap()
     }
 }
 

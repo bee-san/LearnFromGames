@@ -558,6 +558,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     internal val _keyTest = MutableStateFlow<Pair<Boolean, String>?>(null)
     val keyTest: StateFlow<Pair<Boolean, String>?> = _keyTest
 
+    /** What "List models" found for another service: asking, then its names or what went wrong, for [AiModelList.at]. */
+    data class AiModelList(val names: List<String> = emptyList(), val asking: Boolean = false, val why: String? = null, val at: String = "")
+
+    internal val _aiModels = MutableStateFlow(AiModelList())
+    val aiModels: StateFlow<AiModelList> = _aiModels
+
     /** A game's questions, newest first, and the one being asked. */
     data class AskState(
         val gameId: String? = null,

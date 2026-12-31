@@ -80,7 +80,7 @@ class SharedAiWheelTest {
             unused<RecapDao>(),
             { Prefs(openRouterKey = "key", translateInto = case.text("into")) },
             extra = told(case),
-            request = { _, body, _ ->
+            request = { _, body, _, _ ->
                 sent = Json.parseToJsonElement(body).jsonObject
                 """{"choices":[{"message":{"content":"So."}}]}"""
             },

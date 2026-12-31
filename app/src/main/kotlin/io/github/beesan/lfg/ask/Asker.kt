@@ -40,12 +40,14 @@ class Asker(
         val prompt = prompt(gameName, lines.map { it.lineText }, earlier, question, image != null, p.learning) +
             extra.askCast(gameId, lines.map { it.lineText }, question)
         val response = OpenRouter.request(
-            p.openRouterKey, OpenRouter.body(p.model, system(p.translateInto, p.learning), prompt, webSearch = true, image = image), onText,
+            p.aiKey,
+            OpenRouter.body(p.aiModel, system(p.translateInto, p.learning), prompt, webSearch = true, image = image, openRouter = p.service.openRouter),
+            onText, p.service,
         )
         val row = QuestionRow(
-            gameId = gameId, question = question.trim(), answer = OpenRouter.answer(response),
+            gameId = gameId, question = question.trim(), answer = OpenRouter.answer(response, p.service.host),
             sources = OpenRouter.sources(response).joinToString("\n") { "${it.url}\t${it.title}" },
-            withScreen = image != null, model = p.model, createdAt = System.currentTimeMillis(),
+            withScreen = image != null, model = p.aiModel, createdAt = System.currentTimeMillis(),
         )
         db.questions().insert(row)
         db.questions().trim(gameId)

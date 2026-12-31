@@ -69,10 +69,10 @@ class Explainer(
         // The language the line was read as, which the one being learnt now may not be.
         val language = Language.orJapanese(line.language)
         val answer = OpenRouter.ask(
-            p.openRouterKey, p.model, system(p.translateInto, language), fullPrompt(line, p, language), onText?.let { show -> { show(shown(it)) } },
+            p.aiKey, p.aiModel, system(p.translateInto, language), fullPrompt(line, p, language), onText?.let { show -> { show(shown(it)) } }, p.service,
         )
         val (text, next) = split(answer)
-        return save(line.id, Conversation(text, suggestions = next), p.model)
+        return save(line.id, Conversation(text, suggestions = next), p.aiModel)
     }
 
     /**
@@ -87,14 +87,18 @@ class Explainer(
         if (so.full) throw OpenRouter.Failure("You've reached the $MAX_QUESTIONS-question limit for this line. Use \"Explain again\" to start over.")
         val language = Language.orJapanese(line.language)
         val body = OpenRouter.body(
-            p.model, followUp(p.translateInto, language), fullPrompt(line, p, language), talk = talk(so, asked),
+            p.aiModel, followUp(p.translateInto, language), fullPrompt(line, p, language), talk = talk(so, asked), openRouter = p.service.openRouter,
         )
-        val (text, next) = split(OpenRouter.answer(OpenRouter.request(p.openRouterKey, body, onText?.let { show -> { show(shown(it)) } })))
+        val (text, next) = split(
+            OpenRouter.answer(
+                OpenRouter.request(p.aiKey, body, onText?.let { show -> { show(shown(it)) } }, p.service), p.service.host,
+            ),
+        )
         // "Explain again" may have run meanwhile: the answer belongs to the conversation it was asked in, which
         // is gone. The new explanation is kept as it is, not written over with the old one and this answer.
         val now = conversation(line.id) ?: so
         if (now.explanation != so.explanation) return now
-        return save(line.id, now.copy(turns = now.turns + Turn(asked, text), suggestions = next), p.model)
+        return save(line.id, now.copy(turns = now.turns + Turn(asked, text), suggestions = next), p.aiModel)
     }
 
     /** The line to explain after the lines before it, then the characters they name and the line's words with their readings. */

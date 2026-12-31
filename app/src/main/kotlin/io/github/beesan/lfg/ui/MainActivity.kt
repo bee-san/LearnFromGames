@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
             val explanation by model.explanation.collectAsStateWithLifecycle()
             val explained by model.explained.collectAsStateWithLifecycle()
             val keyTest by model.keyTest.collectAsStateWithLifecycle()
+            val aiModels by model.aiModels.collectAsStateWithLifecycle()
             val recap by model.recap.collectAsStateWithLifecycle()
             val asking by model.asking.collectAsStateWithLifecycle()
             val backupMessage by model.backupMessage.collectAsStateWithLifecycle()
@@ -413,8 +414,7 @@ class MainActivity : ComponentActivity() {
                         page == Page.ASK -> AskScreen(
                             state = asking,
                             games = games,
-                            on = prefs.ask,
-                            hasKey = prefs.openRouterKey.isNotBlank(),
+                            prefs = prefs,
                             onGame = model::askGame,
                             onAsk = model::ask,
                             onTurnOn = { model.updatePrefs { it.copy(ask = true) } },
@@ -425,7 +425,7 @@ class MainActivity : ComponentActivity() {
                         page == Page.RECAP -> RecapScreen(
                             state = recap,
                             games = games,
-                            hasKey = prefs.openRouterKey.isNotBlank(),
+                            prefs = prefs,
                             onWrite = model::writeRecap,
                             onAsk = model::askRecap,
                             onClearTalk = model::clearRecapTalk,
@@ -574,7 +574,7 @@ class MainActivity : ComponentActivity() {
                             onChooseFolder = { pickFolder.launch(null) },
                             onBack = ::back,
                         )
-                        page == Page.TRANSLATION -> TranslationScreen(prefs, model::updateTranslation, keyTest, model::testKey, ::back)
+                        page == Page.TRANSLATION -> TranslationScreen(prefs, model::updateTranslation, keyTest, aiModels, model::testKey, model::listAiModels, ::back)
                         page == Page.MICHI -> MichiScreen(model.app.michi, ::back)
                         page == Page.CONTROLS -> {
                             val hasSecondScreen = getSystemService(android.hardware.display.DisplayManager::class.java)

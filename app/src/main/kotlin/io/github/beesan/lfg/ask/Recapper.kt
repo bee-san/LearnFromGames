@@ -54,7 +54,7 @@ class Recapper(
     /** The characters the lines name, for the prompt. */
     private val extra: PromptContext = PromptContext.None,
     /** Asks the model: [OpenRouter.request], but in tests. */
-    private val request: suspend (key: String, body: String, onText: ((String) -> Unit)?) -> String = OpenRouter::request,
+    private val request: suspend (key: String, body: String, onText: ((String) -> Unit)?, service: AiAddress) -> String = OpenRouter::request,
 ) {
 
     /** The recaps being written, one at a time for each game: one asked for meanwhile waits, then finds nothing new to send. */
@@ -78,7 +78,7 @@ class Recapper(
             val recap = parse(answer, piece, earlier)
             row = RecapRow(
                 gameId = gameId, json = Json.encodeToString(recap), lastLineId = piece.last().id,
-                lineCount = (row?.lineCount ?: 0) + piece.size, model = p.model, createdAt = System.currentTimeMillis(),
+                lineCount = (row?.lineCount ?: 0) + piece.size, model = p.aiModel, createdAt = System.currentTimeMillis(),
             )
             recaps.insert(row)
             at += piece.size
@@ -133,9 +133,13 @@ class Recapper(
         val prompt = askPrompt(
             gameName, saved, recapText, read, firstQuestion, p.translateInto, language, extra.cast(gameId, read),
         )
-        val body = OpenRouter.body(p.model, askSystem(p.translateInto, language), prompt, talk = askTalk(so, asked))
+        val body = OpenRouter.body(
+            p.aiModel, askSystem(p.translateInto, language), prompt, talk = askTalk(so, asked), openRouter = p.service.openRouter,
+        )
         val (text, next) = Explainer.split(
-            OpenRouter.answer(request(p.openRouterKey, body, onText?.let { show -> { show(Explainer.shown(it)) } })),
+            OpenRouter.answer(
+                request(p.aiKey, body, onText?.let { show -> { show(Explainer.shown(it)) } }, p.service), p.service.host,
+            ),
         )
         // Clear chat may have run meanwhile: don't write an old answer back over a cleared conversation.
         val now = talk(gameId)
@@ -162,7 +166,10 @@ class Recapper(
     }
 
     private suspend fun answer(p: Prefs, system: String, prompt: String, onText: ((String) -> Unit)? = null): String =
-        OpenRouter.answer(request(p.openRouterKey, OpenRouter.body(p.model, system, prompt), onText))
+        OpenRouter.answer(
+            request(p.aiKey, OpenRouter.body(p.aiModel, system, prompt, openRouter = p.service.openRouter), onText, p.service),
+            p.service.host,
+        )
 
     companion object {
         /**
