@@ -10,7 +10,7 @@ package io.github.beesan.lfg.core
  *
  * A scheme named after something comes as that thing is: Bunko and Island
  * are light only, Phantom, Sheikah and Kon dark only ([fixed]), whatever the
- * theme says. Miku and Solarized have both.
+ * theme says. Blood, Miku and Solarized have both.
  */
 data class Palette(
     val dark: Boolean,
@@ -69,6 +69,7 @@ data class Palette(
     }
 
     companion object {
+        const val BLOOD = "blood"
         const val PINK = "pink"
         const val MONO = "mono"
         const val AMBER = "amber"
@@ -106,7 +107,7 @@ data class Palette(
 
         /** The schemes in the order Settings lists them, with their names. */
         val SCHEMES = listOf(
-            PINK to "Pink", MONO to "Mono", AMBER to "Amber", TEAL to "Teal", PURPLE to "Purple",
+            BLOOD to "Blood", PINK to "Pink", MONO to "Mono", AMBER to "Amber", TEAL to "Teal", PURPLE to "Purple",
             MIKU to "Miku", BUNKO to "Bunko", PHANTOM to "Phantom", SHEIKAH to "Sheikah", ISLAND to "Island",
             SOLARIZED to "Solarized", KON to "Kon",
         )
@@ -138,6 +139,12 @@ data class Palette(
         internal fun c(hex: Long) = (hex or 0xFF000000).toInt()
 
         private val DARK = mapOf(
+            // Black, grey and blood red, the same as the desktop app's Blood.
+            BLOOD to Palette(
+                true, c(0x0A0A0A), c(0x161616), c(0x101010), c(0x2B2B2B), c(0x666666), c(0xF2F2F2), c(0xA2A2A2),
+                c(0xFF4258), c(0xEA2440), c(0x0A0A0A), c(0x311217), c(0x7FA58D), c(0x16211A), c(0xC29A65), c(0xFF4258),
+                c(0xFF4258), c(0xF2F2F2), c(0x8A8A8A), c(0x232323), c(0x2B2B2B), c(0xF2F2F2),
+            ),
             PINK to Palette(
                 true, c(0x000000), c(0x0F0D0E), c(0x000000), c(0x2E2A2C), c(0x645D61), c(0xF5EFF2), c(0xA39AA0),
                 c(0xFF85B8), c(0xFF85B8), c(0x2A0614), c(0x2A0E1B), c(0x5FD38D), c(0x0E2117), c(0xE0B46A), c(0xF08A8C),
@@ -197,6 +204,12 @@ data class Palette(
         )
 
         private val LIGHT = mapOf(
+            // Blood's light version: pale grey and red, the desktop app's colours on white.
+            BLOOD to Palette(
+                false, c(0xF4F4F4), c(0xFFFFFF), c(0xEAEAEA), c(0xDCDCDC), c(0x858585), c(0x141414), c(0x5C5C5C),
+                c(0xC0132D), c(0xDC1F3A), c(0xFFFFFF), c(0xFBE7EA), c(0x1B6B3F), c(0xE5F4EA), c(0x7A5000), c(0xB3261E),
+                c(0xDC1F3A), c(0x141414), c(0x8A8A8A), c(0xECECEC), c(0xE2E2E2), c(0x141414),
+            ),
             PINK to Palette(
                 false, c(0xF8F2F5), c(0xFFFFFF), c(0xEFE6EB), c(0xEADDE3), c(0x8E8287), c(0x1F1A1D), c(0x675E63),
                 c(0xC2185B), c(0xC2185B), c(0xFFFFFF), c(0xFDE7F0), c(0x1B7743), c(0xE5F4EA), c(0x8A5A00), c(0xB3261E),

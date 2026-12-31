@@ -379,8 +379,6 @@ class SharedCasesTest {
     @Test
     fun colours() {
         val list = Json.parseToJsonElement(resource("/cases/colours.json").decodeToString()).jsonObject.getValue("cases").jsonArray.map { it.jsonObject }
-            // The other app's own colours, which this one doesn't have yet.
-            .filter { it.text("id") != "blood" }
         fun hex(colour: Int) = "#%06x".format(colour and 0xFFFFFF)
         assertEquals(list.map { it.text("id") to it.text("name") }.distinct(), Palette.SCHEMES)
         for ((scheme, _) in Palette.SCHEMES) {

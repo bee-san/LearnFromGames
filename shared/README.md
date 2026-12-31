@@ -36,7 +36,7 @@ Each file of `test/cases` is JSON, `{"about": "...", "cases": [...]}`, one case 
 says what is asked. Offsets into text are left out, because the apps count them differently.
 
 `colours.json` is the list of colour schemes both apps have. Each keeps the colours in its own code,
-and its test compares them with the list. Blood is the second app's own look.
+and its test compares them with the list. Blood began as the second app's own look.
 
 `ai_*.json` are what the apps ask of an AI service and how its answers are read. OpenRouter is the
 usual one (`ai_request`, `ai_errors`, `ai_stream`). `ai_address.json` is an address for another
