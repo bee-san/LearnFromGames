@@ -155,7 +155,7 @@ fun GameNamesScreen(
         Triple(EsdeLog.SOURCE, "ES-DE", "Folder with logs/es_log.txt"),
         Triple(RetroArchHistory.SOURCE, "RetroArch", "Folder with playlists"),
         Triple(Eden.SOURCE, "Eden", "Pick Eden in the side menu"),
-        Triple(Peanuts.SOURCE, "Peanuts Native", "Folder with logs"),
+        Triple(Peanuts.SOURCE, "Peanuts Native", Peanuts.FOLDER_HELP),
     )
     Group("Launchers") {
         for ((source, name, help) in folders) {

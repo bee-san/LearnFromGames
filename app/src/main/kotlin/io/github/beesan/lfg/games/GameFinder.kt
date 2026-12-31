@@ -279,7 +279,7 @@ class GameFinder(private val context: Context, private val scope: CoroutineScope
                     }
                 }
                 Peanuts.SOURCE -> folder(p.peanutsFolder)?.let { f ->
-                    peanuts(f)?.let { Said(true, "Last played: ${it.title}") } ?: Said(false, "No game log here yet. Choose the folder with logs in it.")
+                    peanuts(f)?.let { Said(true, "Last played: ${it.title}") } ?: Said(false, "No game log here · ${Peanuts.FOLDER_HELP}")
                 }
                 else -> null
             } ?: Said(false, "No folder chosen.")
