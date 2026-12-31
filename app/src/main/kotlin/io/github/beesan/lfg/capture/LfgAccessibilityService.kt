@@ -301,6 +301,7 @@ class LfgAccessibilityService : AccessibilityService() {
             onReadBox = { readBox(it) },
             onDeleteBox = { deleteBox(it) },
             gameBoxes = { front?.let { f -> (1..1 + app.extraBoxes[f.game.id].size).map { gameBox(f.game, f.displayId, it) } }.orEmpty() },
+            gameOneScreen = { front?.game?.oneScreen == true },
             alwaysBoxes = { front?.let { f -> app.extraBoxes[f.game.id].mapIndexedNotNull { i, b -> (i + 2).takeIf { b.always } }.toSet() }.orEmpty() },
             onAskGame = { askAboutGame(it) },
             onAsk = { id, what ->

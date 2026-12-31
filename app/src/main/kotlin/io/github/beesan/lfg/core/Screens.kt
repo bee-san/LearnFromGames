@@ -12,8 +12,12 @@ object Screens {
 
     data class Screen(val id: Int, val on: Boolean, val private: Boolean, val kind: Kind)
 
-    /** The other screen beside [game], or null for one screen. */
-    fun other(screens: List<Screen>, game: Int): Int? {
+    /**
+     * The other screen beside [game], or null for one screen. [oneScreen]: LFG keeps to the game's
+     * screen, as on a phone, so the screen beside it is the game's alone.
+     */
+    fun other(screens: List<Screen>, game: Int, oneScreen: Boolean = false): Int? {
+        if (oneScreen) return null
         val seen = screens.filter { it.on && !it.private }
         if (seen.any { it.kind == Kind.MONITOR }) return null
         // Where Android says nothing of a screen's kind: a handheld has two, so a third is a monitor.

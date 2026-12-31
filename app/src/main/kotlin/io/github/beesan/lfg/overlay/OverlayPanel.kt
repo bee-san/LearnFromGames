@@ -367,9 +367,11 @@ internal fun OverlayHost.openApp(asking: Intent? = null) {
     val intent = (asking ?: Intent()).setClass(service, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val hidden = panelDisplay in LfgAccessibilityService.coveredScreens
+    // One screen for this game: the page opens over the game, on its screen, as on a phone.
+    val one = oneScreen()
     // Left where it is put: else it would go to the second screen by itself.
-    if (hidden) intent.putExtra(MainActivity.EXTRA_MOVED, true)
-    val on = if (hidden) gameDisplay else panelDisplay
+    if (hidden || one) intent.putExtra(MainActivity.EXTRA_MOVED, true)
+    val on = if (hidden || one) gameDisplay else panelDisplay
     val options = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(on.takeIf { it != Display.INVALID_DISPLAY } ?: Display.DEFAULT_DISPLAY)
     try {
         service.startActivity(intent, options.toBundle())

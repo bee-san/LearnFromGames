@@ -123,7 +123,11 @@ internal fun OverlayHost.levelOf(slice: WheelSlice): String? = when (slice.actio
 
 /** What a switch or box says in the wheel's middle. */
 internal fun OverlayHost.wheelNote(slice: WheelSlice): String? = when (slice.action) {
-    WheelAction.OTHER_SCREEN -> if (prefs().secondScreenPanel) "On · pick to turn off" else "Off · pick to turn on"
+    WheelAction.OTHER_SCREEN -> when {
+        oneScreen() -> "Off for this game"
+        prefs().secondScreenPanel -> "On · pick to turn off"
+        else -> "Off · pick to turn on"
+    }
     WheelAction.BOX -> if (slice.deleteBoxSlot != null) null else when {
         gameBoxes().getOrNull(slice.box - 1) == null -> "Not drawn yet · pick to draw"
         slice.box > 1 && slice.box in alwaysBoxes() -> "Always read · X redraw · Y delete"
@@ -169,8 +173,10 @@ internal fun OverlayHost.wheelWhyNot(slice: WheelSlice): String? {
             else -> null
         }
         WheelAction.GUIDE -> if (slice.guide.isEmpty()) guideWhyNot() else null
+        // One screen is asked for: the other screen's panel cannot be turned on for this game.
+        WheelAction.OTHER_SCREEN -> "Off for this game".takeIf { oneScreen() }
         WheelAction.WHEEL, WheelAction.BOXES, WheelAction.READ_ONCE, WheelAction.NEW_BOX,
-        WheelAction.LINES, WheelAction.OTHER_SCREEN, WheelAction.HIDE,
+        WheelAction.LINES, WheelAction.HIDE,
         -> null
         else -> tileWhyNot(slice, wheelLine)
     }
