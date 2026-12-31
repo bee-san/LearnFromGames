@@ -1,8 +1,8 @@
-import numpy as np, soundfile as sf, sys, io, contextlib, importlib.util, os
+import numpy as np, soundfile as sf, io, contextlib, importlib.util, os
 from scipy.signal import resample_poly
 spec = importlib.util.spec_from_file_location("synth", "synth.py"); syn = importlib.util.module_from_spec(spec)
 with contextlib.redirect_stdout(io.StringIO()): spec.loader.exec_module(syn)
-SR = 48000
+SR = syn.SR
 def rd(p, speed=1.0, thr=0.02):
     x, sr = sf.read(p, always_2d=True); x = x.mean(1)
     if sr != SR: x = resample_poly(x, SR, sr)
@@ -13,7 +13,7 @@ def cut(x, ms, fade=12):
     n = int(ms / 1000 * SR); x = x[:n].copy(); f = min(int(fade / 1000 * SR), len(x)); x[-f:] *= np.linspace(1, 0, f) ** 2; return x
 mix, at, room, tone, thump = syn.mix, syn.at, syn.room, syn.tone, syn.thump
 down, up = rd("ref/hi75_down_1.wav"), rd("ref/hi75_up_1.wav")
-A5, E5, A4 = rd("r2/fig_move.wav"), rd("r2/fig_move_e6.wav"), rd("r2/fig_move_a4.wav")   # 880, 659 and 440 Hz, as measured
+A5, E5 = rd("r2/fig_move.wav"), rd("r2/fig_move_e6.wav")   # 880 and 659 Hz, as measured
 out = {}
 # The chosen set
 out["sound_move"] = room(mix(0.7 * rd("ref/hi75_up_1.wav", 1.35), 0.45 * tone(880, 0.07, 0.009)), wet=0.10)

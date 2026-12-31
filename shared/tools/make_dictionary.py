@@ -15,10 +15,8 @@ def sc(*content):
     return [{"type": "structured-content", "content": list(content)}]
 
 
-def div(part, *content, **kw):
-    node = {"tag": "div", "data": {"part": part}, "content": list(content)}
-    node.update(kw)
-    return node
+def div(part, *content):
+    return {"tag": "div", "data": {"part": part}, "content": list(content)}
 
 
 def ruby(text, reading):
