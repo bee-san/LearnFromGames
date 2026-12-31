@@ -25,14 +25,14 @@ class LineStore(
 
     /**
      * The row for a game named inside [host]: made the first time it is seen,
-     * reading and tap strips as the app's own row has them.
+     * reading, one screen and tap strips as the app's own row has them.
      */
     suspend fun namedGame(host: Game, detected: String, title: String, namedBy: String): Game {
         db.games().byDetected(host.packageName, detected)?.let { return it }
         db.games().insert(
             Game(
                 id = UUID.randomUUID().toString(), packageName = host.packageName, title = title, detected = detected,
-                namedBy = namedBy, tapStrips = host.tapStrips, reading = host.reading,
+                namedBy = namedBy, tapStrips = host.tapStrips, reading = host.reading, oneScreen = host.oneScreen,
             ),
         )
         return db.games().byDetected(host.packageName, detected)!!

@@ -342,7 +342,7 @@ class NoDiary : AutoMigrationSpec
 /** Schema changes add a numbered migration; nothing here is ever rebuilt destructively. */
 @Database(
     entities = [GameLine::class, Game::class, LookupRecord::class, Card::class, RecapRow::class, QuestionRow::class, ExplanationRow::class, MichiSent::class],
-    version = 14,
+    version = 15,
     exportSchema = true,
     // 2: a crop and a translation for each line, notes, and recaps. Room writes it from the exported schemas.
     // 3: a row for each game named inside an emulator.
@@ -357,11 +357,12 @@ class NoDiary : AutoMigrationSpec
     // 12: notes and the diary's days are gone ([NoDiary]).
     // 13: the language a line's translation is in, so that a line that comes back can take it.
     // 14: what Michi has already ([MichiSent]).
+    // 15: whether a game keeps both screens to itself and LFG stays on one ([Game.oneScreen]).
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10),
         AutoMigration(from = 10, to = 11, spec = KnownGamesWelcomed::class), AutoMigration(from = 11, to = 12, spec = NoDiary::class),
-        AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14),
+        AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15),
     ],
 )
 abstract class LfgDatabase : RoomDatabase() {
