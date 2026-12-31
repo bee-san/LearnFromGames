@@ -66,7 +66,6 @@ class EntryWebView(
      */
     var glass = false
     private var shown: String? = null
-    private var entry: Entry? = null
     private val app = context.applicationContext as? App
     private val audio = app?.wordAudio
     private var loaded = false
@@ -146,11 +145,7 @@ class EntryWebView(
             // Nothing is ever navigated to: a button's link, or a dictionary's to another word, is handed to the app.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
-                val handler = onLink
-                if (handler == null) {
-                    if (url.toString() == EntryHtml.AUDIO_URL) entry?.let { audio?.play(it) }
-                    return true
-                }
+                val handler = onLink ?: return true
                 val to = "${url.scheme}://${url.host}"
                 if (to == EntryHtml.FIND_URL) {
                     // The entry, then the word's place among the entry's links.
@@ -177,14 +172,6 @@ class EntryWebView(
                 pending = null
             }
         }
-    }
-
-    fun show(entry: Entry?, styles: List<EntryHtml.Style>, message: String?, look: EntryStyle) {
-        this.entry = entry
-        listHead = null
-        ground(look)
-        val html = EntryHtml.page(entry, styles, message, audio = entry != null && audio?.has(entry) == true, look = look, css = context.lookCss(look.look), glass = glass)
-        load(html)
     }
 
     /**
@@ -351,22 +338,6 @@ fun EntryList(
                 onName = state.onName, kanji = state.kanjiFrom != null, turned = state.turned, onBox = state.onBox, boxKey = boxKey,
             )
         },
-        modifier = modifier,
-    )
-}
-
-@Composable
-fun EntryWeb(
-    entry: Entry?,
-    styles: List<EntryHtml.Style>,
-    message: String?,
-    media: (String, String) -> ByteArray?,
-    modifier: Modifier = Modifier,
-) {
-    val look = entryStyle()
-    AndroidView(
-        factory = { EntryWebView(it, media) },
-        update = { it.show(entry, styles, message, look) },
         modifier = modifier,
     )
 }

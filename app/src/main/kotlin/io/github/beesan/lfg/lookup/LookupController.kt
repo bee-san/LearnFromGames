@@ -565,9 +565,6 @@ class LookupController(
         _state.value.entries.getOrNull(index)?.let { audio?.play(it) }
     }
 
-    /** Makes the entry at [index] the one A adds and a note is on. */
-    fun selectEntry(index: Int) = _state.update { if (index in it.entries.indices) withEntry(it, index) else it }
-
     /** [state] on entry [index], the word marked on screen as long as that entry matched. */
     private fun withEntry(state: LookupState, index: Int): LookupState {
         val matched = state.entries.getOrNull(index)?.matched.orEmpty()

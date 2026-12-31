@@ -62,7 +62,6 @@ data class Entry(
     val expression: String = "",
     val reading: String = "",
     val rules: String = "",
-    val score: Int = 0,
     val glossaries: List<Glossary> = emptyList(),
     val frequencies: List<Frequency> = emptyList(),
     val pitches: List<Pitch> = emptyList(),
