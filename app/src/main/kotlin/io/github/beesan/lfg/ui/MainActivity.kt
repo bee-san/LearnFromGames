@@ -721,6 +721,8 @@ class MainActivity : ComponentActivity() {
                             val recentGames by model.recentGames.collectAsStateWithLifecycle()
                             GamesScreen(
                                 recentGames, packageName, { model.updateGame(it) }, ::back,
+                                hasSecondScreen = getSystemService(android.hardware.display.DisplayManager::class.java)
+                                    .otherScreen(android.view.Display.DEFAULT_DISPLAY) != android.view.Display.INVALID_DISPLAY,
                                 boxes = dialogueBoxes, extraBoxes = extraBoxes, choiceBoxes = choiceBoxes, picture = model::lastPicture,
                                 onDrawBox = { game, slot ->
                                     model.startBoxDraw(game, slot)

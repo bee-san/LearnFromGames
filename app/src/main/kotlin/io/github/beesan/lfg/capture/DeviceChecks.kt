@@ -151,7 +151,7 @@ class DeviceChecks(private val app: App) {
                 "AnkiDroid" to (runCatching { app.packageManager.getPackageInfo(AnkiBridge.ANKIDROID_PACKAGE, 0).versionName }.getOrNull() ?: "not installed"),
                 "Reading" to "${on(LfgAccessibilityService.running.value)}, language ${prefs.language.ifEmpty { "not chosen" }}, reader ${Readers.reader?.name ?: "none"}",
                 "Grants" to Grants.describe(app),
-                "Settings" to "shortcut ${prefs.shortcut}, tap lookup ${prefs.tapLookup}, second screen ${on(prefs.secondScreenPanel)}, entry ${prefs.entryPlace}, " +
+                "Settings" to "shortcut ${prefs.shortcut}, tap lookup ${prefs.tapLookup}, second screen ${on(prefs.secondScreenPanel)}, one screen for every game ${on(prefs.oneScreenEveryGame)}, entry ${prefs.entryPlace}, " +
                     "furigana ${on(prefs.furigana)}, known words ${on(prefs.knownWords)}, sentence audio ${on(prefs.sentenceAudio)}, animated pictures ${on(prefs.animatedPicture)}",
             ),
             _results.value,
@@ -169,7 +169,10 @@ class DeviceChecks(private val app: App) {
                 (if (d.state == Display.STATE_OFF) "off" else "on") + if (d.flags and Display.FLAG_PRIVATE != 0) ", private" else ""
         }
         val game = DeviceRun.lastGame
-        val other = game?.let { manager.otherScreen(it.displayId) }?.takeIf { it != Display.INVALID_DISPLAY }
+        // One screen asked for, for every game or for this one: the other screen is the game's alone.
+        val oneScreen = app.settings.prefs.value.oneScreenEveryGame ||
+            (game?.let { withContext(Dispatchers.IO) { app.database.games().byId(it.gameId)?.oneScreen == true } } ?: false)
+        val other = game?.let { manager.otherScreen(it.displayId, oneScreen) }?.takeIf { it != Display.INVALID_DISPLAY }
         val wanted = other != null && app.settings.prefs.value.secondScreenPanel
         val lines = screens + when {
             game == null -> listOf("No game has been in front since LFG started: open one, then check again")
@@ -177,6 +180,7 @@ class DeviceChecks(private val app: App) {
                 "The game was on screen ${game.displayId}",
                 when {
                     game.panelOn != null -> "Its lines were on screen ${game.panelOn}"
+                    oneScreen -> "Its lines are on one screen: Use one screen is on for this game"
                     wanted -> "Its lines were on no screen, with screen $other free"
                     other == null -> "Its lines have no screen of their own: there is only one"
                     else -> "Its lines have no screen of their own: Settings has that off"

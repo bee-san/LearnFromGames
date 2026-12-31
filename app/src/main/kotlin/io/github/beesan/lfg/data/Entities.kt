@@ -93,6 +93,12 @@ data class Game(
     @ColumnInfo(name = "vndb_asked", defaultValue = "0") val vndbAsked: Boolean = false,
     /** The first-time game screen has been answered (use LFG or leave alone, confirm name & VNDB). */
     @ColumnInfo(defaultValue = "0") val welcomed: Boolean = false,
+    /**
+     * Settings › Games and apps: "Use one screen for this game". On a two-screen handheld the game keeps
+     * both screens and LFG stays on the game's screen: the entry shows over the game and nothing of LFG
+     * goes to the other screen.
+     */
+    @ColumnInfo(name = "one_screen", defaultValue = "0") val oneScreen: Boolean = false,
 ) {
     /** The linked visual novel, or null. */
     val linkedVn: String? get() = vndb.takeIf { it.isNotEmpty() && it != VNDB_NONE }

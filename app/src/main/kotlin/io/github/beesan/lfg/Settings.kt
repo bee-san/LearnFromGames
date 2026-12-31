@@ -41,6 +41,13 @@ data class Prefs(
     val kanjiDictionary: String = "",
     /** On a two-screen handheld, the screen the game is not on shows the game's lines as they are read. */
     val secondScreenPanel: Boolean = true,
+    /**
+     * On a two-screen handheld, every game keeps both screens and LFG stays on the game's screen, as on a
+     * phone: the entry shows over the game, and the other screen is left to the game. Shared by every
+     * profile, because it is the device's screens it is about. A game with [io.github.beesan.lfg.data.Game.oneScreen]
+     * is the same for that game alone.
+     */
+    val oneScreenEveryGame: Boolean = false,
     /** On a two-screen handheld, the app's own pages open on the second screen, wherever they were started from. */
     val appOnSecondScreen: Boolean = true,
     /**
@@ -286,6 +293,7 @@ data class Prefs(
         cocoonFolder = from.cocoonFolder, esdeFolder = from.esdeFolder, retroArchFolder = from.retroArchFolder, edenFolder = from.edenFolder, peanutsFolder = from.peanutsFolder,
         keepScreensDays = from.keepScreensDays, wifiOnly = from.wifiOnly, updateDictionaries = from.updateDictionaries, updateApp = from.updateApp,
         widgetSize = from.widgetSize, interfaceApart = from.interfaceApart, fasterReading = from.fasterReading,
+        oneScreenEveryGame = from.oneScreenEveryGame,
     )
 
     val picking: io.github.beesan.lfg.core.Selection
@@ -355,6 +363,7 @@ class Settings(context: Context) {
             updateApp = store.getBoolean("updateApp", d.updateApp),
             kanjiDictionary = store.getString("kanjiDictionary", d.kanjiDictionary) ?: d.kanjiDictionary,
             secondScreenPanel = store.getBoolean("secondScreenPanel", d.secondScreenPanel),
+            oneScreenEveryGame = store.getBoolean("oneScreenEveryGame", d.oneScreenEveryGame),
             appOnSecondScreen = store.getBoolean("appOnSecondScreen", d.appOnSecondScreen),
             entryPlace = store.getString("entryPlace", d.entryPlace) ?: d.entryPlace,
             popupSeeThrough = store.getInt("popupSeeThrough", d.popupSeeThrough),
@@ -461,6 +470,7 @@ class Settings(context: Context) {
             .putBoolean("updateApp", next.updateApp)
             .putString("kanjiDictionary", next.kanjiDictionary)
             .putBoolean("secondScreenPanel", next.secondScreenPanel)
+            .putBoolean("oneScreenEveryGame", next.oneScreenEveryGame)
             .putBoolean("appOnSecondScreen", next.appOnSecondScreen)
             .putString("entryPlace", next.entryPlace)
             .putInt("popupSeeThrough", next.popupSeeThrough)

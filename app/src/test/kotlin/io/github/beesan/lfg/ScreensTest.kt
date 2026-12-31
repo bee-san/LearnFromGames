@@ -19,6 +19,30 @@ class ScreensTest {
 
     @Test fun aHandheldsTwoScreens() = assertEquals(4, Screens.other(listOf(top, bottom), 0))
 
+    @Test fun oneScreenLeavesTheOtherOneToTheGame() {
+        assertNull(Screens.other(listOf(top, bottom), 0, oneScreen = true))
+        // Off, both are LFG's as before.
+        assertEquals(4, Screens.other(listOf(top, bottom), 0, oneScreen = false))
+    }
+
+    @Test fun useOneScreenIsOffByDefaultForEveryGameAndForAGame() {
+        assertFalse(Prefs().oneScreenEveryGame)
+        assertFalse(io.github.beesan.lfg.data.Game(id = "g", packageName = "com.example.game", title = "Game").oneScreen)
+    }
+
+    @Test fun useOneScreenForEveryGameIsSharedWithEveryProfile() {
+        // Turned on in the settings in use, another profile takes it on with what every profile shares.
+        assertTrue(Prefs(language = "es").withShared(Prefs(oneScreenEveryGame = true)).oneScreenEveryGame)
+        // One left on in a profile no longer in use is not the setting in use.
+        assertFalse(Prefs(oneScreenEveryGame = true).withShared(Prefs()).oneScreenEveryGame)
+    }
+
+    @Test fun aGamesOwnOneScreenIsItsOwn() {
+        val game = io.github.beesan.lfg.data.Game(id = "g", packageName = "com.example.game", title = "Game", oneScreen = true)
+        assertTrue(game.oneScreen)
+        assertFalse(game.copy(oneScreen = false).oneScreen)
+    }
+
     @Test fun aMonitorMirroringTheGameIsOneScreen() = assertNull(Screens.other(listOf(top, bottom, monitor), 0))
 
     @Test fun aGameMovedToTheMonitorIsOneScreen() = assertNull(Screens.other(listOf(top, bottom, monitor), 7))

@@ -144,6 +144,7 @@ object SettingsIndex {
             setting("Japanese characters only", "The cursor and a tap land only on kana and kanji", "skip digits numbers latin letters english")
             setting("Lines on the other screen", "On a two-screen handheld, the other screen lists the game's lines", "dual second display two screens")
             setting("LFG on the second screen", "On a two-screen handheld, LFG's own pages open on the second screen", "dual display two screens")
+            setting("Use one screen for every game", "Games keep both screens · LFG's entry shows over the game", "single screen dual second display two screens ds 3ds emulator")
             setting("Dictionary entry", "A popup beside the word over the game, or on the other screen", "definition where place dual two screens")
             setting("Popup transparency", "How much of the game shows through the popup", "see-through transparent opacity")
         },
@@ -177,6 +178,7 @@ object SettingsIndex {
             setting("Rename", "Give a game or an app another name", "title name rename game")
             setting("Read this app", "Automatic, on demand, always or never", "stop ignore off disable block")
             setting("Profile", "The profile LFG switches to when a game is played", "per game automatic switch language")
+            setting("Use one screen for this game", "The game keeps both screens · LFG's entry shows over the game", "single screen dual second display two screens ds 3ds emulator")
             setting("Boxes", "Draw the dialogue box so only what's inside is read", "dialogue box draw region area text ocr always read continuous second subtitles")
             setting("Character names", "Link a game to its visual novel on VNDB", "vn cast search")
             setting("Route guide", "Follow a visual novel's route: the answer to pick, outlined at each menu, from VN-Guide", "walkthrough choices vn-guide ending save choice box")

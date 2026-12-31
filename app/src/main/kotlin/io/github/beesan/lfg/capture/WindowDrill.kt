@@ -29,7 +29,7 @@ internal suspend fun LfgAccessibilityService.drillWindows(displayId: Int, langua
     val screen = overlays.bounds(displayId) ?: return Answer(null, listOf("Screen $displayId is gone"))
     // The page's own strip of words along the top is left out of the pictures.
     val scene = Box(0, screen.height / 4, screen.width, screen.height)
-    val other = getSystemService(android.hardware.display.DisplayManager::class.java).otherScreen(displayId)
+    val other = if (overlays.oneScreen()) null else getSystemService(android.hardware.display.DisplayManager::class.java).otherScreen(displayId)
         .takeIf { it != android.view.Display.INVALID_DISPLAY && app.settings.prefs.value.secondScreenPanel }
     val watched = listOfNotNull(displayId, other)
     val problems = LinkedHashMap<String, Int>()
