@@ -441,7 +441,7 @@ object ScreenAiFiles {
                 }
                 // The checksum covers the whole file, including what the unzipper did not need to read.
                 val rest = ByteArray(64 * 1024)
-                while (counted.read(rest) >= 0) Unit
+                while (counted.read(rest) >= 0) {}
             }
             val hex = digest.digest().joinToString("") { "%02x".format(it) }
             if (hex != INSTANCE) failed("The ScreenAI package did not match its checksum.")

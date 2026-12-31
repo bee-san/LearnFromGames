@@ -38,7 +38,7 @@ class Frame(val width: Int, val height: Int, val argb: IntArray) {
         }
     }
 
-    private companion object {
-        const val BLACK = 0xFF000000.toInt()
+    companion object {
+        internal const val BLACK = 0xFF000000.toInt()
     }
 }
