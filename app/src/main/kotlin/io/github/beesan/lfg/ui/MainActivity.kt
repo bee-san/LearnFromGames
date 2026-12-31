@@ -2,7 +2,6 @@
 package io.github.beesan.lfg.ui
 
 import io.github.beesan.lfg.lookup.Move
-import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.core.view.WindowCompat
@@ -157,7 +156,7 @@ class MainActivity : ComponentActivity() {
             val palette = Palette.of(prefs.colours, prefs.theme, isSystemInDarkTheme())
             if (Lfg.palette != palette) Lfg.palette = palette
             SideEffect {
-                window.setBackgroundDrawable(ColorDrawable(palette.bg))
+                window.paintScheme(palette)
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = !palette.dark
                     isAppearanceLightNavigationBars = !palette.dark

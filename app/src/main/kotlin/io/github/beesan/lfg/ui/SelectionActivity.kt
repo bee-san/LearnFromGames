@@ -2,7 +2,6 @@
 package io.github.beesan.lfg.ui
 
 import android.content.Intent
-import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -84,7 +83,7 @@ class SelectionActivity : ComponentActivity() {
             val loaded by styles.collectAsStateWithLifecycle()
             val palette = Palette.of(prefs.colours, prefs.theme, isSystemInDarkTheme())
             if (Lfg.palette != palette) Lfg.palette = palette
-            SideEffect { window.setBackgroundDrawable(ColorDrawable(palette.bg)) }
+            SideEffect { window.paintScheme(palette) }
             Selection(text, title, state, loaded)
         }
     }
