@@ -12,6 +12,21 @@ object WheelIcons {
     /** A box's corners, with room for its number in the middle. */
     const val BOX = "M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"
 
+    /** A display: the One screen tile's own. */
+    const val ONE_SCREEN = "M4 4h16v11H4zM9.5 20h5M12 15v5"
+
+    /**
+     * Icons drawn for a tile's own slice, by the tile's id, and not for the player to pick ([LFG]). The
+     * desktop has every icon in `shared/test/cases/wheel_icons.json`, so a phone's own tile keeps its
+     * drawing here rather than there.
+     */
+    val ACTIONS: Map<String, String> = linkedMapOf(
+        "onescreen" to ONE_SCREEN,
+    )
+
+    /** The drawing of [action]'s own slice: its icon in [LFG], or the one drawn for that tile itself. */
+    fun of(action: WheelAction): String = ALL[action.id] ?: ACTIONS[action.id] ?: error("No icon for tile ${action.id}")
+
     /** Dynamic wheel icons: a route, guide off, choice box, and delete box. */
     const val GUIDE_ROUTE = "M6 21V4M6 4h11l-2 4 2 4H6"
     const val GUIDE_OFF = "M6 6l12 12M18 6L6 18"

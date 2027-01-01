@@ -69,6 +69,7 @@ enum class WheelAction(val id: String, val label: String, val about: String, val
     GUIDE("guide", "Route guide", "Pick a route to follow", WheelGroup.LFG, "A wheel of the visual novel's routes from VN-Guide: pick one, and the answer to choose is outlined at each menu. Shown by itself for a game with a guide."),
     SEARCH("search", "Search", "Look up a word by typing it", WheelGroup.LFG, "Look up a word by typing it."),
     OTHER_SCREEN("screens", "Other screen", "Lines on the other screen, on or off", WheelGroup.LFG, "Turn the lines panel on the other screen on or off."),
+    ONE_SCREEN("onescreen", "One screen", "One screen for this game, on or off", WheelGroup.LFG, "Turn one screen on or off for this game. The game keeps both its screens and LFG stays on the game's screen."),
     PAUSE("pause", "Pause reading", "Pause reading this game", WheelGroup.LFG, "Stop reading this game until you pick this slice again."),
     HIDE("hide", "Hide LFG", "Hide overlays until the shortcut", WheelGroup.LFG, "Hide LFG over the game until you press the shortcut."),
     SETTINGS("settings", "Settings", "LFG's settings", WheelGroup.LFG, "Open LFG's settings, on the other screen if you have one."),
@@ -84,7 +85,7 @@ enum class WheelAction(val id: String, val label: String, val about: String, val
     /** Done at once with nothing opened over the game, so a wheel set to stay open can stay for it. */
     val quick: Boolean
         get() = this == COPY || this == HEAR || this == ALOUD || this == CARD || this == LAST_CARD ||
-            this == FURIGANA || this == KNOWN || this == OTHER_SCREEN
+            this == FURIGANA || this == KNOWN || this == OTHER_SCREEN || this == ONE_SCREEN
 
     companion object {
         private val byId = entries.associateBy { it.id }
@@ -153,7 +154,7 @@ data class WheelSlice(
                 else -> WheelIcons.ALL.getValue(action.id)
             }
             WheelAction.BOX -> WheelIcons.BOX
-            else -> WheelIcons.ALL.getValue(action.id)
+            else -> WheelIcons.of(action)
         }
 
     /** The number drawn in a box's frame: not under an icon of the player's own. */
@@ -390,6 +391,26 @@ object WheelLevels {
         } + listOfNotNull(
             WheelSlice(WheelAction.GUIDE, guide = WheelSlice.GUIDE_OFF, name = "Off", said = "Stop following the guide").takeIf { following },
         )
+}
+
+/** What the One screen slice says in the wheel's middle, and what it says it has just done. */
+object OneScreenTile {
+    const val ON = "On · pick to turn off"
+    const val OFF = "Off · pick to turn on"
+    const val EVERY_GAME = "On for every game"
+
+    /** Its state for a game: one screen for every game wins over the game's own switch. */
+    fun note(everyGame: Boolean, gameOn: Boolean): String = when {
+        everyGame -> EVERY_GAME
+        gameOn -> ON
+        else -> OFF
+    }
+
+    /** Why it cannot act now: with one screen for every game there is nothing for it to change; null when it can. */
+    fun whyNot(everyGame: Boolean): String? = EVERY_GAME.takeIf { everyGame }
+
+    /** What it says once picked, for the game's setting as it is now. */
+    fun said(gameOn: Boolean): String = if (gameOn) "One screen on for this game" else "One screen off for this game"
 }
 
 /** How big a wheel of so many slices is drawn, in the design's units: it grows with its tiles. */

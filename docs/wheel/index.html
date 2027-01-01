@@ -125,7 +125,7 @@ input[type=file] { display: none; }
 const D = window.LFG_WHEEL;
 const TOP = "top", AI = "ai", NAME_LENGTH = 24, PROMPT_LENGTH = 300, MAX_BOX = 9, INSIDE_SAID = 4, PAD = 28;
 const TILES = Object.fromEntries(D.tiles.map(t => [t.id, t]));
-const ICONS = { ...D.lfgIcons, ...D.moreIcons, newwheel: D.lfgIcons.wheel };
+const ICONS = { ...D.lfgIcons, ...D.moreIcons, ...D.actionIcons, newwheel: D.lfgIcons.wheel };
 const NEW_WHEEL = "newwheel", BOX = "box", PROMPT = "prompt", BOXES = "boxes";
 const STORE = "lfg-wheel-maker";
 const SVGNS = "http://www.w3.org/2000/svg";

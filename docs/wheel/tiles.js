@@ -276,6 +276,13 @@ window.LFG_WHEEL = {
    "more": "Turn the lines panel on the other screen on or off."
   },
   {
+   "id": "onescreen",
+   "label": "One screen",
+   "about": "One screen for this game, on or off",
+   "group": "LFG",
+   "more": "Turn one screen on or off for this game. The game keeps both its screens and LFG stays on the game's screen."
+  },
+  {
    "id": "pause",
    "label": "Pause reading",
    "about": "Pause reading this game",
@@ -394,5 +401,8 @@ window.LFG_WHEEL = {
   "check": "M4.5 12.5l5 5 10-11",
   "coffee": "M4.5 9h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM16.5 10.5H18a2.5 2.5 0 0 1 0 5h-1.5M8 3.5V6M12 3.5V6",
   "cat": "M5 20v-9L4 5l5 3h6l5-3-1 6v9zM9.5 13.5h.01M14.5 13.5h.01M10.5 17h3"
+ },
+ "actionIcons": {
+  "onescreen": "M4 4h16v11H4zM9.5 20h5M12 15v5"
  }
 };

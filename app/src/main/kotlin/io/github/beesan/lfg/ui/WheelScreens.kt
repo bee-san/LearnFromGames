@@ -700,7 +700,7 @@ fun WheelEditScreen(
                 Modifier.offset { IntOffset((d.at.x - origin.x - half).roundToInt(), (d.at.y - origin.y - half * 1.6f).roundToInt()) }.size(64.dp)
                     .clip(RoundedCornerShape(12.dp)).background(Lfg.Wash).border(1.dp, Lfg.Accent, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
-            ) { StrokeIcon(WheelIcons.ALL.getValue(d.action.id), Lfg.Text, 24.dp, 1.9f) }
+            ) { StrokeIcon(WheelIcons.of(d.action), Lfg.Text, 24.dp, 1.9f) }
         }
     }
 }
@@ -741,7 +741,7 @@ private fun Tile(
             .clickable(onClick = onAdd).semantics { contentDescription = action.label + ". " + action.more }.padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
-        StrokeIcon(WheelIcons.ALL.getValue(action.id), Lfg.Text, 24.dp, 1.9f)
+        StrokeIcon(WheelIcons.of(action), Lfg.Text, 24.dp, 1.9f)
         Text(action.label, color = Lfg.Text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 14.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
