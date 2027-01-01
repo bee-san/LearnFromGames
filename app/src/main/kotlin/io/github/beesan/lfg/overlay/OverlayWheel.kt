@@ -5,6 +5,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import io.github.beesan.lfg.Prefs
+import io.github.beesan.lfg.core.OneScreenTile
 import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.core.WheelAim
 import io.github.beesan.lfg.core.WheelLevels
@@ -128,6 +129,7 @@ internal fun OverlayHost.wheelNote(slice: WheelSlice): String? = when (slice.act
         prefs().secondScreenPanel -> "On · pick to turn off"
         else -> "Off · pick to turn on"
     }
+    WheelAction.ONE_SCREEN -> OneScreenTile.note(prefs().oneScreenEveryGame, gameOneScreen())
     WheelAction.BOX -> if (slice.deleteBoxSlot != null) null else when {
         gameBoxes().getOrNull(slice.box - 1) == null -> "Not drawn yet · pick to draw"
         slice.box > 1 && slice.box in alwaysBoxes() -> "Always read · X redraw · Y delete"
@@ -175,6 +177,8 @@ internal fun OverlayHost.wheelWhyNot(slice: WheelSlice): String? {
         WheelAction.GUIDE -> if (slice.guide.isEmpty()) guideWhyNot() else null
         // One screen is asked for: the other screen's panel cannot be turned on for this game.
         WheelAction.OTHER_SCREEN -> "Off for this game".takeIf { oneScreen() }
+        // One screen for every game: this game's own switch has nothing left to change.
+        WheelAction.ONE_SCREEN -> OneScreenTile.whyNot(prefs().oneScreenEveryGame)
         WheelAction.WHEEL, WheelAction.BOXES, WheelAction.READ_ONCE, WheelAction.NEW_BOX,
         WheelAction.LINES, WheelAction.HIDE,
         -> null
