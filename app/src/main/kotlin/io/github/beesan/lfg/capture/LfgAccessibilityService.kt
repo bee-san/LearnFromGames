@@ -301,6 +301,7 @@ class LfgAccessibilityService : AccessibilityService() {
             onReadBox = { readBox(it) },
             onDeleteBox = { deleteBox(it) },
             gameBoxes = { front?.let { f -> (1..1 + app.extraBoxes[f.game.id].size).map { gameBox(f.game, f.displayId, it) } }.orEmpty() },
+            gameOneScreen = { front?.game?.oneScreen == true },
             alwaysBoxes = { front?.let { f -> app.extraBoxes[f.game.id].mapIndexedNotNull { i, b -> (i + 2).takeIf { b.always } }.toSet() }.orEmpty() },
             onAskGame = { askAboutGame(it) },
             onAsk = { id, what ->
@@ -608,6 +609,7 @@ class LfgAccessibilityService : AccessibilityService() {
         _asking.value = false
         _pipeline.value = null
         ScreenChanges.afterLull = null
+        coveredScreens = emptySet()
         if (::overlays.isInitialized) overlays.destroy()
         scope.cancel()
         // The Hear tile's sound, up to twenty seconds of it held in memory, goes with the service.
@@ -1173,6 +1175,10 @@ class LfgAccessibilityService : AccessibilityService() {
         /** The screen the tutorial is showing on, or [Display.INVALID_DISPLAY] when it is not: there this app is read as a game. */
         @Volatile
         internal var practiceDisplay = Display.INVALID_DISPLAY
+
+        /** The screens where another app's page hides every app, LFG's own pages too ([io.github.beesan.lfg.core.Screens.covered]). */
+        @Volatile
+        internal var coveredScreens: Set<Int> = emptySet()
         internal val _practice = MutableStateFlow(Practised())
         val practice: StateFlow<Practised> = _practice
 

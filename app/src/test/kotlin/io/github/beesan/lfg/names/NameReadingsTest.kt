@@ -1,7 +1,6 @@
 package io.github.beesan.lfg.names
 
 import io.github.beesan.lfg.names.NameReadingsParser.generateMixedNameReadings
-import io.github.beesan.lfg.names.NameReadingsParser.generateNameReadings
 import io.github.beesan.lfg.names.NameReadingsParser.splitJapaneseName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,16 +46,6 @@ class NameReadingsTest {
     }
 
     @Test
-    fun singleWordNames() {
-        assertEquals(NameReadings("", "", ""), generateMixedNameReadings("", ""))
-        assertEquals(Kana.alphabetToKana("kan"), generateMixedNameReadings("漢", "Kan").full)
-        assertEquals("あいう", generateMixedNameReadings("あいう", "unused").full)
-        assertEquals("あいう", generateMixedNameReadings("アイウ", "unused").full)
-        assertEquals("", generateMixedNameReadings("漢字", "").full)
-        assertEquals("せいばー", generateNameReadings("セイバー", "Saber").full)
-    }
-
-    @Test
     fun eachPartIsReadFromTheRomajiInTheSamePlace() {
         val both = generateMixedNameReadings("漢 字", "Given Family")
         assertEquals(Kana.alphabetToKana("given"), both.family)
@@ -78,43 +67,6 @@ class NameReadingsTest {
         val doubleSpace = generateMixedNameReadings("漢 字", "Given  Family")
         assertEquals(Kana.alphabetToKana("given"), doubleSpace.family)
         assertEquals(Kana.alphabetToKana(" family"), doubleSpace.given)
-    }
-
-    @Test
-    fun vndbOrderReadsTheFirstWordAsTheFamilyName() {
-        val r = generateNameReadings("森川 遥香", "Morikawa Haruka")
-        assertEquals("もりかわ", r.family)
-        assertEquals("はるか", r.given)
-        assertEquals("もりかわはるか", r.full)
-
-        // The positional mapping holds even when the romaji is the other way round.
-        val swapped = generateMixedNameReadings("森川 遥香", "Haruka Morikawa")
-        assertEquals("はるか", swapped.family)
-        assertEquals("もりかわ", swapped.given)
-
-        val kanaGiven = generateNameReadings("千草 おとは", "Chigusa Otoha")
-        assertEquals("ちぐさ", kanaGiven.family)
-        assertEquals("おとは", kanaGiven.given)
-    }
-
-    @Test
-    fun apostrophesSeparateN() {
-        val r = generateMixedNameReadings("工藤 新一", "Shin'ichi Kudou")
-        assertEquals("しんいち", r.family)
-        assertEquals("くどう", r.given)
-        val v = generateNameReadings("鳴海 新一", "Narumi Shin'ichi")
-        assertEquals("なるみ", v.family)
-        assertEquals("しんいち", v.given)
-    }
-
-    @Test
-    fun readingsHaveNoWhitespace() {
-        val r = generateNameReadings("ミナの母", "Mina no Haha")
-        assertFalse(r.full, ' ' in r.full)
-        assertFalse(' ' in r.family)
-        assertFalse(' ' in r.given)
-        val single = generateNameReadings("田所の母", "Tadokoro no Haha")
-        assertEquals("たどころのはは", single.full)
     }
 
     @Test

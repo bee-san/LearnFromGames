@@ -1,0 +1,22 @@
+{
+  "about": "What is said when another AI service answers with something else than 200, or is not reached at all (status 0). \"host\" is the host its messages name. {host} stands for that host, and {settings} for where the app has the key and the model.",
+  "cases": [
+    {"host": "api.openai.com", "status": 400, "body": "{\"error\": {\"message\": \"Unrecognized request argument supplied: reasoning\"}}", "why": "{host} returned an error (400): Unrecognized request argument supplied: reasoning"},
+    {"host": "localhost:11434", "status": 400, "body": "{\"error\": \"invalid\"}", "why": "{host} returned an error (400). Try again."},
+    {"host": "api.openai.com", "status": 401, "body": "{\"error\": {\"message\": \"Incorrect API key provided\"}}", "why": "{host} rejected the key. Check it in {settings}."},
+    {"host": "api.openai.com", "status": 402, "body": "{\"error\": {\"message\": \"Insufficient credits\"}}", "why": "{host} returned an error (402): Insufficient credits"},
+    {"host": "api.openai.com", "status": 404, "body": "{\"error\": {\"message\": \"The model `gpt-9` does not exist\"}}", "why": "{host} didn't find that. Check the address and the model name in {settings}."},
+    {"host": "localhost:11434", "status": 404, "body": "{\"error\": \"model 'llama9' not found\"}", "why": "{host} didn't find that. Check the address and the model name in {settings}."},
+    {"host": "api.openai.com", "status": 404, "body": "{\"error\": {\"message\": \"No endpoints found that support image input\"}}", "why": "This model doesn't support images. Ask without a screenshot, or pick another model in {settings}."},
+    {"host": "api.openai.com", "status": 429, "body": "{\"error\": {\"message\": \"Rate limit reached\"}}", "why": "{host} is busy. Try again in a minute."},
+    {"host": "api.openai.com", "status": 302, "why": "{host} returned an error (302). Try again."},
+    {"host": "api.openai.com", "status": 500, "body": "{\"error\": \"down\"}", "why": "{host} returned an error (500). Try again."},
+    {"host": "api.openai.com", "status": 502, "body": "<html>Bad gateway</html>", "why": "{host} returned an error (502). Try again."},
+    {"status": 0, "why": "Can't reach OpenRouter. Check your connection and try again."},
+    {"host": "api.openai.com", "status": 0, "why": "Can't reach api.openai.com. Check your connection and try again."},
+    {"host": "localhost:11434", "status": 0, "why": "localhost:11434 isn't answering. Check that it is running."},
+    {"host": "192.168.1.20:1234", "status": 0, "why": "192.168.1.20:1234 isn't answering. Check that it is running."},
+    {"host": "my-pc.local:11434", "status": 0, "why": "my-pc.local:11434 isn't answering. Check that it is running."},
+    {"host": "[::1]:11434", "status": 0, "why": "[::1]:11434 isn't answering. Check that it is running."}
+  ]
+}

@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Everything goes over https, as is Android's rule, but to this device itself: a Michi running here. -->
+<!-- Android's config cannot name address ranges. Plain http is allowed here, and MichiAddress and AiAddress refuse every
+     plain http address but this device or a home network (localhost, 127/8, [::1], 10/8, 172.16/12, 192.168/16,
+     100.64/10, *.local) before connecting. -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">localhost</domain>
-        <domain includeSubdomains="false">127.0.0.1</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

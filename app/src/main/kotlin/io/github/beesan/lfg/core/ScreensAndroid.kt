@@ -11,8 +11,8 @@ fun DisplayManager.screens(): List<Screens.Screen> = displays.map {
     Screens.Screen(it.displayId, it.state != Display.STATE_OFF, private, kindOf(type))
 }
 
-/** The other screen beside [game], or [Display.INVALID_DISPLAY]. */
-fun DisplayManager.otherScreen(game: Int): Int = Screens.other(screens(), game) ?: Display.INVALID_DISPLAY
+/** The other screen beside [game], or [Display.INVALID_DISPLAY]; none when LFG keeps to one screen ([oneScreen]). */
+fun DisplayManager.otherScreen(game: Int, oneScreen: Boolean = false): Int = Screens.other(screens(), game, oneScreen) ?: Display.INVALID_DISPLAY
 
 // Display.getType is hidden but readable: 1 built in, 2 a cable's monitor, 3 a wireless one.
 private val getType by lazy { runCatching { Display::class.java.getMethod("getType") }.getOrNull() }

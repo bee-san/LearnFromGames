@@ -1,0 +1,13 @@
+.card { --text: #1e1d26; --quiet: #5f5d6b; --mark: #5b4bc4; --edge: #dcdae6; background: #f4f3f8;
+  color: var(--text); font-family: "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif;
+  font-size: 18px; line-height: 1.6; text-align: center; }
+.card.nightMode { --text: #e8e5eb; --quiet: #aaa8b2; --mark: #b1a5ee; --edge: #454653; background: #22232c; }
+.word { font-size: 44px; font-weight: 650; line-height: 1.2; }
+.reading { color: var(--quiet); }
+.sentence b { color: var(--mark); }
+.translation { color: var(--quiet); font-size: 15px; }
+.picture { margin: 10px 0; }
+.picture img { max-width: 100%; max-height: 45vh; }
+.definition, .misc { width: fit-content; max-width: 34em; margin: 10px auto; text-align: left; }
+.misc { max-width: 44em; color: var(--quiet); font-size: 12px; }
+hr { border: 0; border-top: 1px solid var(--edge); }

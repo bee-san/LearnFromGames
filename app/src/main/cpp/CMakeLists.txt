@@ -16,7 +16,7 @@ target_link_libraries(lfg_dict PUBLIC hoshidicts)
 set_target_properties(lfg_dict PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # VOCR: the cheap first pass. Its runtime asks for these flags (its Makefile).
-set(VOCR_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/vocr)
+set(VOCR_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../shared/vocr)
 add_library(lfg_vocr STATIC
     lfg_vocr.c
     ${VOCR_DIR}/vocr.c

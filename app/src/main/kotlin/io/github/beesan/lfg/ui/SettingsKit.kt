@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.PathParser
+import io.github.beesan.lfg.core.ReadingGoals
 
 /*
  * The pieces Settings' pages are built from: rows gathered into groups with a
@@ -73,8 +74,8 @@ internal val LocalInGroup = compositionLocalOf { false }
  * under a short [title]. Put [Card]s, setting fields or [Plain] in it.
  */
 @Composable
-internal fun Group(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+internal fun Group(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title != null) {
             Text(
                 title.uppercase(), color = Lfg.Dim, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
@@ -94,9 +95,9 @@ internal fun Group(title: String? = null, modifier: Modifier = Modifier, content
 
 /** Anything else in a [Group], on the rows' own ground. */
 @Composable
-internal fun Plain(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun Plain(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().background(Lfg.Surface).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().background(Lfg.Surface).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp), content = content,
     )
 }
@@ -159,20 +160,20 @@ internal fun Segmented(options: List<Pair<String, String>>, current: String, ena
     }
 }
 
-/** − and + round [label], in a well. */
+/** − and + through [steps], the current value between them. Both stay enabled, so the pad never loses its place at an end. */
 @Composable
-internal fun StepperPill(label: String, onLess: () -> Unit, onMore: () -> Unit, enabled: Boolean = true) {
+internal fun Stepper(label: String, value: Int, steps: List<Int>, enabled: Boolean = true, onPick: (Int) -> Unit) {
     val outer = RoundedCornerShape(14.dp)
     Row(
         Modifier.alpha(if (enabled) 1f else 0.45f).background(Lfg.Sunken, outer).border(1.dp, Lfg.Border, outer).padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StepKey("−", "Less", enabled, onLess)
+        StepKey("−", "Less", enabled) { onPick(ReadingGoals.step(steps, value, up = false)) }
         Text(
             label, color = Lfg.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1,
             modifier = Modifier.widthIn(min = 84.dp).padding(horizontal = 8.dp),
         )
-        StepKey("+", "More", enabled, onMore)
+        StepKey("+", "More", enabled) { onPick(ReadingGoals.step(steps, value, up = true)) }
     }
 }
 
@@ -188,7 +189,8 @@ private fun StepKey(text: String, description: String, enabled: Boolean, onClick
 
 /** A small rounded square in [tone] with an icon in it: strokes on a 24-unit square. */
 @Composable
-internal fun IconTile(path: String, tone: Color, size: Dp = 38.dp) {
+internal fun IconTile(path: String, tone: Color) {
+    val size = 38.dp
     Box(
         Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(tone.copy(alpha = if (Lfg.palette.dark) 0.18f else 0.13f)),
         contentAlignment = Alignment.Center,
@@ -196,18 +198,18 @@ internal fun IconTile(path: String, tone: Color, size: Dp = 38.dp) {
 }
 
 @Composable
-internal fun StrokeIcon(path: String, tint: Color, size: Dp) {
+internal fun StrokeIcon(path: String, tint: Color, size: Dp, width: Float = 2f) {
     Canvas(Modifier.size(size)) {
         scale(this.size.width / 24f, pivot = Offset.Zero) {
-            drawPath(settingIconPath(path), tint, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(iconPath(path), tint, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }
 
 /** The icons' paths, parsed once each. Main thread only, as drawing is. */
-private val settingIconPaths = HashMap<String, Path>()
+private val iconPaths = HashMap<String, Path>()
 
-private fun settingIconPath(data: String): Path = settingIconPaths.getOrPut(data) { PathParser.createPathFromPathData(data).asComposePath() }
+internal fun iconPath(data: String): Path = iconPaths.getOrPut(data) { PathParser.createPathFromPathData(data).asComposePath() }
 
 /** A page of Settings as its list shows it: a name, a few words, an icon and its colour. */
 internal class SettingsEntry(val page: Page, val name: String, val hint: String, val icon: String)
@@ -287,7 +289,7 @@ internal fun SettingsEntryRow(entry: SettingsEntry, tone: Color, modifier: Modif
 internal fun LanguageChip(title: String, own: String, on: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Column(
-        Modifier.focusRing(shape).clip(shape).background(if (on) Lfg.Fill else Lfg.Sunken).border(1.dp, if (on) Lfg.Fill else Lfg.Border, shape)
+        Modifier.focusRing(shape).clip(shape).background(if (on) Lfg.Fill else Lfg.Sunken).border(1.dp, if (on) Lfg.Edge else Lfg.Border, shape)
             .selectable(selected = on, role = Role.RadioButton, onClick = onClick)
             .widthIn(min = 96.dp).padding(horizontal = 14.dp, vertical = 9.dp),
     ) {
@@ -398,8 +400,8 @@ internal fun RowOrStack(texts: @Composable () -> Unit, trailing: @Composable () 
  * buttons of their own sizes wrapped wherever they fell, and looked thrown down.
  */
 @Composable
-internal fun Buttons(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    androidx.compose.ui.layout.Layout(content, modifier.fillMaxWidth()) { measurables, constraints ->
+internal fun Buttons(content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, Modifier.fillMaxWidth()) { measurables, constraints ->
         val gap = 8.dp.roundToPx()
         val width = constraints.maxWidth
         if (measurables.isEmpty()) return@Layout layout(width, 0) {}

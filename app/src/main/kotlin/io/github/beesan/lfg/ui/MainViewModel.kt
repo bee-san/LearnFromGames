@@ -360,9 +360,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun chooseAnkiModel(model: AnkiModel) {
         val current = app.anki.target
         val deckId = current?.deckId ?: _ankiOptions.value.decks.firstOrNull()?.first ?: return
-        val deckName = current?.deckName ?: _ankiOptions.value.decks.firstOrNull()?.second ?: NoteTypes.OWN_DECK
+        val deckName = current?.deckName ?: _ankiOptions.value.decks.firstOrNull()?.second ?: app.anki.own.deck
         val family = when {
-            model.name == NoteTypes.OWN_MODEL && model.fields.containsAll(NoteTypes.OWN_CORE) -> Family.OWN
+            app.anki.own.isThis(model.name, model.fields) -> Family.OWN
             else -> NoteTypes.family(model.name)?.takeIf { NoteTypes.coreMapped(it, model.fields) } ?: Family.CUSTOM
         }
         val mapping = if (family == Family.CUSTOM) NoteTypes.defaultMapping(Family.CUSTOM, model.fields) else emptyMap()
@@ -557,6 +557,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** What "Test the key" found: a translation of a sample line, or what went wrong. */
     internal val _keyTest = MutableStateFlow<Pair<Boolean, String>?>(null)
     val keyTest: StateFlow<Pair<Boolean, String>?> = _keyTest
+
+    /** What "List models" found for another service: asking, then its names or what went wrong, for [AiModelList.at]. */
+    data class AiModelList(val names: List<String> = emptyList(), val asking: Boolean = false, val why: String? = null, val at: String = "")
+
+    internal val _aiModels = MutableStateFlow(AiModelList())
+    val aiModels: StateFlow<AiModelList> = _aiModels
 
     /** A game's questions, newest first, and the one being asked. */
     data class AskState(

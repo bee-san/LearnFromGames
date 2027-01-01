@@ -11,7 +11,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,8 +32,6 @@ class MigrationsTest {
 
     private fun entities(version: Int): List<JsonObject> =
         Json.parseToJsonElement(File(schemas, "$version.json").readText()).jsonObject["database"]!!.jsonObject["entities"]!!.jsonArray.map { it.jsonObject }
-
-    private fun JsonObject.text(key: String) = this[key]!!.jsonPrimitive.content
 
     private fun Connection.run(sql: String) = createStatement().use { it.execute(sql) }
 

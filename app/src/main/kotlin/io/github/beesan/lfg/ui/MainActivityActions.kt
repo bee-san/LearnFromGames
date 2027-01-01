@@ -38,11 +38,14 @@ import java.io.File
 internal fun MainActivity.toSecondScreen(): Boolean {
     // Asked once for each start: if the other screen sends it back here, here it stays.
     if (intent?.getBooleanExtra(MainActivity.EXTRA_MOVED, false) == true) return false
-    if (!(application as App).settings.prefs.value.appOnSecondScreen) return false
+    val prefs = (application as App).settings.prefs.value
+    if (!prefs.appOnSecondScreen) return false
     val here = display?.displayId ?: return false
     if (here != Display.DEFAULT_DISPLAY) return false
-    val other = getSystemService(DisplayManager::class.java).otherScreen(here)
-    if (other == Display.INVALID_DISPLAY) return false
+    // One screen for the game in front, or for every game: LFG's pages stay on the game's screen.
+    val oneScreen = prefs.oneScreenEveryGame || LfgAccessibilityService.instance?.front?.game?.oneScreen == true
+    val other = getSystemService(DisplayManager::class.java).otherScreen(here, oneScreen)
+    if (other == Display.INVALID_DISPLAY || other in LfgAccessibilityService.coveredScreens) return false
     val again = Intent(intent).setClass(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_MOVED, true)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
     return try {

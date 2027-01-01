@@ -6,7 +6,6 @@ import io.github.beesan.lfg.dict.Glossary
 import io.github.beesan.lfg.lookup.Linked
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,18 +22,6 @@ class LinksTest {
         expression = "食べる", reading = "たべる",
         glossaries = listOf(Glossary("Jitendex", seeAlso), Glossary("大辞林", again), Glossary("Jitendex", """["to live on"]""")),
     )
-
-    @Test
-    fun aLinksWordIsItsQueryAndAWebPageIsNoWord() {
-        assertEquals("食べる", EntryHtml.linkQuery("?query=食べる&wildcards=off"))
-        assertEquals("喰らう", EntryHtml.linkQuery("?wildcards=off&query=%E5%96%B0%E3%82%89%E3%81%86"))
-        // A bare % is the word as it is written, not a broken escape.
-        assertEquals("100%", EntryHtml.linkQuery("?query=100%"))
-        assertNull(EntryHtml.linkQuery("https://example.org/?query=食べる"))
-        assertNull(EntryHtml.linkQuery("?wildcards=off"))
-        assertNull(EntryHtml.linkQuery("?query=%20"))
-        assertNull(EntryHtml.linkQuery(""))
-    }
 
     @Test
     fun anEntrysLinksAreEachWordOnceInTheOrderTheyAreWrittenOut() {

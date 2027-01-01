@@ -17,8 +17,8 @@ object Pronunciation {
     /** One accent of a reading: the pitch of each mora, and of the particle after it. */
     data class Accent(val position: Int, val kind: Kind, val morae: List<String>, val high: List<Boolean>)
 
-    private const val SMALL = "ゃゅょぁぃぅぇぉゎゕゖャュョァィゥェォヮヵヶ"
-    private val VERB_OR_ADJECTIVE = setOf("v1", "v5", "vk", "vs", "vz", "adj-i")
+    private const val SMALL = "ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ"
+    private val VERB_OR_ADJECTIVE = setOf("v1", "v5", "vk", "vz", "adj-i")
 
     /** The reading cut into morae: a small kana belongs to the one before it. */
     fun morae(reading: String): List<String> {
@@ -29,17 +29,18 @@ object Pronunciation {
         return out
     }
 
-    /** Where the pitch drops: the mora after which it falls, or 0 for none. */
+    /** Where the pitch drops: the mora after which it falls, 0 for none, or -1 when a pattern that starts high never falls, which is no accent. */
     fun position(value: PitchValue): Int {
         val pattern = value.pattern.uppercase()
         if (pattern.isEmpty()) return value.position
         for (i in 1 until pattern.length) if (pattern[i - 1] == 'H' && pattern[i] == 'L') return i
-        return 0
+        return if (pattern[0] == 'L') 0 else -1
     }
 
-    fun kind(position: Int, morae: Int, rules: String): Kind = when {
+    fun kind(position: Int, morae: Int, rules: String, expression: String): Kind = when {
         position == 0 -> Kind.HEIBAN
-        rules.split(' ').any { it in VERB_OR_ADJECTIVE } -> Kind.KIFUKU
+        // "vs" is also what a noun that takes する is given: 電話 is a noun, 愛する a verb.
+        rules.split(' ').any { it in VERB_OR_ADJECTIVE || (it == "vs" && expression.endsWith("する")) } -> Kind.KIFUKU
         position == 1 -> Kind.ATAMADAKA
         position >= morae -> Kind.ODAKA
         else -> Kind.NAKADAKA
@@ -52,7 +53,7 @@ object Pronunciation {
         return entry.pitches.flatMap { it.values }.map { position(it) }.filter { it in 0..morae.size }.distinct().map { p ->
             // Heiban rises after the first mora and stays up; otherwise the first mora is low unless the drop comes after it.
             val high = (0..morae.size).map { i -> if (p == 0) i > 0 else if (p == 1) i == 0 else i in 1 until p }
-            Accent(p, kind(p, morae.size, entry.rules), morae, high)
+            Accent(p, kind(p, morae.size, entry.rules, entry.expression), morae, high)
         }
     }
 

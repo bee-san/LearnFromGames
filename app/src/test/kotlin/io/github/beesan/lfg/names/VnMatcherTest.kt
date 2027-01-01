@@ -89,6 +89,7 @@ class VnMatcherTest {
     @Test
     fun platforms() {
         assertEquals("swi", VnMatcher.platformFor("dev.eden.eden_emulator", false))
+        assertEquals("swi", VnMatcher.platformFor("dev.nxnative.android.peanuts", false))
         assertEquals("swi", VnMatcher.platformFor("org.citron.citron_emu", false))
         assertEquals("n3d", VnMatcher.platformFor("org.citra.citra_emu", false))
         assertEquals("psp", VnMatcher.platformFor("org.ppsspp.ppssppgold", false))

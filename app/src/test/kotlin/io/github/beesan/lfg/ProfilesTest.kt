@@ -77,9 +77,9 @@ class ProfilesTest {
     fun `changing profile keeps what every profile shares, and nothing else`() {
         val inUse = Prefs(
             setupDone = true, setupStep = "AI", keepDialogue = true, keepDialogueAsked = true,
-            openRouterKey = "key", steamKey = "steam", steamAccount = "me",
+            openRouterKey = "key", otherKey = "other", otherKeyHost = "api.openai.com", steamKey = "steam", steamAccount = "me",
             backupFolder = "folder", backupEvery = Prefs.BACKUP_DAILY, backupKeep = 3, backupPictures = false, backupLast = 5, backupLastSize = 6, gsmFile = true,
-            cocoonFolder = "c", esdeFolder = "e", retroArchFolder = "r", edenFolder = "d",
+            cocoonFolder = "c", esdeFolder = "e", retroArchFolder = "r", edenFolder = "d", peanutsFolder = "p",
             fasterReading = true, keepScreensDays = 30, wifiOnly = true, updateDictionaries = false, widgetSize = "wide",
             language = "ja", translate = Prefs.TRANSLATE_EVERY, shortcut = Prefs.SHORTCUT_SELECT, buttonSounds = false,
         )

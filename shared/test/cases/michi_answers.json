@@ -1,0 +1,18 @@
+{
+  "about": "What is said to an answer that is no yes, by its status and the \"error\" in it, and whether the same is sent again later without being asked. 0: no answer. 200: something that is not Michi's.",
+  "cases": [
+    {"status": 0, "error": "", "why": "Michi didn't answer. Check the address, and that Tailscale is connected if Michi needs it.", "again": true},
+    {"status": 200, "error": "", "why": "Something answered, but it isn't Michi. Check the address.", "again": false},
+    {"status": 301, "error": "", "why": "This address leads to another one. Enter the one Michi opens at.", "again": false},
+    {"status": 308, "error": "", "why": "This address leads to another one. Enter the one Michi opens at.", "again": false},
+    {"status": 400, "error": "“rows” is 3.", "why": "Michi refused this: “rows” is 3.", "again": false},
+    {"status": 401, "error": "This call needs a device token.", "why": "This Michi is an older one that still asks for a key. Update Michi.", "again": false},
+    {"status": 403, "error": "", "why": "Michi refused this (403). Update this app and Michi.", "again": false},
+    {"status": 404, "error": "", "why": "Michi isn't at this address, or it needs an update. Check the address.", "again": false},
+    {"status": 405, "error": "", "why": "Michi isn't at this address, or it needs an update. Check the address.", "again": false},
+    {"status": 421, "error": "", "why": "Michi goes by another name. Enter the address it opens at.", "again": false},
+    {"status": 429, "error": "", "why": "Michi refused this (429). Update this app and Michi.", "again": false},
+    {"status": 500, "error": "oops", "why": "Michi has a problem of its own (500). Its log says more.", "again": true},
+    {"status": 503, "error": "", "why": "Michi has a problem of its own (503). Its log says more.", "again": true}
+  ]
+}

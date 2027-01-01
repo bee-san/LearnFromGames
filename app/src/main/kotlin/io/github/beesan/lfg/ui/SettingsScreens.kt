@@ -51,7 +51,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.beesan.lfg.Prefs
-import io.github.beesan.lfg.core.ReadingGoals
 
 enum class Page {
     STORAGE, HELP, DIALOGUE, HOME, LINES, LINE,
@@ -88,11 +87,11 @@ internal fun Page(title: String, onBack: () -> Unit, actions: @Composable () -> 
  */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-fun Card(name: String, detail: String = "", onClick: (() -> Unit)? = null, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
+fun Card(name: String, detail: String = "", onClick: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
     val inGroup = LocalInGroup.current
     val shape = if (inGroup) RoundedCornerShape(0.dp) else RoundedCornerShape(18.dp)
     Box(
-        modifier.fillMaxWidth().then(if (onClick != null) Modifier.focusRing(shape, inside = inGroup) else Modifier)
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.focusRing(shape, inside = inGroup) else Modifier)
             .then(if (inGroup) Modifier.background(Lfg.Surface) else Modifier.clip(shape).background(Lfg.Surface).border(1.dp, Lfg.Border, shape))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .heightIn(min = 64.dp)
@@ -168,15 +167,6 @@ internal fun SettingText(
         if (problem != null) Text(problem, color = Lfg.Warn, fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
-
-/** − and + through [steps], the current value between them. Both stay enabled, so the pad never loses its place at an end. */
-@Composable
-internal fun Stepper(label: String, value: Int, steps: List<Int>, enabled: Boolean = true, onPick: (Int) -> Unit) = StepperPill(
-    label,
-    onLess = { onPick(ReadingGoals.step(steps, value, up = false)) },
-    onMore = { onPick(ReadingGoals.step(steps, value, up = true)) },
-    enabled = enabled,
-)
 
 fun shortcutLabel(prefs: Prefs) = io.github.beesan.lfg.core.Shortcut.label(prefs.shortcut)
 

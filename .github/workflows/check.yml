@@ -26,6 +26,15 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ninja-build
           cmake --version
       - uses: gradle/actions/setup-gradle@v4
+      # For this machine, not Android: the shared lookup cases run on it.
+      - name: Dictionary engine
+        env:
+          CC: gcc-14
+          CXX: g++-14
+        run: |
+          cmake -S app/src/main/cpp -B host-build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build host-build --target lfg_dict_host
+          echo "LFG_DICT_HOST=$PWD/host-build/lfg_dict_host" >> "$GITHUB_ENV"
       # Without ScreenAI's library the app still builds and reads with meikiocr; the meikiocr
       # tests skip themselves when the models are not in the Hugging Face cache.
       - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :fakegame:assembleDebug

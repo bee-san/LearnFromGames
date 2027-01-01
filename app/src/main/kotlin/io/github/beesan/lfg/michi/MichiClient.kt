@@ -94,8 +94,8 @@ class MichiClient(private val connectMs: Int = 10_000, private val readMs: Int =
 
     companion object {
         private const val MOST_READ = 512 * 1024
-        private val NO_ANSWER = MichiAnswer.Trouble("Michi didn't answer. Check the address, and that Tailscale is connected if Michi needs it.", again = true)
-        private val NOT_MICHI = MichiAnswer.Trouble("Something answered, but it isn't Michi. Check the address.", again = false)
+        internal val NO_ANSWER = MichiAnswer.Trouble("Michi didn't answer. Check the address, and that Tailscale is connected if Michi needs it.", again = true)
+        internal val NOT_MICHI = MichiAnswer.Trouble("Something answered, but it isn't Michi. Check the address.", again = false)
 
         /** What a status other than 2xx means, and what to do. Only a fault of Michi's own (5xx) can pass by itself. */
         fun refusal(code: Int, said: String = ""): MichiAnswer.Trouble = when {
@@ -105,7 +105,7 @@ class MichiClient(private val connectMs: Int = 10_000, private val readMs: Int =
             code == 404 || code == 405 -> MichiAnswer.Trouble("Michi isn't at this address, or it needs an update. Check the address.", again = false)
             code == 421 -> MichiAnswer.Trouble("Michi goes by another name. Enter the address it opens at.", again = false)
             said.isNotBlank() -> MichiAnswer.Trouble("Michi refused this: ${said.trim().take(200)}", again = false)
-            else -> MichiAnswer.Trouble("Michi refused this ($code). Update LFG and Michi.", again = false)
+            else -> MichiAnswer.Trouble("Michi refused this ($code). Update this app and Michi.", again = false)
         }
     }
 }

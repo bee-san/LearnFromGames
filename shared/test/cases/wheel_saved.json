@@ -1,0 +1,15 @@
+{
+  "about": "A saved wheel, and the tiles its first wheel then has, clockwise from the top; null when it is not a wheel. A tile an app doesn't know is left out, so the cases only have tiles both know.",
+  "cases": [
+    {"saved": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"hear\"},{\"tile\":\"card\"},{\"tile\":\"settings\"},{\"tile\":\"region\"},{\"tile\":\"copy\"}]}}}", "tiles": ["hear", "card", "settings", "region", "copy"]},
+    {"saved": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"card\",\"icon\":\"star\"},{\"tile\":\"no such tile\"},{\"tile\":\"card\"}]}}}", "tiles": ["card", "card"]},
+    {"saved": "{\"wheels\":{\"top\":{\"slices\":[{\"tile\":\"copy\"},3,{\"wheel\":\"gone\"}]}}}", "tiles": ["copy"]},
+    {"saved": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[]}}}", "tiles": []},
+    {"saved": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\"}}}", "tiles": []},
+    {"saved": "{\"v\":1,\"wheels\":{\"other\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}}}", "tiles": null},
+    {"saved": "{\"v\":1}", "tiles": null},
+    {"saved": "[]", "tiles": null},
+    {"saved": "{\"v\":1,\"wheels\":{\"top\":", "tiles": null},
+    {"saved": "", "tiles": null}
+  ]
+}

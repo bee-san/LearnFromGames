@@ -83,6 +83,8 @@ class OverlayHost(
     internal val onDeleteBox: (slot: Int) -> Unit = {},
     /** The game in front's boxes on its screen, from box 1, which is null while it is not drawn. */
     internal val gameBoxes: () -> List<Box?>,
+    /** Whether the game in front keeps both screens to itself: "Use one screen for this game". */
+    internal val gameOneScreen: () -> Boolean = { false },
     /** Which of [gameBoxes] (box 1 is 1) are read all the time beside the dialogue box. */
     internal val alwaysBoxes: () -> Set<Int> = { emptySet() },
     /** Translate or Explain pressed on the lines' screen for this saved line; the answer comes back through [onAnswer]. */
@@ -656,10 +658,16 @@ class OverlayHost(
         gameDisplay = displayId
     }
 
+    /**
+     * LFG keeps to the game's screen, as on a phone: "Use one screen for every game", or the game's own
+     * switch. Both are off by default, so a handheld with two screens uses both as it always has.
+     */
+    internal fun oneScreen(): Boolean = prefs().oneScreenEveryGame || gameOneScreen()
+
     /** The other screen of a two-screen handheld, when the lines are wanted there. */
     internal fun otherDisplay(): Int {
         if (!prefs().secondScreenPanel) return Display.INVALID_DISPLAY
-        return displays.otherScreen(gameDisplay)
+        return displays.otherScreen(gameDisplay, oneScreen())
     }
 
     /** The entry is a popup over the game: always on one screen, and on two unless Settings puts it with the lines. */

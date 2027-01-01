@@ -1,0 +1,32 @@
+{
+  "about": "Which slice of a wheel of `count` slices a push to (x, y) points at, y growing downwards. Slices are counted clockwise from the one at the top, 0. -1 is none: nearer the middle than `dead`, or a wheel with no slices. A stick is pushed up to 1; a pointer moves by any distance.",
+  "cases": [
+    {"x": 0, "y": -1, "count": 5, "dead": 0.75, "slice": 0},
+    {"x": 0.95, "y": -0.31, "count": 5, "dead": 0.75, "slice": 1},
+    {"x": 0.59, "y": 0.81, "count": 5, "dead": 0.75, "slice": 2},
+    {"x": -0.59, "y": 0.81, "count": 5, "dead": 0.75, "slice": 3},
+    {"x": -0.95, "y": -0.31, "count": 5, "dead": 0.75, "slice": 4},
+    {"x": 0.5736, "y": -0.8192, "count": 5, "dead": 0.75, "slice": 0},
+    {"x": 0.6018, "y": -0.7986, "count": 5, "dead": 0.75, "slice": 1},
+    {"x": -0.5736, "y": -0.8192, "count": 5, "dead": 0.75, "slice": 0},
+    {"x": -0.6018, "y": -0.7986, "count": 5, "dead": 0.75, "slice": 4},
+    {"x": 1, "y": 0, "count": 4, "dead": 0.75, "slice": 1},
+    {"x": 0, "y": 1, "count": 4, "dead": 0.75, "slice": 2},
+    {"x": -1, "y": 0, "count": 4, "dead": 0.75, "slice": 3},
+    {"x": 0.34, "y": -0.94, "count": 8, "dead": 0.75, "slice": 0},
+    {"x": 0.42, "y": -0.9, "count": 8, "dead": 0.75, "slice": 1},
+    {"x": -0.42, "y": -0.9, "count": 8, "dead": 0.75, "slice": 7},
+    {"x": 0.2, "y": 0.9, "count": 1, "dead": 0.75, "slice": 0},
+    {"x": 0, "y": -1, "count": 2, "dead": 0.75, "slice": 0},
+    {"x": 0, "y": 1, "count": 2, "dead": 0.75, "slice": 1},
+    {"x": 0.1, "y": -0.2, "count": 5, "dead": 0.75, "slice": -1},
+    {"x": 0, "y": -0.6, "count": 6, "dead": 0.75, "slice": -1},
+    {"x": 0, "y": -0.6, "count": 6, "dead": 0.5, "slice": 0},
+    {"x": 0, "y": 0, "count": 5, "dead": 0.75, "slice": -1},
+    {"x": 0, "y": -1, "count": 0, "dead": 0.75, "slice": -1},
+    {"x": 1, "y": 0, "count": 0, "dead": 0, "slice": -1},
+    {"x": 40, "y": -30, "count": 5, "dead": 51.4, "slice": -1},
+    {"x": 60, "y": -20, "count": 5, "dead": 51.4, "slice": 1},
+    {"x": -400, "y": 700, "count": 5, "dead": 51.4, "slice": 3}
+  ]
+}

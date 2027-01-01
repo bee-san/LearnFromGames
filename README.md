@@ -43,6 +43,8 @@ Japanese first, and twenty-five more languages: Chinese, Korean, Spanish, French
 
 One screen? The entry pops up over the game instead, and [the wheel](#wheel) does the rest.
 
+A game that uses both screens itself keeps them. Settings › Games and apps: "Use one screen for this game"; or "Use one screen for every game" in Controls. Then LFG stays on the game's screen: the entry shows over the game, and nothing of LFG's goes to the other screen.
+
 <a id="wheel"></a>
 
 ## 3. One screen　一画面
@@ -63,9 +65,9 @@ LFG looks at the screen the way you do. Nothing hooks into the game.
 
 | Knows the game in | Stays on your device |
 | --- | --- |
-| Cocoon, ES-DE, RetroArch, Eden, Steam | Reading, lookups, your lines |
+| Cocoon, ES-DE, RetroArch, Eden, Peanuts Native, Steam | Reading, lookups, your lines |
 
-Draw a box round a game's dialogue and only that is read. Lines leave the device only for AI translation, explanations and recaps, once you add an OpenRouter key, and for your own [Michi](#sending-your-reading-to-michi), if you turn on sending their text; without a key, Translate runs on the device. Your stats leave it only if you turn on Michi.
+Draw a box round a game's dialogue and only that is read. Lines leave the device only for AI translation, explanations and recaps, once you add a key for OpenRouter or another service, and for your own [Michi](#sending-your-reading-to-michi), if you turn on sending their text; without a key, Translate runs on the device. Your stats leave it only if you turn on Michi.
 
 ## 5. Controls　操作方法
 
@@ -183,18 +185,18 @@ Area by area. All of it works on the Android 13 emulator; what has also run on t
 | Over the game's text | Tap a word to look it up. Furigana over kanji, and known words marked by their Anki card (mature or learning) or by your own list, pasted in or added to with an entry's Known button, each on or off from the wheel. A line's only new word has a thicker line under it. "Check all AnkiDroid decks" looks in every deck and note type. |
 | Lookup | Popup beside the word, or on the other screen of a two-screen handheld; its transparency set in Controls. Whole words or single characters. Kana and kanji only, if wanted. Search: a word looked up by typing it. A link in a definition opens the word it points at, and Back returns. |
 | The wheel | Hold the shortcut. Its tiles: AI, Translate, Explain, Recap, What next?, Ask, Nuance, Culture, Grammar, Readings, Simpler, Other ways, Speaker, your own saved prompts, Boxes, Read once, Read screen, Read box, Lookup, Furigana, Known words, Pick a line, Card, Update card image, Hear, Read aloud, Copy, Lines, Stats, Names, Route guide, Search, Other screen, Pause reading, Hide LFG, Settings, Profile. Sub-wheels of your own; one wheel for all games or one each; export and import. Tunable: hold time, stick reach, D-pad pointing or stepping, a tick you hear and feel, size, labels, how much the game dims. |
-| AI | Translate with no key and no internet (ML Kit, marked as Google's), or with an OpenRouter key; every line as it is read, if wanted, leaving out lines that ML Kit's Language ID finds are in another language. A line that comes back in the same game takes the translation it had. Explain, then up to twelve questions a line, three offered after each answer, kept with the line. The wheel's questions about the line. Ask about the game, answered with a web search, with the screen sent if you like. Recap: the scene, the story so far in arcs, and what next. Answers show as they are written. Prompts carry the lines before, the characters named in them and, for Japanese and Chinese, each word's dictionary reading. Default model DeepSeek Flash; any OpenRouter model can be set, and the key tested. |
+| AI | Translate with no key and no internet (ML Kit, marked as Google's), or with OpenRouter or another service of your own (its address, a key if it needs one, and a model); every line as it is read, if wanted, leaving out lines that ML Kit's Language ID finds are in another language. A line that comes back in the same game takes the translation it had. Explain, then up to twelve questions a line, three offered after each answer, kept with the line. The wheel's questions about the line. Ask about the game, answered with a web search on OpenRouter, with the screen sent if you like. Recap: the scene, the story so far in arcs, and what next. Answers show as they are written. Prompts carry the lines before, the characters named in them and, for Japanese and Chinese, each word's dictionary reading. Default model DeepSeek Flash; any OpenRouter model can be set, and the key tested. Another service takes the plain request, with no web search; its models can be listed and picked, and the key is kept for its address only. |
 | Cards | Kiku, Lapis and Senren note types and their deck found by themselves; any note type, deck and field mapping chosen by hand; LFG's own note type otherwise. Sentence with the word marked, definition, the picture cut to the game without black bars (AVIF), word audio, sentence audio, SentenceTranslation, and the explanation with its questions in MiscInfo. A card of a whole line from the wheel, and "Update card image" for the last one. A word already in Anki can have its card given the line it was met in again: sentence, picture, sound and translation change, the word's own fields stay. Cards made while AnkiDroid cannot be reached wait and go later, and LFG says when they have gone, or which ones AnkiDroid refused, to try again or discard. |
 | Character names | A visual novel found on VNDB by its Steam ID or title (or linked by hand), confirmed over the game, then a dictionary of its cast built on the device: names with about 270 honorifics, portraits, descriptions with spoilers hidden unless asked. Names, on the wheel, lists the game's characters. |
 | Route guide | For visual novels [VN-Guide](https://kanjieater.github.io/VN-Guide/) has a guide for, found by the game's visual novel on VNDB: open the wheel, pick Route guide, then your route (a character's route shows their face). At each menu the answer to pick is outlined on the game, and a small note says when to save. It moves on by itself. Draw a Choice box, from the same wheel, where the answers show, so only that is looked at. After GameSentenceMiner's VN guide. |
-| Games | The game inside Cocoon, ES-DE, RetroArch, Eden and Steam (by your Steam profile and Web API key) named by itself; any game or app renamed. Steam games have their store header as a cover. A game can switch to a profile of its own as it starts. |
+| Games | The game inside Cocoon, ES-DE, RetroArch, Eden, Peanuts Native and Steam (by your Steam profile and Web API key) named by itself; any game or app renamed. Steam games have their store header as a cover. A game can switch to a profile of its own as it starts. A game that uses both screens itself can keep them: "Use one screen for this game" on its row. |
 | Profiles | A language and settings for each, switched from a quick settings tile, the wheel or by game. Keys, backups and game folders shared. |
 | Backup and export | Lines, stats, recaps, waiting cards and settings in one file, with or without screenshots; automatic daily or weekly into a folder of your choice, keeping the last few. Lines as a spreadsheet, and a file GameSentenceMiner can import kept up to date. Keys never go in a backup. |
 | Updates | LFG fetches its new releases by itself and installs them after a tap. It goes straight to the newest, however many came out in between: Install checks once more, and gets a newer one first. With no internet, the one already downloaded goes in. Dictionaries with a known next release (Jitendex, JMdict, JMnedict, Jiten) updated daily, keeping their place. Downloads can wait for Wi-Fi. |
-| Look and sound | Light, dark or the system's; twelve colour schemes, from pink to Solarized. Six looks for dictionary entries, from compact to large. Buttons that click; a wheel and lookup you hear; a volume for both, quieter in headphones, never on a card's audio. |
+| Look and sound | Light, dark or the system's; thirteen colour schemes, from Blood red to Solarized. Six looks for dictionary entries, from compact to large. Buttons that click; a wheel and lookup you hear; a volume for both, quieter in headphones, never on a card's audio. |
 | Help | Settings › search finds any setting by name or what you would call it. A diagnostics report to copy or share. Dialogue screenshots saved and sent, to train a better reader. Full screenshots kept for as long as you choose, and cleaned up on request. |
 
-Not yet run on the emulator or the Thor, only checked by unit tests: links in a definition, and giving a card another line.
+Not yet run on the emulator or the Thor, only checked by unit tests: links in a definition, and giving a card another line. Android may refuse Peanuts Native's folder; its games are named when started from ES-DE, which is checked against ES-DE's log and not yet with a game in Peanuts Native.
 
 ### Against real apps
 
@@ -519,7 +521,7 @@ What LFG asks for, and why:
 - **Microphone** (`RECORD_AUDIO`): Android needs it to record the game's sound for sentence audio. Only used once sentence audio is on; it never hears the microphone.
 - **Install apps** (`REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`): to install LFG's own updates from its GitHub releases, only when you tap to.
 
-Lines leave the device only for AI translation, explanations, recaps and questions, and only once you add an OpenRouter key. Without one, Translate runs on the device. When and how much you read, and the titles, leave it only once you turn on [Michi](#sending-your-reading-to-michi), and the text of lines goes there only once you turn that on as well.
+Lines leave the device only for AI translation, explanations, recaps and questions, and only once you set one up: OpenRouter with a key, or another service with its address and a model. Without one, Translate runs on the device. When and how much you read, and the titles, leave it only once you turn on [Michi](#sending-your-reading-to-michi), and the text of lines goes there only once you turn that on as well.
 
 ## Build
 
@@ -575,7 +577,7 @@ cmake -S app/src/main/cpp -B host-build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build host-build
 ./host-build/lfg_dict_host import JMdict_english.zip dicts
 ./host-build/lfg_dict_host lookup "dicts/JMdict [2026-11-17]" 見たんだ
-gunzip -c app/src/test/resources/screens/dialogue.argb.gz > dialogue.argb
+gunzip -c shared/test/screens/dialogue.argb.gz > dialogue.argb
 ./host-build/lfg_vocr_host app/src/main/assets/vocr/VOCR6.2_N_w8g2.vocr app/src/main/assets/vocr/textspot8_t64n8c16_w8.vtsp dialogue.argb
 ```
 
@@ -609,7 +611,7 @@ tools/score_ocr.py corpus --show
 `fakegame` is a dialogue box whose text types itself out and advances on a tap
 or a button, with a tone as its "voice". Started with `--ez music true` it
 plays music throughout instead, and speaks `voice.s16le` (16 kHz, 16-bit, mono;
-the tests' own is `app/src/test/resources/sound/voice.s16le`) from its external
+the tests' own is `shared/test/vad/voice.s16le`) from its external
 files folder on two lines in three, which is how voice trimming is checked.
 `tools/virtual_pad.py` plays a gamepad on the emulator. Do not use `uiautomator dump` while testing: it suspends
 accessibility services while it runs.
@@ -628,14 +630,15 @@ accessibility services while it runs.
   - `overlay` — tap strips, mark, popup, panel, controller input
   - `ui` — set-up, lines, settings, stats
   - `widget` — the home screen widgets
-  - `ask` — translation and recaps through OpenRouter
+  - `ask` — translation and recaps through OpenRouter or another service
   - `backup` — backup and restore, by hand and on a schedule
   - `michi` — sending the reading history to a Michi
   - `games` — naming the game inside an emulator, and covers
   - `Diagnostics.kt` — the report in Settings › Help and diagnostics
 - `fakegame` — the stand-in game
-- `third_party/hoshidicts`, `third_party/libwebp` — submodules; `third_party/vocr` — VOCR's runtime, copied
-- `tools` — `build_screenai.sh`, `make_test_screens.py`, `make_ocr_corpus.py`, `score_ocr.py`, `ocr_bench.py`, `bench.sh`, `check.sh`, `export_silero.py`, `virtual_pad.py`
+- `third_party/hoshidicts`, `third_party/libwebp` — submodules
+- `shared` — test cases, test screens, VOCR's runtime, the voice detector's weights and ScreenAI's patches: what a second app uses too (`shared/README.md`)
+- `tools` — `build_screenai.sh`, `make_test_screens.py`, `make_ocr_corpus.py`, `score_ocr.py`, `ocr_bench.py`, `bench.sh`, `check.sh`, `virtual_pad.py`
 
 ## Licences
 
@@ -654,9 +657,10 @@ The app is GPL-3.0-or-later, as hoshidicts is.
   under the [ML Kit terms](https://developers.google.com/ml-kit/terms), which ask that its translations be
   shown as Google's. The text it translates stays on the device; ML Kit itself sends Google figures on how
   it is used. A GPL app that links it is a question for whoever distributes the app.
-- Silero VAD is MIT. Its model's weights ship in `app/src/main/assets/vad`, run by the app's own port of it.
+- FireRedVAD (FireRedTeam) is Apache-2.0. Its model's weights ship from `shared/assets/vad`, run by the app's own port of it.
+- What is in `shared` is listed there with its licence.
 - Button sounds: the "HI-75 soft" recordings of Josh Comeau's [button-sounds](https://buttons.joshwcomeau.com/),
-  cut into `app/src/main/res/raw/click_*.ogg`, are MIT:
+  cut into `shared/sounds/res/raw/click_*.wav`, are MIT:
 
   > MIT License
   >
@@ -668,7 +672,7 @@ The app is GPL-3.0-or-later, as hoshidicts is.
   >
   > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-- The wheel's and lookup's sounds (`app/src/main/res/raw/sound_*.ogg`) were made for LFG from the Hi75
+- The wheel's and lookup's sounds (`shared/sounds/res/raw/sound_*.wav`) were made for LFG from the Hi75
   recordings above and from marimba notes and a swish that [Earshot](https://github.com/Leonxlnx/earshot)
   (MIT) renders in code. `tools/sounds` says how each is made.
 

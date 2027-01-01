@@ -93,18 +93,23 @@ object SettingsIndex {
             setting("Send reading to Michi", "Times, characters, cards and game titles", "tracker automatic auto sync upload share privacy")
             setting("Send the text of lines", "What you read on screen goes to your Michi, which counts the words in it", "michi words vocabulary count new upload share privacy")
             setting("Address", "Where Michi opens in a browser", "url link server host https tailscale")
-            setting("Test connection", "Asks Michi what it has from LFG", "michi check try")
+            setting("Test connection", "Asks Michi what it has from this app", "michi check try")
             setting("Send now", "Sends what is new, without waiting", "michi sync upload")
             setting("Send everything again", "For a Michi that lost its data", "michi sync upload resend repair")
         },
-        page(Page.TRANSLATION, "Translation", "Translate and explain lines with your OpenRouter key", "ai llm translate") {
+        page(Page.TRANSLATION, "Translation", "Translate and explain lines with OpenRouter or another service", "ai llm translate") {
             setting("Translate", "When asked, or every line as it's read", "ai automatic auto explain")
+            setting("Service", "OpenRouter, or another service like OpenAI, Groq or one on your PC", "ai llm openai deepseek groq ollama lm studio local server api")
             setting("OpenRouter key", "Kept on this device, and never in a backup", "api key ai openrouter token password")
-            setting("Ask", "Questions about a game go to OpenRouter, which searches the web", "ai question chat web search")
-            setting("Model", "Translates and explains lines, writes recaps and answers questions", "ai llm gpt claude gemini")
+            setting("Address", "Another service's address, as its guide gives it", "ai llm url host server endpoint local ollama")
+            setting("Key", "Another service's key, if it needs one", "api key ai token password openai groq")
+            setting("Ask", "Questions about a game go to the service; OpenRouter searches the web for them", "ai question chat web search")
+            setting("Model", "Translates and explains lines, writes recaps and answers questions", "ai llm gpt claude gemini llama")
             setting("Into", "The language translations, explanations, recaps and answers are in", "english target")
             setting("Lines before", "Sent with the line, so the answer knows who's speaking", "context history ai")
+            setting("List models", "Asks another service which models it has", "ai list pick choose models ollama llama")
             setting("Test key", "Checks that your OpenRouter key works", "api ai check try test the key")
+            setting("Test", "Checks that the service answers", "api ai check try test the address service")
         },
         page(Page.DICTIONARIES, "Dictionaries", "Add, order and remove dictionaries", "dictionary yomitan yomichan jmdict jitendex") {
             setting("Add dictionary…", "Add a dictionary from a file on this device", "import install zip")
@@ -139,6 +144,7 @@ object SettingsIndex {
             setting("Japanese characters only", "The cursor and a tap land only on kana and kanji", "skip digits numbers latin letters english")
             setting("Lines on the other screen", "On a two-screen handheld, the other screen lists the game's lines", "dual second display two screens")
             setting("LFG on the second screen", "On a two-screen handheld, LFG's own pages open on the second screen", "dual display two screens")
+            setting("Use one screen for every game", "Games keep both screens · LFG's entry shows over the game", "single screen dual second display two screens ds 3ds emulator")
             setting("Dictionary entry", "A popup beside the word over the game, or on the other screen", "definition where place dual two screens")
             setting("Popup transparency", "How much of the game shows through the popup", "see-through transparent opacity")
         },
@@ -172,15 +178,17 @@ object SettingsIndex {
             setting("Rename", "Give a game or an app another name", "title name rename game")
             setting("Read this app", "Automatic, on demand, always or never", "stop ignore off disable block")
             setting("Profile", "The profile LFG switches to when a game is played", "per game automatic switch language")
+            setting("Use one screen for this game", "The game keeps both screens · LFG's entry shows over the game", "single screen dual second display two screens ds 3ds emulator")
             setting("Boxes", "Draw the dialogue box so only what's inside is read", "dialogue box draw region area text ocr always read continuous second subtitles")
             setting("Character names", "Link a game to its visual novel on VNDB", "vn cast search")
             setting("Route guide", "Follow a visual novel's route: the answer to pick, outlined at each menu, from VN-Guide", "walkthrough choices vn-guide ending save choice box")
         },
-        page(Page.GAME_NAMES, "Game names", "Which game is open in an emulator: Cocoon, ES-DE, RetroArch, Eden and Steam", "emulator launcher front-end frontend") {
+        page(Page.GAME_NAMES, "Game names", "Which game is open in an emulator: Cocoon, ES-DE, RetroArch, Eden, Peanuts Native and Steam", "emulator launcher front-end frontend") {
             setting("Cocoon", "The folder with Cocoon's files", "emulator launcher")
-            setting("ES-DE", "The ES-DE folder", "esde emulationstation emulator launcher")
+            setting("ES-DE", "The ES-DE folder; also names Peanuts Native games started there", "esde emulationstation emulator launcher peanuts native switch")
             setting("RetroArch", "The RetroArch folder, for games started from RetroArch itself", "emulator libretro")
             setting("Eden", "For Switch games started from Eden itself", "emulator yuzu")
+            setting("Peanuts Native", "For Switch games in Peanuts Native, or started from ES-DE", "emulator native switch android data folder refuse denied")
             setting("Steam profile", "Your SteamID64, profile link, or custom profile name", "account droiddeck gamenative winlator pc")
             setting("Web API key", "From steamcommunity.com/dev/apikey. Kept on this device, and never in a backup.", "steam password droiddeck gamenative winlator")
             setting("Test Steam", "Checks what Steam says you're playing now", "ask steam test check try")
@@ -271,12 +279,12 @@ object SettingsIndex {
 
 /** Where a setting is searched for: one line, with a button that empties it once something is typed. */
 @Composable
-fun SettingsSearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String = "Search settings") {
+fun SettingsSearchField(query: String, onQuery: (String) -> Unit, placeholder: String = "Search settings") {
     val shape = RoundedCornerShape(14.dp)
     val keyboard = LocalSoftwareKeyboardController.current
     val input = LocalInputModeManager.current
     val field = remember { FocusRequester() }
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BasicTextField(
             value = query,
             onValueChange = onQuery,

@@ -26,13 +26,6 @@ class PronunciationTest {
         Entry(expression = expression, reading = reading, rules = rules, pitches = listOf(Pitch("NHK", positions.map { PitchValue(it) })))
 
     @Test
-    fun smallKanaJoinTheMoraBeforeThem() {
-        assertEquals(listOf("きょ", "う"), Pronunciation.morae("きょう"))
-        assertEquals(listOf("シャ", "ツ"), Pronunciation.morae("シャツ"))
-        assertEquals(listOf("が", "っ", "こ", "う"), Pronunciation.morae("がっこう"))
-    }
-
-    @Test
     fun eachAccentGetsYomitansCategory() {
         assertEquals(Kind.HEIBAN, Pronunciation.accents(entry("桜", "さくら", 0)).single().kind)
         assertEquals(Kind.ATAMADAKA, Pronunciation.accents(entry("箸", "はし", 1)).single().kind)
@@ -145,7 +138,8 @@ class PronunciationTest {
         assertEquals("1234", fields[6])
         assertTrue(NoteTypes.hasWordAudioField(Family.LAPIS, lapis))
         assertTrue(NoteTypes.hasWordAudioField(Family.SENREN, listOf("word", "wordAudio")))
-        assertFalse(NoteTypes.hasWordAudioField(Family.OWN, NoteTypes.OWN_FIELDS))
+        assertTrue(NoteTypes.hasWordAudioField(Family.OWN, listOf("Expression", "ExpressionAudio")))
+        assertFalse(NoteTypes.hasWordAudioField(Family.OWN, listOf("Expression", "SentenceAudio")))
         assertEquals("<ol><li>0</li><li>2</li></ol>", NoteTypes.fill(Family.LAPIS, lapis, content.copy(pitchPositions = listOf(0, 2)))[5])
     }
 

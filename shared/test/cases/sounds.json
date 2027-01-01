@@ -1,0 +1,31 @@
+{
+  "about": "How loud each of the apps' own sounds plays, of 1. `percent` is the volume chosen in the settings: 50 is quiet, 100 normal, 180 loud. In headphones it is half. `quieter` is a step from word to word in a lookup, which comes many times in a row.",
+  "cases": [
+    {"sound": "button", "percent": 100, "headphones": false, "quieter": false, "volume": 0.315},
+    {"sound": "move", "percent": 100, "headphones": false, "quieter": false, "volume": 0.495},
+    {"sound": "pick", "percent": 100, "headphones": false, "quieter": false, "volume": 0.72},
+    {"sound": "into", "percent": 100, "headphones": false, "quieter": false, "volume": 0.54},
+    {"sound": "back", "percent": 100, "headphones": false, "quieter": false, "volume": 0.54},
+    {"sound": "open", "percent": 100, "headphones": false, "quieter": false, "volume": 0.54},
+    {"sound": "away", "percent": 100, "headphones": false, "quieter": false, "volume": 0.45},
+    {"sound": "no", "percent": 100, "headphones": false, "quieter": false, "volume": 0.63},
+    {"sound": "button", "percent": 50, "headphones": false, "quieter": false, "volume": 0.1575},
+    {"sound": "button", "percent": 180, "headphones": false, "quieter": false, "volume": 0.567},
+    {"sound": "button", "percent": 50, "headphones": true, "quieter": false, "volume": 0.07875},
+    {"sound": "button", "percent": 100, "headphones": true, "quieter": false, "volume": 0.1575},
+    {"sound": "button", "percent": 180, "headphones": true, "quieter": false, "volume": 0.2835},
+    {"sound": "pick", "percent": 50, "headphones": false, "quieter": false, "volume": 0.36},
+    {"sound": "pick", "percent": 180, "headphones": false, "quieter": false, "volume": 1},
+    {"sound": "pick", "percent": 50, "headphones": true, "quieter": false, "volume": 0.18},
+    {"sound": "pick", "percent": 100, "headphones": true, "quieter": false, "volume": 0.36},
+    {"sound": "pick", "percent": 180, "headphones": true, "quieter": false, "volume": 0.648},
+    {"sound": "move", "percent": 50, "headphones": false, "quieter": true, "volume": 0.1485},
+    {"sound": "move", "percent": 50, "headphones": true, "quieter": true, "volume": 0.07425},
+    {"sound": "move", "percent": 100, "headphones": false, "quieter": true, "volume": 0.297},
+    {"sound": "move", "percent": 100, "headphones": true, "quieter": true, "volume": 0.1485},
+    {"sound": "move", "percent": 180, "headphones": false, "quieter": true, "volume": 0.5346},
+    {"sound": "move", "percent": 180, "headphones": true, "quieter": true, "volume": 0.2673},
+    {"sound": "no", "percent": 180, "headphones": false, "quieter": false, "volume": 1},
+    {"sound": "no", "percent": 180, "headphones": true, "quieter": false, "volume": 0.567}
+  ]
+}

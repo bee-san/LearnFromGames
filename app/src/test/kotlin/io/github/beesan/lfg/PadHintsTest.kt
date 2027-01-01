@@ -55,7 +55,8 @@ class PadHintsTest {
 
     @Test
     fun aSchemeThatComesOneWayIsThatWayInEitherTheme() {
-        // Miku and Solarized have both.
+        // Blood, Miku and Solarized have both.
+        assertNull(Palette.fixed(Palette.BLOOD))
         assertNull(Palette.fixed(Palette.MIKU))
         assertNull(Palette.fixed(Palette.SOLARIZED))
         assertTrue(Palette.of(Palette.MIKU, Palette.THEME_DARK, systemDark = false).dark)
@@ -73,35 +74,28 @@ class PadHintsTest {
         assertEquals(Palette.of(Palette.PINK, Palette.THEME_DARK, systemDark = true), Palette.of("gone", Palette.THEME_DARK, systemDark = true))
     }
 
-    private fun contrast(a: Int, b: Int): Double = Palette.contrast(a, b)
-
     @Test
-    fun whatWentWrongCanBeReadInEveryScheme() {
-        for ((scheme, _) in Palette.SCHEMES) for (dark in listOf(true, false)) {
-            val p = Palette.of(scheme, Palette.THEME_SYSTEM, dark)
-            assertTrue("$scheme $dark", contrast(p.warn, p.surface) >= 4.5)
-        }
-    }
-
-    @Test
-    fun theNewSchemesCanBeRead() {
-        val schemes = listOf(Palette.MIKU, Palette.BUNKO, Palette.PHANTOM, Palette.SHEIKAH, Palette.ISLAND, Palette.SOLARIZED, Palette.KON)
-        val palettes = schemes.flatMap { listOf(Palette.of(it, Palette.THEME_DARK, systemDark = true), Palette.of(it, Palette.THEME_LIGHT, systemDark = false)) }.distinct()
-        assertEquals(9, palettes.size)
-        for (p in palettes) {
-            val name = "bg %06x".format(p.bg and 0xFFFFFF)
-            for (ground in listOf(p.bg, p.surface)) {
-                assertTrue("$name text", contrast(p.text, ground) >= 4.5)
-                assertTrue("$name dim", contrast(p.dim, ground) >= 4.5)
-                assertTrue("$name accent", contrast(p.accent, ground) >= 4.5)
+    fun everySchemeCanBeRead() {
+        val palettes = Palette.SCHEMES.flatMap { (scheme, _) -> listOf(true, false).map { scheme to Palette.of(scheme, Palette.THEME_SYSTEM, it) } }.distinct()
+        assertEquals(21, palettes.size)
+        for ((scheme, p) in palettes) {
+            fun holds(what: String, colour: Int, least: Double, vararg grounds: Int) = grounds.forEach { ground ->
+                val got = Palette.contrast(colour, ground)
+                assertTrue("$scheme ${if (p.dark) "dark" else "light"}, $what: %.2f on %06x".format(got, ground and 0xFFFFFF), got >= least)
             }
-            // The card button's and a dictionary's name: the accent on its soft ground.
-            assertTrue("$name accent on soft", contrast(p.accent, p.soft) >= 4.5)
-            assertTrue("$name button", contrast(p.onFill, p.fill) >= 4.5)
-            assertTrue("$name frequency", contrast(p.freqNameText, p.freqName) >= 4.5)
-            assertTrue("$name chip", contrast(p.text, p.chip) >= 4.5)
-            // The mark on a button: the ground's colour on the text's.
-            assertTrue("$name key", contrast(p.bg, p.text) >= 4.5)
+            val grounds = intArrayOf(p.bg, p.surface, p.sunken)
+            holds("text", p.text, Palette.WORDS, *grounds, p.soft, p.chip)
+            holds("dim", p.dim, Palette.WORDS, *grounds, p.soft, p.chip)
+            // The card button and a dictionary's name are the accent on its soft ground.
+            holds("accent", p.accent, Palette.WORDS, *grounds, p.soft)
+            holds("ok", p.ok, Palette.WORDS, *grounds, p.okSoft)
+            holds("warn", p.warn, Palette.WORDS, *grounds)
+            holds("error", p.error, Palette.WORDS, *grounds)
+            holds("button", p.onFill, Palette.WORDS, p.fill)
+            holds("frequency", p.freqNameText, Palette.WORDS, p.freqName)
+            // What a control is seen by: an outline, or a filled one's edge.
+            holds("outline", p.borderStrong, Palette.CONTROL, *grounds)
+            holds("edge", p.edge, Palette.CONTROL, *grounds)
         }
     }
 }

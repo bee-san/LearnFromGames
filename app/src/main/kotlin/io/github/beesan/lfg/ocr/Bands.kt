@@ -9,7 +9,7 @@ import io.github.beesan.lfg.core.TextLine
  * said where the text is and how big it is. So the reader is given the parts of the picture around the probe's
  * boxes and nothing else, each band under the last with a strip of black between, and told how tall the
  * smallest text is ([textHeight]): it then looks for text at the scale that keeps that just tall enough to find
- * (tools/screenai/0006), whatever the size of the picture it is given, so a narrower picture is less work. What it
+ * (shared/screenai-patches/0006), whatever the size of the picture it is given, so a narrower picture is less work. What it
  * reads is then moved back to where it was on the picture.
  *
  * On 994 Vita and PSP screens with known text, as much of it was read right from the bands as from the whole
@@ -49,11 +49,11 @@ class Bands private constructor(
             for (r in 0 until tall) {
                 val at = (y + r) * w
                 System.arraycopy(frame.argb, (band.first + r) * width + left, out, at, wide)
-                if (wide < w) java.util.Arrays.fill(out, at + wide, at + w, BLACK)
+                if (wide < w) java.util.Arrays.fill(out, at + wide, at + w, Frame.BLACK)
             }
             y += tall
             if (i < rows.lastIndex) {
-                java.util.Arrays.fill(out, y * w, (y + SEAM) * w, BLACK)
+                java.util.Arrays.fill(out, y * w, (y + SEAM) * w, Frame.BLACK)
                 y += SEAM
             }
         }
@@ -90,8 +90,6 @@ class Bands private constructor(
 
         /** A box this thin is no text anyone could read, and says nothing of the text's size. */
         const val LEAST_TEXT = 8
-
-        private const val BLACK = 0xFF000000.toInt()
 
         /**
          * How tall the smallest text among [found] is: the narrow side of its row. 0 when none is large enough to

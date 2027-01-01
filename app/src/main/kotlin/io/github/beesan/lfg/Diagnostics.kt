@@ -68,7 +68,7 @@ object Diagnostics {
         line("AnkiDroid", if (runCatching { app.packageManager.getPackageInfo("com.ichi2.anki", 0) }.isSuccess) "installed" else "not installed")
         line(
             "Settings",
-            "shortcut ${prefs.shortcut}, second screen ${prefs.secondScreenPanel}, sentence audio ${prefs.sentenceAudio}, " +
+            "shortcut ${prefs.shortcut}, second screen ${prefs.secondScreenPanel}, one screen for every game ${prefs.oneScreenEveryGame}, sentence audio ${prefs.sentenceAudio}, " +
                 "animated pictures ${prefs.animatedPicture}, screens kept ${if (prefs.keepScreensDays == 0) "always" else "${prefs.keepScreensDays} days"}, " +
                 "translation ${if (prefs.aiReady) "on" else "off"}",
         )

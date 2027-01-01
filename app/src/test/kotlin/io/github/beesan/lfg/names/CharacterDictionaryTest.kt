@@ -96,14 +96,6 @@ class CharacterDictionaryTest {
     }
 
     @Test
-    fun aliasesNeedJapanese() {
-        val t = terms(noHonorifics, haruka.copy(aliases = listOf("Haru", "", "はるちゃん", "ハル")))
-        assertFalse("Haru" in t)
-        assertTrue("はるちゃん" in t)
-        assertTrue("ハル" in t)
-    }
-
-    @Test
     fun honorificsFollowEveryForm() {
         val e = entries(all, haruka)
         val t = e.map { it.term }

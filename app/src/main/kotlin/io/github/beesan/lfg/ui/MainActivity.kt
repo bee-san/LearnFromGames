@@ -2,7 +2,6 @@
 package io.github.beesan.lfg.ui
 
 import io.github.beesan.lfg.lookup.Move
-import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.core.view.WindowCompat
@@ -92,6 +91,7 @@ class MainActivity : ComponentActivity() {
             val explanation by model.explanation.collectAsStateWithLifecycle()
             val explained by model.explained.collectAsStateWithLifecycle()
             val keyTest by model.keyTest.collectAsStateWithLifecycle()
+            val aiModels by model.aiModels.collectAsStateWithLifecycle()
             val recap by model.recap.collectAsStateWithLifecycle()
             val asking by model.asking.collectAsStateWithLifecycle()
             val backupMessage by model.backupMessage.collectAsStateWithLifecycle()
@@ -157,7 +157,7 @@ class MainActivity : ComponentActivity() {
             val palette = Palette.of(prefs.colours, prefs.theme, isSystemInDarkTheme())
             if (Lfg.palette != palette) Lfg.palette = palette
             SideEffect {
-                window.setBackgroundDrawable(ColorDrawable(palette.bg))
+                window.paintScheme(palette)
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = !palette.dark
                     isAppearanceLightNavigationBars = !palette.dark
@@ -414,8 +414,7 @@ class MainActivity : ComponentActivity() {
                         page == Page.ASK -> AskScreen(
                             state = asking,
                             games = games,
-                            on = prefs.ask,
-                            hasKey = prefs.openRouterKey.isNotBlank(),
+                            prefs = prefs,
                             onGame = model::askGame,
                             onAsk = model::ask,
                             onTurnOn = { model.updatePrefs { it.copy(ask = true) } },
@@ -426,7 +425,7 @@ class MainActivity : ComponentActivity() {
                         page == Page.RECAP -> RecapScreen(
                             state = recap,
                             games = games,
-                            hasKey = prefs.openRouterKey.isNotBlank(),
+                            prefs = prefs,
                             onWrite = model::writeRecap,
                             onAsk = model::askRecap,
                             onClearTalk = model::clearRecapTalk,
@@ -575,7 +574,7 @@ class MainActivity : ComponentActivity() {
                             onChooseFolder = { pickFolder.launch(null) },
                             onBack = ::back,
                         )
-                        page == Page.TRANSLATION -> TranslationScreen(prefs, model::updateTranslation, keyTest, model::testKey, ::back)
+                        page == Page.TRANSLATION -> TranslationScreen(prefs, model::updateTranslation, keyTest, aiModels, model::testKey, model::listAiModels, ::back)
                         page == Page.MICHI -> MichiScreen(model.app.michi, ::back)
                         page == Page.CONTROLS -> {
                             val hasSecondScreen = getSystemService(android.hardware.display.DisplayManager::class.java)
@@ -722,6 +721,8 @@ class MainActivity : ComponentActivity() {
                             val recentGames by model.recentGames.collectAsStateWithLifecycle()
                             GamesScreen(
                                 recentGames, packageName, { model.updateGame(it) }, ::back,
+                                hasSecondScreen = getSystemService(android.hardware.display.DisplayManager::class.java)
+                                    .otherScreen(android.view.Display.DEFAULT_DISPLAY) != android.view.Display.INVALID_DISPLAY,
                                 boxes = dialogueBoxes, extraBoxes = extraBoxes, choiceBoxes = choiceBoxes, picture = model::lastPicture,
                                 onDrawBox = { game, slot ->
                                     model.startBoxDraw(game, slot)
@@ -801,7 +802,7 @@ class MainActivity : ComponentActivity() {
                             onCheck = model::checkGameNames,
                             onChoose = { source ->
                                 pickingFor = source
-                                pickGameFolder.launch(null)
+                                pickGameFolder.launch(model.gameFolderStart(source))
                             },
                             onForget = model::forgetGameFolder,
                             onChange = model::updatePrefs,

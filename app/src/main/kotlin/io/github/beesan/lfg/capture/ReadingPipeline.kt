@@ -858,12 +858,12 @@ class ReadingPipeline(
      */
     private fun saveCrops(frame: Bitmap, fresh: List<Pair<GameLine, Box>>, offsetX: Int, offsetY: Int) {
         for ((line, box) in fresh) {
-            val left = (box.left - offsetX - CROP_PAD).coerceIn(0, frame.width)
-            val top = (box.top - offsetY - CROP_PAD).coerceIn(0, frame.height)
-            val right = (box.right - offsetX + CROP_PAD).coerceIn(left, frame.width)
-            val bottom = (box.bottom - offsetY + CROP_PAD).coerceIn(top, frame.height)
-            if (right - left <= 0 || bottom - top <= 0) continue
             val crop = try {
+                val left = (box.left - offsetX - CROP_PAD).coerceIn(0, frame.width)
+                val top = (box.top - offsetY - CROP_PAD).coerceIn(0, frame.height)
+                val right = (box.right - offsetX + CROP_PAD).coerceIn(left, frame.width)
+                val bottom = (box.bottom - offsetY + CROP_PAD).coerceIn(top, frame.height)
+                if (right - left <= 0 || bottom - top <= 0) continue
                 Bitmap.createBitmap(frame, left, top, right - left, bottom - top)
             } catch (_: Throwable) {
                 continue

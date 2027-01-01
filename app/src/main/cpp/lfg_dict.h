@@ -33,7 +33,9 @@ class Session {
   // form). Japanese is built in. Returns "" or what was wrong with the pack.
   std::string add_language(const std::string& language_json, const std::string& transforms_json);
 
-  // Longest-match lookup from the first character of `text`. Returns
+  // The words from the first character of `text`, the longest match first; in
+  // Japanese a common word written as the text is comes before a longer one in
+  // other kana (だ of だな before ダナ). Returns
   // {"results":[{"matched","deinflected","trace":[{"name","description"}],
   //   "expression","reading","rules","score",
   //   "glossaries":[{"dictionary","glossary","definitionTags","termTags"}],
@@ -43,9 +45,9 @@ class Session {
   // An unknown one finds nothing.
   std::string lookup(const std::string& text, int max_results, size_t scan_length, const std::string& language = "ja") const;
 
-  // How long, in UTF-16 units, the best match at the start of `text` is; 0
-  // when nothing matches. What the controller's word steps need, without
-  // building and parsing every entry's JSON as `lookup` would.
+  // How long, in UTF-16 units, the longest match at the start of `text` is; 0
+  // when nothing matches. KanaRepair needs the longest, not `lookup`'s first:
+  // with だ for だな, it would take たな for the better reading.
   int match_length(const std::string& text, size_t scan_length, const std::string& language = "ja") const;
 
   // Each dictionary's own stylesheet: [{"dictionary","css"}].

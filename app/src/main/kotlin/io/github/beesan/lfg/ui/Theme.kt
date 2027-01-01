@@ -3,7 +3,9 @@ package io.github.beesan.lfg.ui
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
 import android.view.InputDevice
+import android.view.Window
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
@@ -81,6 +83,7 @@ object Lfg {
     val Dim get() = Color(palette.dim)
     val Accent get() = Color(palette.accent)
     val Fill get() = Color(palette.fill)
+    val Edge get() = Color(palette.edge)
     val Soft get() = Color(palette.soft)
     val OnFill get() = Color(palette.onFill)
     val Wash get() = Color(palette.wash)
@@ -99,6 +102,18 @@ fun Context.palette(prefs: Prefs): Palette = Palette.of(
     prefs.theme,
     systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES,
 )
+
+/**
+ * The window's background and its two system bars in the scheme's own ground.
+ * On a phone not shown edge to edge the bars are drawn by the system from the
+ * theme's colours, which only know Pink's light ground and black.
+ */
+@Suppress("DEPRECATION")
+fun Window.paintScheme(palette: Palette) {
+    setBackgroundDrawable(ColorDrawable(palette.bg))
+    statusBarColor = palette.bg
+    navigationBarColor = palette.bg
+}
 
 /**
  * A ring in the accent colour round whatever has the controller's focus,
@@ -244,7 +259,7 @@ fun LfgButton(
         enabled = enabled,
         modifier = modifier.focusRing(RoundedCornerShape(10.dp)).defaultMinSize(minHeight = if (compact) 36.dp else 44.dp),
         shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, if (!enabled) Lfg.Soft else if (primary) Lfg.Fill else Lfg.BorderStrong),
+        border = BorderStroke(1.dp, if (!enabled) Lfg.Soft else if (primary) Lfg.Edge else Lfg.BorderStrong),
         contentPadding = if (compact) PaddingValues(horizontal = 12.dp, vertical = 4.dp) else PaddingValues(horizontal = 18.dp, vertical = 8.dp),
         // Material's button draws its own press, so the click of [ClickSounds] is asked for here.
         interactionSource = rememberClickSource(),

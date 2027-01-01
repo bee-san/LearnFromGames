@@ -97,26 +97,69 @@ fun BackupScreen(
     }
 }
 
-/** Translating lines, and writing recaps, with an OpenRouter key: when, which model, into what, with how much before. */
+/** Translating lines, and writing recaps, with OpenRouter or another service: its address and key, which model, into what, with how much before. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TranslationScreen(
     prefs: Prefs,
     onChange: ((Prefs) -> Prefs) -> Unit,
     keyTest: Pair<Boolean, String>?,
+    models: MainViewModel.AiModelList,
     onTestKey: () -> Unit,
+    onListModels: () -> Unit,
     onBack: () -> Unit,
 ) = Page("Translation", onBack) {
-    // With a key, every line has Translate and Explain; without one, no line is sent anywhere.
+    // With OpenRouter, a key makes AI on; with another service, its address and a model.
     val every = prefs.translate == Prefs.TRANSLATE_EVERY
-    Group("OpenRouter") {
-        SettingText("OpenRouter key", "Only on this device · lines you send go to OpenRouter", prefs.openRouterKey, secret = true) { v ->
-            onChange { it.copy(openRouterKey = v.trim()) }
+    val another = prefs.aiService == Prefs.AI_ANOTHER
+    val address = prefs.service
+    Group(if (another) "Another service" else "OpenRouter") {
+        Card("Service", if (another) "A service of your own, on this device or online" else "The usual one") {
+            Choice(
+                listOf(Prefs.AI_OPENROUTER to "OpenRouter", Prefs.AI_ANOTHER to "Another service"),
+                if (another) Prefs.AI_ANOTHER else Prefs.AI_OPENROUTER,
+            ) { v -> onChange { it.copy(aiService = v) } }
         }
-        SettingText("Model", "Also writes recaps and answers", prefs.model) { v -> onChange { it.copy(model = v.trim()) } }
+        if (!another) {
+            SettingText("OpenRouter key", "Only on this device · lines you send go to OpenRouter", prefs.openRouterKey, secret = true) { v ->
+                onChange { it.copy(openRouterKey = v.trim()) }
+            }
+            SettingText("Model", "Also writes recaps and answers", prefs.model) { v -> onChange { it.copy(model = v.trim()) } }
+        } else {
+            SettingText(
+                "Address", "Its address, as its guide gives it", prefs.aiAddress,
+                problem = (address as? io.github.beesan.lfg.ask.AiAddress.Bad)?.why?.takeIf { it.isNotEmpty() },
+                example = "https://api.openai.com/v1",
+            ) { v -> onChange { it.withAddress(v.trim()) } }
+            SettingText("Key", "Only on this device · leave it empty if it needs none", prefs.otherKey, secret = true) { v ->
+                val key = v.trim()
+                // Saved for the host its address has now: a new host is never sent it.
+                onChange { it.copy(otherKey = key, otherKeyHost = if (key.isEmpty()) "" else it.service.host) }
+            }
+            SettingText("Model", "Its model, or pick one below", prefs.aiOtherModel, example = "llama3.2") { v -> onChange { it.copy(aiOtherModel = v.trim()) } }
+            Plain {
+                // What another address listed is not this one's.
+                val listed = models.takeIf { it.at == prefs.aiAddress.trim() }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LfgButton("List models", onListModels, enabled = address is io.github.beesan.lfg.ask.AiAddress.Another)
+                    if (listed?.asking == true) Text("Asking ${prefs.aiName}…", color = Lfg.Dim, fontSize = 14.sp)
+                    listed?.why?.let { Text(it, color = Lfg.Warn, fontSize = 14.sp, modifier = Modifier.weight(1f)) }
+                }
+                val names = listed?.names.orEmpty()
+                if (names.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (name in names.take(MODELS_SHOWN)) {
+                            LfgButton(name, { onChange { it.copy(aiOtherModel = name) } }, primary = name == prefs.aiOtherModel)
+                        }
+                    }
+                    if (names.size > MODELS_SHOWN) Text("Type any other model's name above.", color = Lfg.Dim, fontSize = 13.sp)
+                }
+            }
+        }
         SettingText("Into", "The language answers are in", prefs.translateInto) { v -> onChange { it.copy(translateInto = v) } }
         Plain {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LfgButton("Test key", onTestKey, primary = true, enabled = prefs.openRouterKey.isNotBlank())
+                LfgButton(if (another) "Test" else "Test key", onTestKey, primary = true, enabled = prefs.aiReady)
                 keyTest?.let { (ok, text) -> Text(text, color = if (ok) Lfg.Ok else Lfg.Warn, fontSize = 14.sp, modifier = Modifier.weight(1f)) }
             }
         }
@@ -128,7 +171,7 @@ fun TranslationScreen(
         Card(
             "Translate",
             when {
-                !translates -> "Needs an OpenRouter key for ${prefs.learning.title}"
+                !translates -> if (another) "Needs an address and a model for ${prefs.learning.title}" else "Needs an OpenRouter key for ${prefs.learning.title}"
                 !ready && every -> "Each new line, on this device"
                 !ready -> "On this device, by Google Translate"
                 every -> "Each new line, as it is read"
@@ -141,16 +184,27 @@ fun TranslationScreen(
                 enabled = translates,
             ) { v -> onChange { it.copy(translate = v) } }
         }
-        Card("Ask", if (!ready) "Needs an OpenRouter key" else if (prefs.ask) "Questions go to OpenRouter, with web search" else "Off · nothing is sent") {
+        Card(
+            "Ask",
+            when {
+                !ready -> if (another) "Needs an address and a model" else "Needs an OpenRouter key"
+                !prefs.ask -> "Off · nothing is sent"
+                another -> "Questions go to ${prefs.aiName}, without web search"
+                else -> "Questions go to OpenRouter, with web search"
+            },
+        ) {
             OnOff(prefs.ask, enabled = ready) { v -> onChange { it.copy(ask = v) } }
         }
-        Card("Lines before", if (ready) "So it knows who's speaking" else "Needs an OpenRouter key") {
+        Card("Lines before", if (ready) "So it knows who's speaking" else if (another) "Needs an address and a model" else "Needs an OpenRouter key") {
             Stepper(if (prefs.translateContext == 0) "None" else "${prefs.translateContext}", prefs.translateContext, Prefs.CONTEXT_STEPS, enabled = ready) { v ->
                 onChange { it.copy(translateContext = v) }
             }
         }
     }
 }
+
+/** Models another service lists that the page shows; any other's name is typed in. */
+private const val MODELS_SHOWN = 20
 
 private fun formatSize(bytes: Long) = if (bytes < 1_048_576) "${(bytes + 1023) / 1024} KB" else "${(bytes + 524_288) / 1_048_576} MB"
 

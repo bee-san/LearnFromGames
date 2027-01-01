@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.beesan.lfg.Prefs
@@ -287,15 +286,15 @@ private fun short(n: Int): String = when {
 }
 
 @Composable
-private fun Ring(share: Float, colour: Color, value: String, caption: String, size: Dp = 72.dp) {
+private fun Ring(share: Float, colour: Color, value: String, caption: String) {
     val track = Lfg.Border
     Column(
         Modifier.width(88.dp).semantics(mergeDescendants = true) { contentDescription = "$value $caption" },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(size)) {
+        Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(72.dp)) {
                 val stroke = 7.dp.toPx()
                 val inset = stroke / 2
                 val arc = Size(this.size.width - stroke, this.size.height - stroke)

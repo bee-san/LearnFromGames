@@ -95,15 +95,8 @@ class BoxesTest {
     private val asked = ArrayList<Heard>()
     private val folded = HashSet<String>()
 
-    /** One that was never set up: the controller is given it, and nothing here gets as far as asking it. */
-    private inline fun <reified T> unused(): T {
-        val unsafe = Class.forName("sun.misc.Unsafe")
-        val it = unsafe.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
-        return unsafe.getMethod("allocateInstance", Class::class.java).invoke(it, T::class.java) as T
-    }
-
     private fun controller(vararg entries: Entry) = LookupController(
-        CoroutineScope(Dispatchers.Unconfined), { _, _ -> entries.toList() }, unused<CardMaker>(), unused<AnkiBridge>(), unused<LineStore>(),
+        CoroutineScope(Dispatchers.Unconfined), { _, _ -> entries.toList() }, made<CardMaker>(), made<AnkiBridge>(), made<LineStore>(),
         heard = { asked += it }, folded = { folded }, fold = { dictionary, away -> if (away) folded += dictionary else folded -= dictionary },
     ).apply {
         setLines(listOf(LookupLine("灯台がある", null, null, "G")))

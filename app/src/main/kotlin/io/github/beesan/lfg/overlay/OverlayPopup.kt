@@ -249,11 +249,11 @@ internal class OverlayReadButtonView(private val host: OverlayHost, context: Con
     }
 
     private fun paint() {
-        setTextColor(if (active) Ink.FILL else Ink.ON_FILL)
+        setTextColor(if (active) Ink.ACCENT else Ink.ON_FILL)
         background = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.OVAL
             setColor(if (active) Ink.BG else Ink.FILL)
-            setStroke(context.dp(2f), Ink.FILL)
+            setStroke(context.dp(2f), Ink.EDGE)
         }
     }
 

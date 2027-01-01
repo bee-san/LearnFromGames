@@ -48,7 +48,7 @@ class RecapTest {
         },
         { Prefs(openRouterKey = "key", translateInto = "English") },
         ZoneOffset.UTC,
-        request = { _, body, onText ->
+        request = { _, body, onText, _ ->
             sent += body to (onText != null)
             var clock = 0L
             val events = pieces.map { """data: {"choices":[{"delta":{"content":${JsonPrimitive(it)}}}]}""" }
@@ -142,7 +142,7 @@ class RecapTest {
         id = id, gameId = "g", gameName = "Quest", lineText = text, timestamp = id.toDouble(), createdAt = 0, lastModified = 0, source = "ocr", charCount = text.length,
     )
 
-    private companion object {
+    internal companion object {
         /** A table of which a test uses only what it writes itself. */
         inline fun <reified T> unused(): T =
             Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ -> error("${method.name} is not for this test") } as T

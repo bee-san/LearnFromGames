@@ -214,6 +214,50 @@ object Eden {
 }
 
 /**
+ * Peanuts Native, which runs Switch games as Android apps (`dev.nxnative.android.peanuts`).
+ * Its folder, `Android/data/<app>/files`, holds `logs/`: one log for each start of a
+ * game, named `<title ID>-<time>.log`. The log's first lines name the game, in the
+ * file it runs:
+ *
+ *     [nxlaunch] env DM_ROMFS=/storage/emulated/0/ROMs/switch/CLANNAD/CLANNAD.nup:base/romfs
+ *
+ * Android 13's file picker shows nothing inside `Android/data`; opened there it lets the
+ * folder be chosen on the AYN Thor but still refuses it on the emulator, so LFG opens it
+ * there ([folderId]). Android may refuse it, then. Starting a game from ES-DE names it
+ * from ES-DE's log (`Package: dev.nxnative.android.peanuts`), and Cocoon's log would
+ * too. [FOLDER_HELP] is what Settings says about it.
+ */
+object Peanuts {
+    const val SOURCE = "Peanuts"
+    val LOGS = listOf("logs")
+
+    /** Settings' words for the folder: Android may refuse it, so name the way that works. */
+    const val FOLDER_HELP = "Android may refuse this folder · Choose ES-DE above · Start games from ES-DE"
+
+    /** The folder of the app [packageName], as Android's file picker names it. */
+    fun folderId(packageName: String) = "primary:Android/data/$packageName/files"
+
+    private val LOG_FILE = Regex("""^([0-9A-Fa-f]{16})-\d{8}-\d{6}\.log$""")
+    private const val ROMFS = "DM_ROMFS="
+    private val NUP = Regex("""$ROMFS(.+\.nup)[:/]""")
+
+    /** The title ID in the name of a game's log, or null for any other file there. */
+    fun titleId(fileName: String): Long? = LOG_FILE.find(fileName)?.let { java.lang.Long.parseUnsignedLong(it.groupValues[1], 16) }
+
+    /** The game a log's first lines run, from the name of its `.nup`; the title ID alone when the file has another name. */
+    fun named(lines: List<String>, id: Long): Named {
+        val file = lines.firstNotNullOfOrNull { NUP.find(it)?.groupValues?.get(1) }
+        return if (file == null) Eden.unnamed(id).copy(source = SOURCE) else GameTitle.named(GameTitle.fromFile(file), SOURCE)
+    }
+
+    /** The game a log is for; null until the line that names it is there whole, since Peanuts Native writes it a letter at a time. */
+    fun game(log: String, id: Long): Named? {
+        val written = log.substringBeforeLast('\n', "").lines()
+        return if (written.any { ROMFS in it }) named(written, id) else null
+    }
+}
+
+/**
  * Steam's Web API, with the player's own key: what they are playing right now,
  * whatever runs it on this device (DroidDeck, GameNative, Winlator).
  *
@@ -271,6 +315,7 @@ object Hosts {
         "xyz.aethersx2.android", "com.dsemu.drastic", "me.magnum.melonds", "org.vita3k.emulator",
         "org.citra", "io.github.lime3ds", "org.azahar_emu.azahar", "org.yuzu.yuzu_emu", "dev.eden.eden_emulator",
         "org.citron.citron_emu", "info.cemu.cemu", "net.rpcsx", "io.github.mandarine3ds",
+        "dev.nxnative.android",
         "org.mupen64plusae", "org.scummvm.scummvm", "org.tvp.kirikiri2", "com.winlator", "aenu.aps3e",
         "com.github.panda3ds", "com.explusalpha", "com.fastemulator", "jp.ogapee.onscripter", "org.renpy",
         "com.izzy2lost.x1box",
@@ -281,11 +326,16 @@ object Hosts {
 
     val EDEN = listOf("dev.eden.eden_emulator")
 
+    /** Peanuts Native and its test apps (`dev.nxnative.android.peanuts`, `.peanutstest`, …). */
+    val PEANUTS = listOf("dev.nxnative.android")
+
     fun isEmulator(packageName: String) = EMULATORS.any { packageName.startsWith(it) } || isSteam(packageName)
 
     fun isSteam(packageName: String) = STEAM.any { packageName.startsWith(it) }
 
     fun isEden(packageName: String) = EDEN.any { packageName.startsWith(it) }
+
+    fun isPeanuts(packageName: String) = PEANUTS.any { packageName.startsWith(it) }
 
     /** RetroArch comes as com.retroarch, com.retroarch.aarch64 and com.retroarch.ra32: one app to a front-end's log. */
     fun same(a: String?, b: String): Boolean {

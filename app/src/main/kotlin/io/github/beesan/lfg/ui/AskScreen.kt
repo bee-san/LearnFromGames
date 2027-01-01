@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.beesan.lfg.Prefs
 import io.github.beesan.lfg.ask.Asker
 import io.github.beesan.lfg.data.Game
 import java.net.URI
@@ -58,8 +59,7 @@ import java.util.Locale
 fun AskScreen(
     state: MainViewModel.AskState,
     games: List<Game>,
-    on: Boolean,
-    hasKey: Boolean,
+    prefs: Prefs,
     onGame: (String) -> Unit,
     onAsk: (String, Boolean) -> Unit,
     onTurnOn: () -> Unit,
@@ -72,7 +72,7 @@ fun AskScreen(
     val uri = LocalUriHandler.current
     var question by rememberSaveable { mutableStateOf("") }
     var withScreen by rememberSaveable { mutableStateOf(false) }
-    val ready = on && hasKey && state.gameId != null
+    val ready = prefs.ask && prefs.aiReady && state.gameId != null
     // The question stays in the box until its answer is kept, so a failed one can be sent again.
     var asked by remember { mutableStateOf<String?>(null) }
     val send = {
@@ -103,11 +103,18 @@ fun AskScreen(
                 }
             }
             when {
-                !on -> Notice(
-                    "Ask sends your question, the game's name and its last ${Asker.LINES} lines to OpenRouter, which searches the web for an answer.",
+                !prefs.ask -> Notice(
+                    if (prefs.aiService == Prefs.AI_OPENROUTER) {
+                        "Ask sends your question, the game's name and its last ${Asker.LINES} lines to OpenRouter, which searches the web for an answer."
+                    } else {
+                        "Ask sends your question, the game's name and its last ${Asker.LINES} lines to ${prefs.aiName}."
+                    },
                     "Turn on", onTurnOn,
                 )
-                !hasKey -> Notice("Questions are answered by the model in Settings › Translation, with your OpenRouter key.", "Add key…", onKey)
+                !prefs.aiReady -> Notice(
+                    prefs.aiNotReady("Questions are answered by the model"),
+                    if (prefs.aiService == Prefs.AI_OPENROUTER) "Add key…" else "Open settings", onKey,
+                )
                 else -> if (games.isNotEmpty()) Text("No spoilers past what you've read.", color = Lfg.Dim, fontSize = 14.sp)
             }
             if (ready) {
@@ -152,7 +159,7 @@ fun AskScreen(
                         Text(state.writing, color = Lfg.Text, fontSize = 15.sp, lineHeight = 22.sp)
                     }
                 } else {
-                    Text("Searching and answering…", color = Lfg.Dim, fontSize = 15.sp)
+                    Text(if (prefs.aiService == Prefs.AI_OPENROUTER) "Searching and answering…" else "Asking ${prefs.aiName}…", color = Lfg.Dim, fontSize = 15.sp)
                 }
             }
             state.error?.let { Text(it, color = Lfg.Warn, fontSize = 14.sp) }

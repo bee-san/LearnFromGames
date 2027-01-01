@@ -25,7 +25,7 @@ class ScreenAi private constructor(
     /** The language read is written right to left: a row's pieces are ordered and joined from the right. */
     private val rightToLeft: Boolean = false,
 ) {
-    /** [textHeight]: the smallest text's height in pixels, 0 for not known (tools/screenai/0006). */
+    /** [textHeight]: the smallest text's height in pixels, 0 for not known (shared/screenai-patches/0006). */
     fun read(frame: Frame, textHeight: Int = 0): List<TextLine> {
         val bytes = nativeRead(frame.argb, frame.width, frame.height, textHeight) ?: error("ScreenAI could not read the frame.")
         val lines = decode(bytes)
@@ -53,7 +53,7 @@ class ScreenAi private constructor(
 
         /**
          * [language] is the tag of the language on screen (`ja`), when it is known: every line is then read
-         * once, as that language (tools/screenai/0005). Empty, each line's script is guessed first, as Chrome does.
+         * once, as that language (shared/screenai-patches/0005). Empty, each line's script is guessed first, as Chrome does.
          */
         fun open(dir: File, language: String = ""): ScreenAi? =
             if (loaded && nativeInit(dir.path.toByteArray(), language.toByteArray())) {
@@ -72,7 +72,7 @@ class ScreenAi private constructor(
         private external fun nativeRead(pixels: IntArray, width: Int, height: Int, textHeight: Int): ByteArray?
 
         /**
-         * The library is asked for its fast mode (tools/screenai/0003), which gives the lines in the order it
+         * The library is asked for its fast mode (shared/screenai-patches/0003), which gives the lines in the order it
          * found them rather than in reading order. Here they are put top to bottom, the pieces of one row left
          * to right, and columns after them from the right: the order a reader of the screen expects of a reader.
          */
@@ -441,7 +441,7 @@ object ScreenAiFiles {
                 }
                 // The checksum covers the whole file, including what the unzipper did not need to read.
                 val rest = ByteArray(64 * 1024)
-                while (counted.read(rest) >= 0) Unit
+                while (counted.read(rest) >= 0) {}
             }
             val hex = digest.digest().joinToString("") { "%02x".format(it) }
             if (hex != INSTANCE) failed("The ScreenAI package did not match its checksum.")

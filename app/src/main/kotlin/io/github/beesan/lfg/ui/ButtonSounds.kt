@@ -28,7 +28,8 @@ import kotlin.random.Random
 /**
  * The click of a button: a key of a Hi75 keyboard going down, and coming up
  * again when it is let go. Seven recordings of each, from Josh Comeau's
- * `button-sounds` (MIT), cut into `res/raw/click_down_N` and `click_up_N`.
+ * `button-sounds` (MIT), cut into `click_down_N` and `click_up_N` in
+ * `shared/sounds`.
  *
  * Played as game sound, so the volume keys set it and muting the device
  * silences it; as sonification it went on the system stream and was still
@@ -41,7 +42,7 @@ object ButtonSounds {
     var enabled: Boolean = true
 
     /** Well under full volume, as the library plays them. */
-    private const val VOLUME = 0.315f
+    internal const val VOLUME = 0.315f
 
     /** Settings › Appearance, "Sound volume": the volume is multiplied by this. */
     @Volatile
@@ -116,7 +117,7 @@ object ButtonSounds {
     private fun play(sample: Int) {
         val pool = pool ?: return
         if (sample !in ready) return
-        val volume = (VOLUME * level * Headphones.volume).coerceAtMost(1f)
+        val volume = loudness(VOLUME, level, Headphones.volume)
         runCatching { pool.play(sample, volume, volume, 1, 0, rate) }
     }
 }

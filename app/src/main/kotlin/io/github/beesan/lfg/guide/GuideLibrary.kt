@@ -258,8 +258,6 @@ class GuideLibrary(
     }
 
     companion object {
-        const val SITE = "https://kanjieater.github.io/VN-Guide/"
-
         /** The owner's fork of kanjieater's VN-Guide: upstream's guides and the owner's own (Clannad). */
         const val RAW = "https://raw.githubusercontent.com/bee-san/VN-Guide/main/"
         const val TREE = "https://api.github.com/repos/bee-san/VN-Guide/git/trees/main?recursive=1"

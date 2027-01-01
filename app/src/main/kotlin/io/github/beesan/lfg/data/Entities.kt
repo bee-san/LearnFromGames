@@ -62,7 +62,7 @@ data class Game(
     val title: String,
     /** The named game's key ([io.github.beesan.lfg.games.GameTitle.key]), or empty for the app itself. */
     @ColumnInfo(defaultValue = "") val detected: String = "",
-    /** What named it: Cocoon, ES-DE, RetroArch, Eden or Steam; empty for the app itself. */
+    /** What named it: Cocoon, ES-DE, RetroArch, Eden, Peanuts or Steam; empty for the app itself. */
     @ColumnInfo(name = "named_by", defaultValue = "") val namedBy: String = "",
     /** No longer read: the tap strips are always on. Kept so the table needs no migration. */
     @ColumnInfo(name = "tap_strips") val tapStrips: Boolean = true,
@@ -93,6 +93,12 @@ data class Game(
     @ColumnInfo(name = "vndb_asked", defaultValue = "0") val vndbAsked: Boolean = false,
     /** The first-time game screen has been answered (use LFG or leave alone, confirm name & VNDB). */
     @ColumnInfo(defaultValue = "0") val welcomed: Boolean = false,
+    /**
+     * Settings › Games and apps: "Use one screen for this game". On a two-screen handheld the game keeps
+     * both screens and LFG stays on the game's screen: the entry shows over the game and nothing of LFG
+     * goes to the other screen.
+     */
+    @ColumnInfo(name = "one_screen", defaultValue = "0") val oneScreen: Boolean = false,
 ) {
     /** The linked visual novel, or null. */
     val linkedVn: String? get() = vndb.takeIf { it.isNotEmpty() && it != VNDB_NONE }

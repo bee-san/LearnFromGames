@@ -1,6 +1,6 @@
 # The wheel's and lookup's sounds
 
-`app/src/main/res/raw/sound_*.ogg` are made here, not recorded. What each is:
+`shared/sounds/res/raw/sound_*.wav` are made here, not recorded. What each is:
 
 | file | heard when | made of |
 |---|---|---|
@@ -15,8 +15,8 @@ button-sounds, MIT). The marimba notes and the swish are rendered in code by
 [Earshot](https://github.com/Leonxlnx/earshot) 0.3 (MIT; no recording is shipped with it, and what it
 renders is free to use).
 
-`alt/` holds the ones not chosen, to swap in without making anything again: copy one over the
-`sound_*.ogg` it replaces. They can be tried on a wheel at <https://claude.ai/artifact/NpHAYETVRwVh3kc9aQEkMS>
+`alt/` holds the ones not chosen, to swap in without making anything again: turn one into the
+`sound_*.wav` it replaces, with the last command below. They can be tried on a wheel at <https://claude.ai/artifact/NpHAYETVRwVh3kc9aQEkMS>
 (the owner's page).
 
 ## Making them again
@@ -24,7 +24,7 @@ renders is free to use).
 ```sh
 uv venv --python 3.12 venv && uv pip install --python venv/bin/python "earshot @ git+https://github.com/Leonxlnx/earshot"
 mkdir -p ref r2 own
-for n in down up; do ffmpeg -i ../../app/src/main/res/raw/click_${n}_1.ogg ref/hi75_${n}_1.wav; done
+for n in down up; do cp ../../shared/sounds/res/raw/click_${n}_1.wav ref/hi75_${n}_1.wav; done
 E=venv/bin/earshot
 $E make --sound menu/move --theme soft --pitch A5 --seed 7 --mono --ring -0.6 -o r2/fig_move.wav
 $E make --sound menu/move --theme soft --pitch E6 --seed 7 --mono --ring -0.6 -o r2/fig_move_e6.wav   # comes out at E5
@@ -39,7 +39,7 @@ $E sfx render fit/whoosh.short/bamboo_swish --sr 48000 --dur 0.30 --pitch F3 -o 
 $E sfx render fit/hit/bamboo_tok --sr 48000 -o r2/bank_fit_hit_bamboo_tok.wav
 venv/bin/python synth.py     # own/*.wav: the hand-made ticks and pops final.py borrows from
 venv/bin/python final.py     # final/sound_*.wav, and alt/*.wav: the ones not chosen
-for f in final/*.wav; do ffmpeg -i $f -c:a libvorbis -q:a 6 -ac 1 ../../app/src/main/res/raw/$(basename ${f%.wav}).ogg; done
+for f in final/*.wav; do ffmpeg -i $f -map_metadata -1 -fflags +bitexact -c:a pcm_s16le -ar 48000 -ac 1 ../../shared/sounds/res/raw/$(basename $f); done
 ```
 
 ## How they were chosen (2026-11-26)

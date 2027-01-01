@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Writes docs/wheel/tiles.js, the tiles and icons the web wheel editor offers,
-from the app's own lists (core/Wheel.kt and core/WheelIcons.kt). WheelWebTest
-fails when the two disagree: run this again after adding a tile or an icon.
+"""Writes docs/wheel/tiles.js, the tiles and icons the web wheel editor offers, and
+shared/test/cases/wheel_tiles.json and wheel_icons.json, which the desktop app checks
+its own against, from the app's own lists (core/Wheel.kt and core/WheelIcons.kt). WheelWebTest and
+SharedCasesTest fail when they disagree: run this again after adding a tile or an icon.
 
     python3 tools/wheel_web_data.py
 """
@@ -13,12 +14,27 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CORE = ROOT / "app/src/main/kotlin/io/github/beesan/lfg/core"
 OUT = ROOT / "docs/wheel/tiles.js"
+SHARED = ROOT / "shared/test/cases"
+ICONS_ABOUT = (
+    "Every icon a slice can be given: `icon` names it in a saved wheel, `path` is its drawing, as in wheel_tiles.json. "
+    "Made by tools/wheel_web_data.py of LearnFromGames; don't edit by hand."
+)
+ABOUT = (
+    "The wheel's tiles: `tile` names one in a saved wheel, `icon` is its drawing as an SVG path on a square of 24 units, "
+    "drawn with a line 1.9 wide and round ends. Made by tools/wheel_web_data.py of LearnFromGames; don't edit by hand."
+)
 
 STR = r'"((?:[^"\\]|\\.)*)"'
 
 
 def unquote(s):
     return json.loads('"' + s + '"')
+
+
+def write_cases(name, about, cases):
+    lines = ",\n".join("    " + json.dumps(case, ensure_ascii=False) for case in cases)
+    (SHARED / name).write_text('{\n  "about": ' + json.dumps(about) + ',\n  "cases": [\n' + lines + "\n  ]\n}\n")
+    print(f"shared/test/cases/{name}: {len(cases)}")
 
 
 def main():
@@ -57,6 +73,10 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(text)
     print(f"{OUT.relative_to(ROOT)}: {len(tiles)} tiles, {len(data['lfgIcons']) + len(data['moreIcons'])} icons")
+
+    shared = [{"tile": t["id"], "label": t["label"], "icon": data["lfgIcons"][t["id"]]} for t in tiles if t["id"] in data["lfgIcons"]]
+    write_cases("wheel_tiles.json", ABOUT, shared)
+    write_cases("wheel_icons.json", ICONS_ABOUT, [{"icon": k, "path": v} for k, v in (data["lfgIcons"] | data["moreIcons"]).items()])
 
 
 if __name__ == "__main__":

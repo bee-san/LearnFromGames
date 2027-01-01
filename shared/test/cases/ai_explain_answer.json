@@ -1,0 +1,16 @@
+{
+  "about": "What an answer about a line says and which questions it offers to ask next. shown: what is on the screen as the answer comes in, a character at a time, without repeats.",
+  "cases": [
+    {"answer": "Rain.\n\nQUESTIONS\nWhy だ?\nIs it rude?", "text": "Rain.", "questions": ["Why だ?", "Is it rude?"], "shown": ["R", "Ra", "Rai", "Rain", "Rain."]},
+    {"answer": "Quite so.\nQuiet.", "text": "Quite so.\nQuiet.", "questions": [], "shown": ["", "Qui", "Quit", "Quite", "Quite s", "Quite so", "Quite so.", "Quite so.\nQui", "Quite so.\nQuie", "Quite so.\nQuiet", "Quite so.\nQuiet."]},
+    {"answer": " It's raining.\n雨 (あめ) - rain\n", "text": "It's raining.\n雨 (あめ) - rain", "questions": []},
+    {"answer": "It's raining.\n**QUESTIONS**\nWhy だ?", "text": "It's raining.", "questions": ["Why だ?"]},
+    {"answer": "It's raining.\n## Questions:\nWhy だ?", "text": "It's raining.", "questions": ["Why だ?"]},
+    {"answer": "It's raining.\nQUESTIONS\n\nOne?\n\nTwo?\nThree?\nFour?\nFive?", "text": "It's raining.", "questions": ["One?", "Two?", "Three?"]},
+    {"answer": "It's raining.\nQUESTIONS\n1. One?\n2) Two?\n10. Three?", "text": "It's raining.", "questions": ["One?", "Two?", "Three?"]},
+    {"answer": "It's raining.\nQUESTIONS\n- One?\n・Two?\n* One?\n• 3 ways to say it?", "text": "It's raining.", "questions": ["One?", "Two?", "3 ways to say it?"]},
+    {"answer": "She has QUESTIONS for him.\nQuestions follow.", "text": "She has QUESTIONS for him.\nQuestions follow.", "questions": []},
+    {"answer": "It's raining.\nQUESTIONS", "text": "It's raining.", "questions": []},
+    {"answer": "QUESTIONS\nWhy だ?", "text": "", "questions": ["Why だ?"]}
+  ]
+}

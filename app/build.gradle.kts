@@ -125,6 +125,10 @@ android {
     sourceSets.configureEach {
         java.srcDir("src/$name/kotlin")
     }
+    // What a second app uses too: see shared/README.md.
+    sourceSets["main"].assets.srcDir(rootProject.file("shared/assets"))
+    sourceSets["main"].res.srcDir(rootProject.file("shared/sounds/res"))
+    sourceSets["test"].resources.srcDir(rootProject.file("shared/test"))
 }
 
 // The language packs of hoshidicts: each language's rules for taking an inflected word back to its
@@ -139,6 +143,11 @@ val languagePacks = tasks.register<Sync>("languagePacks") {
 }
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/languagePacks"))
 tasks.named("preBuild") { dependsOn(languagePacks) }
+
+// The dictionary engine built for this machine, when there is one: SharedCasesTest looks words up in it.
+tasks.withType<Test>().configureEach {
+    inputs.property("dictionaryEngine", providers.environmentVariable("LFG_DICT_HOST").orElse(""))
+}
 
 kotlin {
     jvmToolchain(17)
