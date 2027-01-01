@@ -28,6 +28,7 @@ import io.github.beesan.lfg.core.Knowing
 import io.github.beesan.lfg.core.KnownWordList
 import io.github.beesan.lfg.core.LineMarks
 import io.github.beesan.lfg.core.LookupPress
+import io.github.beesan.lfg.core.OneScreenTile
 import io.github.beesan.lfg.core.Perf
 import io.github.beesan.lfg.core.Ruby
 import io.github.beesan.lfg.core.Shortcut
@@ -209,6 +210,21 @@ internal fun LfgAccessibilityService.wheelTile(slice: WheelSlice, line: LookupLi
             app.settings.update { it.copy(secondScreenPanel = !it.secondScreenPanel) }
             overlays.say(if (prefs.secondScreenPanel) "Other screen panel off" else "Other screen panel on")
             overlays.onScreen(playing?.displayId ?: Display.INVALID_DISPLAY, true, playing != null)
+        }
+        // The game's own switch, as Settings › Games and apps sets it: its two screens stay the game's, LFG on one.
+        WheelAction.ONE_SCREEN -> playing?.game?.let { game ->
+            val on = !game.oneScreen
+            val updated = game.copy(oneScreen = on)
+            // Seen at once, so the wheel and the lines answer to it now; saved for the next time the game opens.
+            front = playing.copy(game = updated)
+            games.replaceAll { _, g -> if (g.id == updated.id) updated else g }
+            namedGames.replaceAll { _, g -> if (g.id == updated.id) updated else g }
+            scope.launch {
+                withContext(Dispatchers.IO) { app.database.games().update(updated) }
+                LfgAccessibilityService.gamesChanged = true
+            }
+            overlays.say(OneScreenTile.said(on))
+            overlays.onScreen(playing.displayId, true, true)
         }
         WheelAction.PAUSE -> playing?.game?.let { game ->
             if (!paused.remove(game.id)) {

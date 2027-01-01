@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.beesan.lfg
 
+import io.github.beesan.lfg.core.OneScreenTile
 import io.github.beesan.lfg.core.ShortcutHold
 import io.github.beesan.lfg.core.WheelAction
 import io.github.beesan.lfg.core.WheelAim
@@ -56,6 +57,35 @@ class WheelTest {
             assertTrue(action.id, WheelSlice(action, box = 1).iconPath.isNotEmpty())
             assertTrue(action.id, action.label.isNotBlank() && action.about.isNotBlank() && action.more.isNotBlank())
         }
+    }
+
+    @Test
+    fun `the One screen tile is not on the first wheel, and can be added and removed`() {
+        assertTrue(WheelSet.DEFAULT.top.slices.none { it.action == WheelAction.ONE_SCREEN })
+        val (set, at) = WheelSet.DEFAULT.add(WheelSet.TOP, WheelAction.ONE_SCREEN)
+        val slice = set.top.slices[at]
+        assertEquals(WheelAction.ONE_SCREEN, slice.action)
+        assertEquals("One screen", slice.label)
+        assertEquals(WheelIcons.ONE_SCREEN, slice.iconPath)
+        // Its own icon is drawn for the tile: the desktop has every icon of the shared list, so not there.
+        assertFalse("onescreen" in WheelIcons.LFG)
+        assertFalse("onescreen" in WheelIcons.MORE)
+        assertFalse("onescreen" in WheelIcons.ALL)
+        // Saved and read back, and removed again as it went in.
+        assertEquals(set, WheelSet.decode(set.encode()))
+        assertEquals(WheelSet.DEFAULT, set.remove(WheelSet.TOP, at))
+    }
+
+    @Test
+    fun `the One screen tile says whether it is on, and what it has done`() {
+        assertEquals("Off · pick to turn on", OneScreenTile.note(everyGame = false, gameOn = false))
+        assertEquals("On · pick to turn off", OneScreenTile.note(everyGame = false, gameOn = true))
+        assertEquals("On for every game", OneScreenTile.note(everyGame = true, gameOn = false))
+        assertNull(OneScreenTile.whyNot(everyGame = false))
+        assertEquals("On for every game", OneScreenTile.whyNot(everyGame = true))
+        assertEquals("One screen on for this game", OneScreenTile.said(gameOn = true))
+        assertEquals("One screen off for this game", OneScreenTile.said(gameOn = false))
+        assertTrue(WheelAction.ONE_SCREEN.quick)
     }
 
     @Test

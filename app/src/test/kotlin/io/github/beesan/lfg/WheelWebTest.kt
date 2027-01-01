@@ -34,10 +34,12 @@ class WheelWebTest {
             put("box", WheelIcons.BOX)
             putJsonObject("lfgIcons") { WheelIcons.LFG.forEach { (k, v) -> put(k, v) } }
             putJsonObject("moreIcons") { WheelIcons.MORE.forEach { (k, v) -> put(k, v) } }
+            putJsonObject("actionIcons") { WheelIcons.ACTIONS.forEach { (k, v) -> put(k, v) } }
         }
         assertEquals("Run tools/wheel_web_data.py", expected, found)
         // JSON objects compare without order; the icon picker shows them in the app's order.
         assertEquals(WheelIcons.LFG.keys.toList(), (found["lfgIcons"] as JsonObject).keys.toList())
         assertEquals(WheelIcons.MORE.keys.toList(), (found["moreIcons"] as JsonObject).keys.toList())
+        assertEquals(WheelIcons.ACTIONS.keys.toList(), (found["actionIcons"] as JsonObject).keys.toList())
     }
 }

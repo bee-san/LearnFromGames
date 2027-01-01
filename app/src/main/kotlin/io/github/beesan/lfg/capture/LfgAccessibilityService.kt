@@ -97,7 +97,7 @@ class LfgAccessibilityService : AccessibilityService() {
     internal lateinit var overlays: OverlayHost
 
     /** The game in front right now, or null: where its window is, and its row. */
-    internal class Front(
+    internal data class Front(
         val game: Game, val displayId: Int, val windowId: Int, val bounds: Rect,
         /** Where other windows lie over the game: a system dialog, the keyboard. Text there is not the game's. */
         val covered: List<Box>,
