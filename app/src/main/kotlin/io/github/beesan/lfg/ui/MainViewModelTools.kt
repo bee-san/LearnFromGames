@@ -10,6 +10,8 @@ import io.github.beesan.lfg.backup.Backup
 import io.github.beesan.lfg.capture.DialogueSamples
 import io.github.beesan.lfg.capture.LfgAccessibilityService
 import io.github.beesan.lfg.core.DialogueBox
+import io.github.beesan.lfg.core.Transfer
+import io.github.beesan.lfg.core.TransferRead
 import io.github.beesan.lfg.core.WheelSet
 import io.github.beesan.lfg.data.Game
 import io.github.beesan.lfg.games.GameNameSources
@@ -69,6 +71,42 @@ fun MainViewModel.loadWheelFrom(uri: Uri?) {
         }
         if (set != null) app.wheels.set(owner, set)
         _wheelMessage.value = if (set != null) "Loaded." else "That isn't a valid wheel file."
+    }
+}
+
+/** Her wheel and the settings both apps share, in one file for the desktop app. */
+fun MainViewModel.saveTransferTo(uri: Uri?) {
+    uri ?: return
+    val text = Transfer(wheels = wheelNow(), settings = app.settings.prefs.value.transferSettings()).encode()
+    viewModelScope.launch(Dispatchers.IO) {
+        _transferMessage.value = try {
+            app.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(text) } ?: throw IOException()
+            "Saved."
+        } catch (_: Exception) {
+            "Couldn't save the transfer file there. Try another folder."
+        }
+    }
+}
+
+/** A transfer file puts its wheels in place of the wheel being edited, and its shared settings in place of hers. */
+fun MainViewModel.loadTransferFrom(uri: Uri?) {
+    uri ?: return
+    val owner = wheelOwner()
+    viewModelScope.launch(Dispatchers.IO) {
+        val read = try {
+            app.contentResolver.openInputStream(uri)?.use { it.readNBytes(WHEEL_FILE_BYTES).decodeToString() }?.let(Transfer::read)
+        } catch (_: Exception) {
+            null
+        }
+        when (read) {
+            is TransferRead.Ok -> {
+                app.wheels.set(owner, read.transfer.wheels)
+                updatePrefs { it.withTransferSettings(read.transfer.settings) }
+                _transferMessage.value = "Loaded."
+            }
+            TransferRead.TooNew -> _transferMessage.value = "That file is from a newer version of LearnFromGames."
+            else -> _transferMessage.value = "That isn't a transfer file."
+        }
     }
 }
 

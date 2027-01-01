@@ -52,6 +52,10 @@ one's own. `wheel_tiles.json` and `wheel_icons.json` are made from the app's own
 `tools/wheel_web_data.py`. An app may have only some of the tiles, and name one otherwise where it
 does something else there; it has all the icons, so that a saved wheel looks the same in both.
 
+`transfer.json` is a transfer file from one app to the other: the wheels, as the saved wheel form
+has them, and the settings both apps share. What is missing or unknown in it reads as its usual
+value; a version an app does not know is refused.
+
 `guide_*.json` are route guides: what is read from [VN-Guide](https://github.com/kanjieater/VN-Guide)'s
 files, how a route is followed, by hand, by the menus on the screen and by a box drawn round them, and
 whose face a route shows. The guides, screens and people in them are made up; nothing is copied from
