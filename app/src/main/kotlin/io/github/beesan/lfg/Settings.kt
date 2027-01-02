@@ -7,6 +7,7 @@ import io.github.beesan.lfg.core.EntryLook
 import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.Palette
 import io.github.beesan.lfg.core.ReadingGoals
+import io.github.beesan.lfg.core.SharedSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -105,7 +106,7 @@ data class Prefs(
      */
     val model: String = DEFAULT_MODEL,
     /** The language translations and recaps are written in. */
-    val translateInto: String = "English",
+    val translateInto: String = SharedSettings.DEFAULT_LANGUAGE,
     /** How many lines before a line are sent with it, so its translation knows who is speaking. */
     val translateContext: Int = 10,
     /** Whether Ask may send questions about a game, with its last lines, to OpenRouter, which searches the web for them. */
@@ -221,6 +222,18 @@ data class Prefs(
 ) {
     val goals: ReadingGoals get() = ReadingGoals(goalMinutes, goalChars)
 
+    /** The settings both apps share, as a transfer file carries them. Keys and anything one app alone has stay here. */
+    fun transferSettings(): SharedSettings = SharedSettings(
+        colours = colours, theme = theme, model = model, language = translateInto,
+        wheelSize = wheelSize, buttonSounds = buttonSounds, wheelSounds = gameSounds, soundVolume = soundVolume,
+    )
+
+    /** These settings with the shared ones a transfer file names; everything else stays as it is. */
+    fun withTransferSettings(shared: SharedSettings): Prefs = copy(
+        colours = shared.colours, theme = shared.theme, model = shared.model, translateInto = shared.language,
+        wheelSize = shared.wheelSize, buttonSounds = shared.buttonSounds, gameSounds = shared.wheelSounds, soundVolume = shared.soundVolume,
+    )
+
     /** Where questions go: OpenRouter, or the other service at [aiAddress]. */
     val service: io.github.beesan.lfg.ask.AiAddress
         get() = if (aiService == AI_OPENROUTER) io.github.beesan.lfg.ask.AiAddress.OpenRouter else io.github.beesan.lfg.ask.AiAddress.read(aiAddress)
@@ -320,7 +333,7 @@ data class Prefs(
         const val SELECT_WORD = "word"
         const val SELECT_CHARACTER = "character"
         val SEE_THROUGH_STEPS = listOf(0, 6, 12, 20, 30, 40)
-        const val DEFAULT_MODEL = "~deepseek/deepseek-flash-latest"
+        const val DEFAULT_MODEL = SharedSettings.DEFAULT_MODEL
         const val OLD_DEFAULT_MODEL = "openai/gpt-oss-120b"
         const val AI_OPENROUTER = "openrouter"
         const val AI_ANOTHER = "another"
@@ -335,9 +348,9 @@ data class Prefs(
         const val WHEEL_STEP = "step"
         val WHEEL_HOLD_STEPS = listOf(250, 350, 500, 700)
         val WHEEL_REACH_STEPS = listOf(50, 75, 90)
-        val WHEEL_SIZE_STEPS = listOf(80, 100, 120)
+        val WHEEL_SIZE_STEPS = SharedSettings.WHEEL_SIZES
         val WHEEL_DIM_STEPS = listOf(40, 60, 80)
-        val SOUND_VOLUME_STEPS = listOf(50, 100, 180)
+        val SOUND_VOLUME_STEPS = SharedSettings.SOUND_VOLUMES
     }
 }
 

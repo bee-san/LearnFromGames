@@ -115,6 +115,9 @@ fun WheelSettingsScreen(
     onEdit: () -> Unit,
     onSave: () -> Unit,
     onLoad: () -> Unit,
+    transferMessage: String?,
+    onSaveTransfer: () -> Unit,
+    onLoadTransfer: () -> Unit,
     onReset: () -> Unit,
     onControls: () -> Unit,
     onBack: () -> Unit,
@@ -153,6 +156,10 @@ fun WheelSettingsScreen(
         Card("Import and export", message ?: "Save a wheel to a file, or load one") {
             LfgButton("Save as…", onSave)
             LfgButton("Load…", onLoad)
+        }
+        Card("Transfer to the desktop", transferMessage ?: "Your wheel and the settings both apps have") {
+            LfgButton("Save transfer…", onSaveTransfer)
+            LfgButton("Load transfer…", onLoadTransfer)
         }
         if (confirmingReset && canReset) {
             Card("Reset wheel?", if (game != null) "Replaces ${game.title}'s wheel with the shared wheel" else "Restores the default wheel") {

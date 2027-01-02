@@ -105,6 +105,9 @@ class MainActivity : ComponentActivity() {
             val wheelMessage by model.wheelMessage.collectAsStateWithLifecycle()
             val saveWheel = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { model.saveWheelTo(it) }
             val openWheel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { model.loadWheelFrom(it) }
+            val transferMessage by model.transferMessage.collectAsStateWithLifecycle()
+            val saveTransfer = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { model.saveTransferTo(it) }
+            val openTransfer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { model.loadTransferFrom(it) }
             val gameNameStatus by model.gameNameStatus.collectAsStateWithLifecycle()
             val steamTest by model.steamTest.collectAsStateWithLifecycle()
             // Which source the folder being picked is for; kept across the picker in case Android recreates this activity.
@@ -601,6 +604,9 @@ class MainActivity : ComponentActivity() {
                                 onEdit = { page = Page.WHEEL_EDIT },
                                 onSave = { saveWheel.launch("lfg-wheel.json") },
                                 onLoad = { openWheel.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                                transferMessage = transferMessage,
+                                onSaveTransfer = { saveTransfer.launch("lfg-transfer.json") },
+                                onLoadTransfer = { openTransfer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                                 onReset = model::resetWheel,
                                 onControls = { page = Page.CONTROLS },
                                 onBack = ::back,
