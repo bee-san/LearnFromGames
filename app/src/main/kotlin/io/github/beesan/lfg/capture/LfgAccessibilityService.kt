@@ -963,6 +963,7 @@ class LfgAccessibilityService : AccessibilityService() {
                 looked(SystemClock.uptimeMillis(), pipeline.unread, same = true)
                 continue
             }
+            val afterRest = pictureRead && pace.resting && !ScreenChanges.watching && SoundCapture.running.value
             pictureRead = false
             // The game is read while a word is looked up too: text that changes behind the entry is the
             // text the entry should be on (LookupController.setLines moves it there).
@@ -1074,7 +1075,7 @@ class LfgAccessibilityService : AccessibilityService() {
                             areas,
                             // A notice of ours on the screen's picture: cut out, not waited for.
                             if (whole) listOfNotNull(overlays.noticeOn(now.displayId), overlays.guideOn(now.displayId)) else emptyList(),
-                            choiceBox,
+                            choiceBox, afterRest = afterRest,
                         )
                     }
                 }
