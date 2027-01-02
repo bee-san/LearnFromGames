@@ -335,7 +335,8 @@ class SoundService : Service() {
             granted.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() = stopSelf()
                 override fun onCapturedContentResize(width: Int, height: Int) {
-                    main.post { if (virtualDisplay != null) startVideo() }
+                    // Giving the display a new surface can itself bring another resize.
+                    main.post { if (virtualDisplay != null && videoDimensions() != videoSize) startVideo() }
                 }
             }, main)
 
