@@ -616,6 +616,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     internal val _wheelMessage = MutableStateFlow<String?>(null)
     val wheelMessage: StateFlow<String?> = _wheelMessage
 
+    /** What saving or loading a transfer file for the desktop app did, or what went wrong. */
+    internal val _transferMessage = MutableStateFlow<String?>(null)
+    val transferMessage: StateFlow<String?> = _transferMessage
+
     /** What the last backup, export or restore did, or what went wrong. */
     internal val _backupMessage = MutableStateFlow<String?>(null)
     val backupMessage: StateFlow<String?> = _backupMessage

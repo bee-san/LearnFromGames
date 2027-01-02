@@ -19,6 +19,7 @@ import io.github.beesan.lfg.core.Furigana
 import io.github.beesan.lfg.core.Language
 import io.github.beesan.lfg.core.Palette
 import io.github.beesan.lfg.core.TextLine
+import io.github.beesan.lfg.core.Transfer
 import io.github.beesan.lfg.core.Updates
 import io.github.beesan.lfg.core.Wheel
 import io.github.beesan.lfg.core.WheelAction
@@ -376,6 +377,13 @@ class SharedCasesTest {
         }
         val says = after?.level(WheelSet.TOP)?.filter { it.action == WheelAction.WHEEL }?.map { "${it.label}: ${it.about}" }
         (case.getValue("then").jsonPrimitive.contentOrNull to (case.getValue("says") as? JsonArray)?.texts) to (after?.encode() to says)
+    }
+
+    @Test
+    fun `a transfer file between the apps`() = each<JsonObject>("transfer.json") { case ->
+        val wanted = case.getValue("then").jsonPrimitive.contentOrNull to case["settings"] as? JsonObject
+        val read = Transfer.decode(case.text("file"))
+        wanted to (read?.encode() to read?.settings?.json())
     }
 
     @Test

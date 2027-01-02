@@ -1,0 +1,128 @@
+{
+  "about": "A transfer file from one LearnFromGames app to the other: the wheels (the first, and those a slice of another opens), as the saved wheel form has them, and the settings both apps share. `file` is read and written again as `then`, with every setting it means written out, or null when this version refuses it: not a transfer file, or a version it does not know. `settings` is what it says of each shared setting, with the usual value for anything missing or unknown: colours (a scheme both apps draw), theme (system, light or dark), model (the AI model asked; never a key), language (the language answers are in), wheelSize (80, 100 or 120), buttonSounds, wheelSounds (the wheel's and lookup's sounds) and soundVolume (50, 100 or 180).",
+  "cases": [
+    {
+      "file": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"wheel\":\"w1\"},{\"tile\":\"card\",\"icon\":\"star\"},{\"tile\":\"copy\"},{\"tile\":\"prompt\",\"prompt\":\"Is this rude?\"}]},\"w1\":{\"name\":\"Mine\",\"slices\":[{\"tile\":\"hear\"},{\"tile\":\"card\",\"glyph\":\"★\"}]}},\"settings\":{\"colours\":\"blood\",\"theme\":\"dark\",\"model\":\"example/model\",\"language\":\"Deutsch\",\"wheelSize\":120,\"buttonSounds\":false,\"wheelSounds\":true,\"soundVolume\":50}}",
+      "then": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"wheel\":\"w1\"},{\"tile\":\"card\",\"icon\":\"star\"},{\"tile\":\"copy\"},{\"tile\":\"prompt\",\"prompt\":\"Is this rude?\"}]},\"w1\":{\"name\":\"Mine\",\"slices\":[{\"tile\":\"hear\"},{\"tile\":\"card\",\"glyph\":\"★\"}]}},\"settings\":{\"colours\":\"blood\",\"theme\":\"dark\",\"model\":\"example/model\",\"language\":\"Deutsch\",\"wheelSize\":120,\"buttonSounds\":false,\"wheelSounds\":true,\"soundVolume\":50}}",
+      "settings": {
+        "colours": "blood",
+        "theme": "dark",
+        "model": "example/model",
+        "language": "Deutsch",
+        "wheelSize": 120,
+        "buttonSounds": false,
+        "wheelSounds": true,
+        "soundVolume": 50
+      }
+    },
+    {
+      "file": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}},\"settings\":{\"colours\":\"teal\",\"soundVolume\":180}}",
+      "then": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}},\"settings\":{\"colours\":\"teal\",\"theme\":\"system\",\"model\":\"~deepseek/deepseek-flash-latest\",\"language\":\"English\",\"wheelSize\":100,\"buttonSounds\":true,\"wheelSounds\":true,\"soundVolume\":180}}",
+      "settings": {
+        "colours": "teal",
+        "theme": "system",
+        "model": "~deepseek/deepseek-flash-latest",
+        "language": "English",
+        "wheelSize": 100,
+        "buttonSounds": true,
+        "wheelSounds": true,
+        "soundVolume": 180
+      }
+    },
+    {
+      "file": "{\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}}}",
+      "then": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}},\"settings\":{\"colours\":\"pink\",\"theme\":\"system\",\"model\":\"~deepseek/deepseek-flash-latest\",\"language\":\"English\",\"wheelSize\":100,\"buttonSounds\":true,\"wheelSounds\":true,\"soundVolume\":100}}",
+      "settings": {
+        "colours": "pink",
+        "theme": "system",
+        "model": "~deepseek/deepseek-flash-latest",
+        "language": "English",
+        "wheelSize": 100,
+        "buttonSounds": true,
+        "wheelSounds": true,
+        "soundVolume": 100
+      }
+    },
+    {
+      "file": "{\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}},\"settings\":{\"theme\":\"light\"}}",
+      "then": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}},\"settings\":{\"colours\":\"pink\",\"theme\":\"light\",\"model\":\"~deepseek/deepseek-flash-latest\",\"language\":\"English\",\"wheelSize\":100,\"buttonSounds\":true,\"wheelSounds\":true,\"soundVolume\":100}}",
+      "settings": {
+        "colours": "pink",
+        "theme": "light",
+        "model": "~deepseek/deepseek-flash-latest",
+        "language": "English",
+        "wheelSize": 100,
+        "buttonSounds": true,
+        "wheelSounds": true,
+        "soundVolume": 100
+      }
+    },
+    {
+      "file": "{\"v\":2,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}},\"settings\":{\"colours\":\"blood\",\"theme\":\"dark\",\"model\":\"example/model\",\"language\":\"Deutsch\",\"wheelSize\":120,\"buttonSounds\":false,\"wheelSounds\":true,\"soundVolume\":50}}",
+      "then": null,
+      "settings": null
+    },
+    {
+      "file": "{\"v\":0,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}}}",
+      "then": null,
+      "settings": null
+    },
+    {
+      "file": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}},\"settings\":{\"colours\":\"no such scheme\",\"theme\":\"purple\",\"model\":\"   \",\"language\":\" \",\"wheelSize\":99,\"buttonSounds\":\"yes\",\"wheelSounds\":1,\"soundVolume\":77,\"popupSeeThrough\":20,\"openRouterKey\":\"never\"}}",
+      "then": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}},\"settings\":{\"colours\":\"pink\",\"theme\":\"system\",\"model\":\"~deepseek/deepseek-flash-latest\",\"language\":\"English\",\"wheelSize\":100,\"buttonSounds\":true,\"wheelSounds\":true,\"soundVolume\":100}}",
+      "settings": {
+        "colours": "pink",
+        "theme": "system",
+        "model": "~deepseek/deepseek-flash-latest",
+        "language": "English",
+        "wheelSize": 100,
+        "buttonSounds": true,
+        "wheelSounds": true,
+        "soundVolume": 100
+      }
+    },
+    {
+      "file": "{\"v\":1,\"settings\":{\"colours\":\"teal\"}}",
+      "then": null,
+      "settings": null
+    },
+    {
+      "file": "{\"v\":\"1\",\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}}}",
+      "then": null,
+      "settings": null
+    },
+    {
+      "file": "not a transfer file",
+      "then": null,
+      "settings": null
+    },
+    {
+      "file": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}}}",
+      "then": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}},\"settings\":{\"colours\":\"pink\",\"theme\":\"system\",\"model\":\"~deepseek/deepseek-flash-latest\",\"language\":\"English\",\"wheelSize\":100,\"buttonSounds\":true,\"wheelSounds\":true,\"soundVolume\":100}}",
+      "settings": {
+        "colours": "pink",
+        "theme": "system",
+        "model": "~deepseek/deepseek-flash-latest",
+        "language": "English",
+        "wheelSize": 100,
+        "buttonSounds": true,
+        "wheelSounds": true,
+        "soundVolume": 100
+      }
+    },
+    {
+      "file": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}},\"settings\":null}",
+      "then": "{\"v\":1,\"wheels\":{\"top\":{\"name\":\"Wheel\",\"slices\":[{\"tile\":\"copy\"}]}},\"settings\":{\"colours\":\"pink\",\"theme\":\"system\",\"model\":\"~deepseek/deepseek-flash-latest\",\"language\":\"English\",\"wheelSize\":100,\"buttonSounds\":true,\"wheelSounds\":true,\"soundVolume\":100}}",
+      "settings": {
+        "colours": "pink",
+        "theme": "system",
+        "model": "~deepseek/deepseek-flash-latest",
+        "language": "English",
+        "wheelSize": 100,
+        "buttonSounds": true,
+        "wheelSounds": true,
+        "soundVolume": 100
+      }
+    }
+  ]
+}

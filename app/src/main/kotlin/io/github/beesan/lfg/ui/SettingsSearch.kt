@@ -153,6 +153,7 @@ object SettingsIndex {
             setting("Editing wheel", "The game whose wheel you're editing", "whose wheel choose game shared")
             setting("Edit wheel…", "Its slices, and the sub-wheels inside it", "tiles actions add remove change furigana known words")
             setting("Import and export", "Save a wheel to a file, or load one saved before", "copy wheel share save load")
+            setting("Transfer to the desktop", "Your wheel and the settings both apps have", "copy share send pc windows export import transfer")
             setting("Reset wheel", "Restore the default wheel", "default restore undo")
             setting("Lookup shortcut", "Tap for lookup, hold for the wheel. Set in Controls.", "hotkey button open")
             setting("Hold for the wheel", "How long to hold the shortcut before the wheel opens", "delay time long press")
